@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### iPhone app: message actions
+
+- Touch and hold a message: **Select Text** copies any part of it; **Forward** puts it into a new text; **Select**
+  picks several messages to delete (from the Android phone too), copy or forward together. No wire change. The Android
+  client already selects texts and part of a text; forwarding is not in it yet.
+
 ## 1.3.0 — 2026-11-28
 
 ### Updates
