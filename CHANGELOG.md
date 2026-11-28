@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### iPhone app: import contacts
+
+- Contacts › **+** › **Import from iPhone** adds this iPhone's contacts to the Android phone. iOS asks what the app may
+  read (all contacts, or on iOS 18 only chosen ones); contacts whose number (or, without one, e-mail address) the
+  Android phone already has are skipped. Names, numbers and e-mail addresses are copied. Google contacts are included
+  when the account syncs contacts on the iPhone. No wire change (one `contact.add` at a time). Not in the Android client,
+  which runs on a phone with its own Contacts app.
+
 ## 1.3.0 — 2026-11-28
 
 ### Updates
