@@ -29,6 +29,9 @@ interface Effects {
     fun now(): Long = System.currentTimeMillis()
 }
 
+/** How many texts' sent / delivered states are kept (the newest). */
+private const val MAX_DELIVERY_IDS = 5000
+
 /** A problem to show the user; [kind] is translated by the UI, [detail] comes from the Android phone as is. */
 data class Problem(val kind: String, val detail: String? = null) {
     companion object {
@@ -56,6 +59,14 @@ class ClientState(private val link: LinkPort, private val fx: Effects) {
     val readUpTo = HashMap<Long, Long>()
     /** Texts starred on this phone (ids; Android's message store has no star, so it stays here). */
     val starred = HashSet<Long>()
+    /** Texts sent from here that the network took ("sent") and texts whose delivery report came ("delivered"), by id. */
+    private val awaitingReport = LinkedHashSet<Long>()
+    private val deliveredIds = LinkedHashSet<Long>()
+
+    /** What became of a text sent from here: "delivered" (the recipient's phone confirmed it), "sent", or null (unknown). */
+    fun deliveryOf(id: Long): String? = when (id) { in deliveredIds -> "delivered"; in awaitingReport -> "sent"; else -> null }
+
+    private fun keepRecent(set: LinkedHashSet<Long>) { while (set.size > MAX_DELIVERY_IDS) set.remove(set.first()) }
 
     fun isStarred(id: Long) = id in starred
 
@@ -68,6 +79,8 @@ class ClientState(private val link: LinkPort, private val fx: Effects) {
     val threadSim = HashMap<String, Int>()
     var status: JSONObject? = null; private set
     var lists = BlockLists(); private set
+    /** Texts the Android phone keeps to send later (`sms.scheduled`), earliest first. */
+    var scheduled: List<ScheduledText> = emptyList(); private set
     var smsSyncedUpTo: Long? = null; private set
     var outbox: List<OutboxItem> = emptyList(); private set
     var recentsSeenUpTo: Long? = null; private set
@@ -187,9 +200,10 @@ class ClientState(private val link: LinkPort, private val fx: Effects) {
 
     private fun applyDeleted(ids: List<Long>, thread: Long?) {
         val gone = ids.toHashSet()
-        if (thread != null) starred.removeAll(sms.filter { it.thread == thread }.map { it.id }.toSet())
+        if (thread != null) sms.filter { it.thread == thread }.map { it.id }.toSet().let { ids ->
+            starred.removeAll(ids); awaitingReport.removeAll(ids); deliveredIds.removeAll(ids) }
         sms = sms.filterNot { it.id in gone || (thread != null && it.thread == thread) }
-        starred.removeAll(gone)
+        starred.removeAll(gone); awaitingReport.removeAll(gone); deliveredIds.removeAll(gone)
         if (thread != null) { readUpTo.remove(thread); fx.clearSms(thread) }
         if (ids.isNotEmpty()) {
             fx.clearSmsIds(ids)
@@ -290,11 +304,51 @@ class ClientState(private val link: LinkPort, private val fx: Effects) {
 
     // ------------------------------------------------------------------ carrier codes (USSD)
 
-    /** The carrier's answer to a code: [text] when [ok], else [err] (the Android phone's words, or [Problem.NO_ANSWER]). */
-    data class UssdAnswer(val code: String, val ok: Boolean, val text: String?, val err: String?)
+    /**
+     * The carrier's answer to a code: [text] when [ok], else [err] (the Android phone's words, or [Problem.NO_ANSWER]).
+     * [session]: the carrier's menu is open on the Android phone and waits for a reply ([replyUssd]).
+     */
+    data class UssdAnswer(val code: String, val ok: Boolean, val text: String?, val err: String?, val session: Boolean = false)
 
     /** Whether the Android phone runs carrier codes (`status.tools.ussd`, from builds with the phone tools). */
     val canUssd: Boolean get() = status?.optJSONObject("tools")?.optBoolean("ussd") == true
+
+    /** Whether the Android phone keeps scheduled texts (`status.tools.schedule`, from builds with it). */
+    val canSchedule: Boolean get() = status?.optJSONObject("tools")?.optBoolean("schedule") == true
+
+    /**
+     * Schedules [body] to [to] at [at] (ms), sent by the Android phone then, or changes the scheduled text [id] (a new
+     * time or text). False when it cannot go now (no link, or the phone has no scheduled texts): nothing is kept here.
+     */
+    fun schedule(to: String, body: String, at: Long, sub: Int?, id: String = java.util.UUID.randomUUID().toString()): Boolean {
+        val text = body.trim()
+        if (text.isEmpty()) return false
+        if (!link.isConnected || !canSchedule) { problem = Problem(Problem.NOT_CONNECTED); fx.changed(); return false }
+        val item = ScheduledText(id, to, text, at, sub)
+        link.send(T.SMS_SCHEDULE, item.json(), expectReply = true)
+        // Shown at once; the Android phone's list replaces it in a moment.
+        scheduled = (scheduled.filterNot { it.id == id } + item).sortedBy { it.at }
+        drafts.remove(numberKey(to))
+        persist()
+        return true
+    }
+
+    /** Takes the scheduled text [id] off the Android phone's list (it is not sent). */
+    fun unschedule(id: String): Boolean {
+        if (!link.isConnected) { problem = Problem(Problem.NOT_CONNECTED); fx.changed(); return false }
+        link.send(T.SMS_UNSCHEDULE, JSONObject().put("id", id), expectReply = true)
+        scheduled = scheduled.filterNot { it.id == id }
+        persist()
+        return true
+    }
+
+    /** Sends the scheduled text [id] now instead: off the list, then as any text. */
+    fun sendScheduledNow(id: String) {
+        val s = scheduled.firstOrNull { it.id == id } ?: return
+        if (unschedule(id)) sendSms(s.to, s.body, s.sub)
+    }
+
+    fun scheduledFor(address: String): List<ScheduledText> { val k = numberKey(address); return scheduled.filter { numberKey(it.to) == k } }
     /** The code waiting for its answer (one at a time, as on the Android phone), and the last answer. */
     var ussdPending: String? = null; private set
     var ussdAnswer: UssdAnswer? = null; private set
@@ -312,6 +366,26 @@ class ClientState(private val link: LinkPort, private val fx: Effects) {
             if (ussdPending == code && ussdRequest == asked) { ussdPending = null; ussdAnswer = UssdAnswer(code, false, null, Problem.NO_ANSWER); fx.changed() }
         }
         fx.changed()
+    }
+
+    /** Answers the open carrier menu with [text] (a choice such as "2"); the next answer comes as [ussdAnswer]. */
+    fun replyUssd(text: String) {
+        val open = ussdAnswer?.takeIf { it.session } ?: return
+        if (!link.isConnected || ussdPending != null) return
+        ussdPending = open.code
+        ussdAnswer = null
+        ussdRequest = link.send(T.USSD_REPLY, JSONObject().put("text", text), expectReply = true)
+        val asked = ussdRequest
+        fx.schedule(40_000) {
+            if (ussdPending == open.code && ussdRequest == asked) { ussdPending = null; ussdAnswer = UssdAnswer(open.code, false, null, Problem.NO_ANSWER); fx.changed() }
+        }
+        fx.changed()
+    }
+
+    /** Closes the carrier menu open on the Android phone (and forgets the answer here). */
+    fun cancelUssd() {
+        if (ussdAnswer?.session == true && link.isConnected) link.send(T.USSD_CANCEL, JSONObject())
+        ussdAnswer = null; fx.changed()
     }
 
     fun clearUssd() { ussdAnswer = null; fx.changed() }
@@ -450,8 +524,15 @@ class ClientState(private val link: LinkPort, private val fx: Effects) {
                 val p = re?.let { pendingSms[it] }
                 if (p != null) {
                     val ok = b.optBoolean("ok")
+                    val state = b.optString("state")
+                    // "delivered" comes after "sent" (if the network sends delivery reports): the text is already sent.
                     sms = sms.map { if (it.id == p) it.copy(box = if (ok) 2 else 5) else it }
-                    if (b.optString("state") != "sent") pendingSms.remove(re)
+                    when {
+                        !ok -> { awaitingReport.remove(p); deliveredIds.remove(p) }
+                        state == "delivered" -> { awaitingReport.remove(p); deliveredIds += p; keepRecent(deliveredIds) }
+                        else -> { awaitingReport += p; keepRecent(awaitingReport) }
+                    }
+                    if (state != "sent") pendingSms.remove(re)
                     if (!ok) problem = Problem(Problem.NOT_SENT, b.optStringOrNull("err"))
                     persist()
                 }
@@ -463,6 +544,11 @@ class ClientState(private val link: LinkPort, private val fx: Effects) {
                     else { val g = b.optJSONArray("ids").longs().toHashSet(); recents = recents.filterNot { it.id in g } }
                     persist()
                 } else { problem = Problem(Problem.NOT_DELETED, b.optStringOrNull("err")); resync(full = true) }
+            T.SMS_SCHEDULED -> {
+                b.optStringOrNull("err")?.let { problem = Problem(Problem.OTHER, it) }
+                scheduled = ScheduledText.list(b.optJSONArray("items"))
+                persist()
+            }
             T.LISTS -> {
                 b.optStringOrNull("err")?.let { problem = Problem(Problem.OTHER, it) }
                 lists = BlockLists.of(b)
@@ -534,7 +620,7 @@ class ClientState(private val link: LinkPort, private val fx: Effects) {
                 val code = ussdPending ?: return true
                 if (re != null && re != ussdRequest) return true
                 ussdPending = null
-                ussdAnswer = UssdAnswer(code, b.optBoolean("ok"), b.optStringOrNull("text"), b.optStringOrNull("err"))
+                ussdAnswer = UssdAnswer(code, b.optBoolean("ok"), b.optStringOrNull("text"), b.optStringOrNull("err"), b.optBoolean("session"))
             }
             T.ERROR -> problem = Problem(Problem.OTHER, b.optString("msg"))
             T.PONG, T.PING -> return true
@@ -582,7 +668,10 @@ class ClientState(private val link: LinkPort, private val fx: Effects) {
                 val real = outgoing.firstOrNull { it.date >= p.date - 120_000 && numberKey(it.addr) == numberKey(p.addr) && it.body == p.body } ?: continue
                 confirmed += p.id
                 if (p.thread != real.thread) onThreadMoved?.invoke(p.thread, real.thread)
-                pendingSms.entries.removeAll { it.value == p.id }
+                // A delivery report may still come for it: it now belongs to the real row.
+                pendingSms.entries.forEach { if (it.value == p.id) it.setValue(real.id) }
+                if (awaitingReport.remove(p.id)) awaitingReport += real.id
+                if (deliveredIds.remove(p.id)) deliveredIds += real.id
             }
             if (confirmed.isNotEmpty()) arr.removeAll { it.id in confirmed }
             smsIndex.clear()
@@ -615,7 +704,7 @@ class ClientState(private val link: LinkPort, private val fx: Effects) {
     fun wipe() {
         resetPendingIds()
         sms = emptyList(); contacts = emptyList(); recents = emptyList(); contactsVersion = ""
-        readUpTo.clear(); starred.clear(); drafts.clear(); threadSim.clear(); status = null; lists = BlockLists(); smsSyncedUpTo = null
+        readUpTo.clear(); starred.clear(); awaitingReport.clear(); deliveredIds.clear(); drafts.clear(); threadSim.clear(); status = null; lists = BlockLists(); scheduled = emptyList(); smsSyncedUpTo = null
         outbox = emptyList(); recentsSeenUpTo = null; net = null; pendingRead.clear(); pendingSms.clear(); smsIndex.clear()
         rebuildIndex(); persist()
     }
@@ -635,9 +724,12 @@ class ClientState(private val link: LinkPort, private val fx: Effects) {
         .put("contactsVersion", contactsVersion)
         .put("readUpTo", JSONObject().apply { readUpTo.forEach { (k, v) -> put(k.toString(), v) } })
         .put("starred", JSONArray(starred.toList()))
+        .put("sentIds", JSONArray(awaitingReport.toList()))
+        .put("deliveredIds", JSONArray(deliveredIds.toList()))
         .put("drafts", JSONObject(drafts as Map<*, *>))
         .put("threadSim", JSONObject(threadSim as Map<*, *>))
         .put("lists", lists.json())
+        .put("scheduled", JSONArray(scheduled.map { it.json() }))
         .put("outbox", JSONArray(outbox.map { JSONObject().put("to", it.to).put("body", it.body).put("placeholder", it.placeholder).apply { it.sub?.let { s -> put("sub", s) } } }))
         .apply {
             status?.let { put("status", it) }
@@ -651,11 +743,14 @@ class ClientState(private val link: LinkPort, private val fx: Effects) {
         recents = o.optJSONArray("recents").mapObjects(::callEntryOf)
         contactsVersion = o.optString("contactsVersion")
         o.optJSONObject("readUpTo")?.let { r -> r.keys().forEach { k -> k.toLongOrNull()?.let { readUpTo[it] = r.optLong(k) } } }
+        o.optJSONArray("sentIds")?.let { a -> awaitingReport.clear(); for (i in 0 until a.length()) awaitingReport += a.optLong(i) }
+        o.optJSONArray("deliveredIds")?.let { a -> deliveredIds.clear(); for (i in 0 until a.length()) deliveredIds += a.optLong(i) }
         o.optJSONArray("starred")?.let { a -> starred.clear(); for (i in 0 until a.length()) starred += a.optLong(i) }
         o.optJSONObject("drafts")?.let { r -> r.keys().forEach { drafts[it] = r.optString(it) } }
         o.optJSONObject("threadSim")?.let { r -> r.keys().forEach { threadSim[it] = r.optInt(it) } }
         status = o.optJSONObject("status")
         lists = o.optJSONObject("lists")?.let(BlockLists::of) ?: BlockLists()
+        scheduled = ScheduledText.list(o.optJSONArray("scheduled"))
         smsSyncedUpTo = o.optLongOrNull("smsSyncedUpTo")
         recentsSeenUpTo = o.optLongOrNull("recentsSeenUpTo")
         outbox = o.optJSONArray("outbox").mapObjects { OutboxItem(it.optString("to"), it.optString("body"), it.optIntOrNull("sub"), it.optLong("placeholder")) }

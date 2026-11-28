@@ -196,6 +196,8 @@ class Adb private constructor(private val ctx: Context) : AbsAdbConnectionManage
             }
             sb.append(adb.shell("cmd deviceidle whitelist +$pkg 2>&1"))
             sb.append(allowSmsWrite(ctx))
+            // Scheduled texts on time: exact alarms ("Alarms & reminders", off by default from Android 14).
+            sb.append(allowExactAlarms(ctx))
             return sb.toString()
         }
 
@@ -203,6 +205,13 @@ class Adb private constructor(private val ctx: Context) : AbsAdbConnectionManage
          * Lets Tether mark messages as read although it is not the default SMS app: the WRITE_SMS app-op,
          * which only the shell may set. Cheap and idempotent, so it is repeated whenever the helper starts.
          */
+        /** Scheduled texts on time: exact alarms ("Alarms & reminders", off by default from Android 14), through adb. */
+        fun allowExactAlarms(ctx: Context): String = if (Build.VERSION.SDK_INT < 31) "" else try {
+            get(ctx).shell("appops set ${ctx.packageName} SCHEDULE_EXACT_ALARM allow 2>&1")
+        } catch (t: Throwable) {
+            "appops: ${t.message}"
+        }
+
         fun allowSmsWrite(ctx: Context): String = try {
             get(ctx).shell("appops set ${ctx.packageName} WRITE_SMS allow 2>&1")
         } catch (t: Throwable) {

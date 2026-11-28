@@ -140,6 +140,39 @@ fun Context.dayName(day: Long): String {
         if (thisYear) DateUtils.FORMAT_NO_YEAR else DateUtils.FORMAT_SHOW_YEAR)
 }
 
+/** The day a scheduled text goes: "Today", "Tomorrow", else "Sat, Dec 6" (the year when not this one). */
+fun Context.scheduleDay(ms: Long): String {
+    val day = dayStart(ms); val today = dayStart(System.currentTimeMillis())
+    val thisYear = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) ==
+        java.util.Calendar.getInstance().apply { timeInMillis = ms }.get(java.util.Calendar.YEAR)
+    return when (day) {
+        today -> getString(R.string.recents_today)
+        dayStart(today + 36 * 3600_000L) -> getString(R.string.tomorrow)
+        else -> DateUtils.formatDateTime(this, ms, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_ABBREV_ALL or
+            if (thisYear) DateUtils.FORMAT_NO_YEAR else DateUtils.FORMAT_SHOW_YEAR)
+    }
+}
+
+/** When a scheduled text goes: "Today 18:00", "Tomorrow 09:00", else "Sat, Dec 6 09:00". */
+fun Context.scheduleTime(ms: Long): String = scheduleDay(ms) + " " + DateUtils.formatDateTime(this, ms, DateUtils.FORMAT_SHOW_TIME)
+
+/**
+ * Asks for a date, then a time (today and the next hour preselected), and gives [done] the moment; one in the past is
+ * refused with a note.
+ */
+fun Activity.pickDateTime(initial: Long, done: (Long) -> Unit) {
+    val c = java.util.Calendar.getInstance().apply { timeInMillis = initial }
+    android.app.DatePickerDialog(this, { _, y, mo, d ->
+        android.app.TimePickerDialog(this, { _, h, mi ->
+            val at = java.util.Calendar.getInstance().apply { set(y, mo, d, h, mi, 0); set(java.util.Calendar.MILLISECOND, 0) }.timeInMillis
+            if (at <= System.currentTimeMillis()) android.widget.Toast.makeText(this, R.string.schedule_past, android.widget.Toast.LENGTH_SHORT).show()
+            else done(at)
+        }, c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE), android.text.format.DateFormat.is24HourFormat(this)).show()
+    }, c.get(java.util.Calendar.YEAR), c.get(java.util.Calendar.MONTH), c.get(java.util.Calendar.DAY_OF_MONTH)).apply {
+        datePicker.minDate = dayStart(System.currentTimeMillis())
+    }.show()
+}
+
 /** A conversation's date: the time today, "Yesterday", the weekday this week, else the date (the year when not this one). */
 fun Context.listDate(ms: Long): String {
     val day = dayStart(ms); val today = dayStart(System.currentTimeMillis())

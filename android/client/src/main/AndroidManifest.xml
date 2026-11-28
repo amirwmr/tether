@@ -86,6 +86,19 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity
+            android:name=".ui.ScheduledActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ui.ChipsActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ui.FolderActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
             android:name=".ui.StarredActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />

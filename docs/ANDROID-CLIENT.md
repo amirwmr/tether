@@ -53,8 +53,8 @@ and call history. The SIM phone stays in a bag; you use the other phone.
   scrolling, each line in its own direction, texts selected to copy, star or delete together (or part of one copied), a Starred messages screen (`ui/StarredActivity.kt`, `model/Starred.kt`), the time beside each text, an "Unread messages" line where it opens; `model/ThreadLayout.kt`; send from either SIM, outbox while out of
   reach, "Not delivered" for a text whose answer was lost, read state both ways, delete, mute, block).
 - **USSD codes** (Keypad › USSD codes, or a code such as *123# sent with a call button): choose the SIM, run the code on
-  the SIM phone (`ussd.send` / `ussd.result`), answer a menu (a new code that carries the choice: *123# then 2 sends
-  *123*2#), and send recent codes again
+  the SIM phone (`ussd.send` / `ussd.result`), answer a menu (open on the SIM phone: `ussd.reply` / `ussd.cancel`;
+  else a new code that carries the choice, *123# then 2 sends *123*2#), and send recent codes again
   (`ui/UssdActivity.kt`, `model/Ussd.kt`). A code dialed in the Phone app with Tether's account opens this screen.
 - **Notifications** for texts (with reply and mark-read) and missed calls.
 - **Link screen**: the SIM phone's battery (with a low-battery alert: a notification at a chosen level and every 5 % below it, in its own notification category; `model/BatteryAlert.kt`) and signal per SIM, the connected devices, the switches (mobile data,

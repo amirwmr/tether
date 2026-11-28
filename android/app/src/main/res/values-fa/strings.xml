@@ -64,6 +64,11 @@
     <string name="missing">لازم است</string>
     <string name="helper_running">در حال اجرا (%1$s)</string>
     <string name="helper_stopped">متوقف</string>
+    <string name="helper_failed">متوقف: %1$s</string>
+    <string name="helper_starting">در حال اجرای Audio helper…</string>
+    <string name="helper_started">Audio helper در حال اجراست</string>
+    <string name="helper_failed_help">Tether خودش دوباره تلاش می‌کند (وقتی وای‌فای وصل می‌شود، بین تماس‌ها و وقتی تماسی شروع می‌شود). اگر باز هم اجرا نشد، احتمالاً اندروید جفت‌شدن Wireless debugging این گوشی را فراموش کرده است (بعد از چند روز استفاده‌نشدن، یا وقتی Wireless debugging بازنشانی شود): دوباره جفت کنید، با کد Developer options › Wireless debugging › Pair device with pairing code.</string>
+    <string name="pair_adb_again">جفت کردن دوبارهٔ Wireless debugging</string>
     <string name="helper_why_wifi">دستیار صدا راه نمی‌افتد: این گوشی به Wi-Fi وصل نیست و اندروید اشکال‌زدایی بی‌سیم را خاموش کرده است. برای راه‌اندازی به Wi-Fi وصل شوید. برای گوشی بدون Wi-Fi، اشکال‌زدایی TCP را راه بیندازید (بخش راه‌اندازی).</string>
     <string name="helper_needs_wifi">وقتی این گوشی از Wi-Fi جدا شود صدای تماس قطع می‌شود: اندروید اشکال‌زدایی بی‌سیم را خاموش می‌کند و دستیار صدا هم با آن متوقف می‌شود. با روشن بودن اشکال‌زدایی USB، دستیار بدون Wi-Fi هم کار می‌کند (کابل لازم نیست؛ بعضی برنامه‌های بانکی وقتی روشن است اجرا نمی‌شوند).</string>
     <string name="action_usb_debugging">روشن کردن اشکال‌زدایی USB</string>
@@ -140,6 +145,14 @@
     <string name="report_failed">گزارش ساخته نشد: %1$s</string>
     <string name="report_copied_short">کپی شد، برای کلیپ‌بورد به %1$d کیلوبایت کوتاه شد. «اشتراک‌گذاری» کل فایل را می‌فرستد.</string>
     <string name="action_close">بستن</string>
+    <string name="mute">بی‌صدا</string>
+    <string name="keypad">صفحه‌کلید</string>
+    <string name="hold">انتظار</string>
+    <string name="route_bluetooth">بلوتوث</string>
+    <string name="route_headset">هدست</string>
+    <string name="take_here">ادامهٔ تماس روی همین گوشی</string>
+    <string name="call_on_client">صدای تماس روی %1$s است</string>
+    <string name="channel_calls_quiet">تماس در جریان (بی‌صدا)</string>
     <string name="dialer_role_not_granted">اندروید نقش برنامهٔ پیش‌فرض تلفن را اعطا نکرد. در تنظیمات، برنامه‌های پیش‌فرض › برنامهٔ تلفن را بررسی کنید.</string>
     <string name="dialer_role_unconfirmed">اندروید موفقیت را گزارش کرد، اما تتر اکنون برنامهٔ پیش‌فرض تلفن نیست.</string>
     <string name="dialer_role_unavailable">نقش برنامهٔ پیش‌فرض تلفن در این دستگاه یا نمایه در دسترس نیست.</string>

@@ -58,6 +58,11 @@ class ClientApp : Application(), LinkEvents {
     lateinit var audio: CallAudio; private set
     lateinit var telecom: TelecomBridge; private set
     lateinit var notifier: Notifier; private set
+    /** The Messages chips: chats moved to a category by hand, and the user's folders (kept on this phone only). */
+    val chatSort by lazy {
+        val prefs = getSharedPreferences("chats", MODE_PRIVATE)
+        app.tether.client.model.ChatSort(prefs.getString("sort", null)) { prefs.edit().putString("sort", it).apply() }
+    }
     lateinit var core: ClientCore; private set
     val main = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor { r -> Thread(r, "store").apply { isDaemon = true } }

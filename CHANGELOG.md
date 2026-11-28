@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+- Android phone: **one silent call no longer blocks call audio for good.** A call whose downlink reads only zeros
+  (a far end silent at the start of a VoLTE call gives exact zeros too) now goes back to the phone for that call only,
+  after 15 s instead of 6; the phone is marked "gives no call audio" only after 2 such calls in a row, and any
+  reinstall tries again.
+- Android phone: **USSD as the phone's own dialer runs it** where Tether's adb is paired: the code is dialed on the
+  SIM's calling account and the phone's USSD dialog is read through adb, so carriers that refuse
+  `sendUssdRequest` answer. A menu stays open (`ussd.result` `session: true`) and can be answered with the new
+  optional `ussd.reply` / `ussd.cancel`; a final answer is closed with OK. Without adb, the background API as before
+  (never both). A carrier that answers a choice with the same menu again is shown that menu; a menu left without an
+  answer is closed.
+- Android phone: **scheduled texts** (new optional `sms.schedule`, `sms.unschedule`, `sms.scheduled`; `status.tools.schedule`):
+  the phone keeps a client's text and sends it at its time with an alarm, also with no client connected. Exact alarms
+  are granted through adb where Android 12+ needs them.
+- Android phone: the call screen shows the audio route (earpiece, speaker, Bluetooth, headset), mute, hold, keypad
+  and "Take the call here"; the incoming-call pop-up is silent (Telecom plays the ringtone) and stays in the
+  notification bar once the call screen is up. The audio helper's row says why it did not start, and offers to pair
+  Wireless debugging again.
+- Android client: scheduled texts (hold Send; dashed bubbles in the chat; a Scheduled list); chat categories
+  (Personal, Codes, Banking, Other, sorted by sender and content, English and Persian) and folders of one's own, arranged
+  by dragging, built-in ones hidden, several per chat in one step; Reply / Cancel for a USSD menu open on the Android
+  phone; Sent / Delivered under texts sent from it; missed calls and texts in their own notification groups; Link's
+  Network, Pairing and Diagnostics as their own pages; call sounds (ringback, carrier tones) from the start of dialing
+  (`setInitialized()` before `setDialing()`); late audio frames filled by the Opus decoder's concealment; the
+  full-screen-notification warning only while calls ring in Tether's own call screen.
+
 ## 1.3.0 — 2026-11-28
 
 ### Updates

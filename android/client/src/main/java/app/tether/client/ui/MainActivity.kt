@@ -36,7 +36,10 @@ import android.widget.PopupMenu
 import app.tether.client.R
 import app.tether.client.link.BleCentral
 import app.tether.client.link.LinkService
+import app.tether.client.model.ChatCategory
+import app.tether.client.model.Conversation
 import app.tether.client.model.RecentsLayout
+import app.tether.client.model.incoming
 import app.tether.client.model.Search
 import app.tether.client.model.UssdCodes
 import app.tether.client.model.dialable
@@ -61,8 +64,12 @@ class MainActivity : Activity() {
     private var dayBubble: TextView? = null
     private var listTab = -1
     private val linkViews by lazy { LinkViews(this) }
+    /** The Link sub-page open (Network, Pairing, Diagnostics), else the Link menu; Back returns to the menu. */
     private var linkSection: LinkSection? = null
-    private var revealLinkSection = false
+    /** The page [linkTab] drew last (its scroll is kept while it redraws), and the menu's scroll to come back to. */
+    private var shownLinkPage: LinkSection? = null
+    private var linkMenuScroll = 0
+    private var backFromLinkPage: Any? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -134,6 +141,7 @@ class MainActivity : Activity() {
     private fun select(i: Int) {
         if (tab == TAB_RECENTS && i != TAB_RECENTS) app.state.markRecentsSeen()
         tab = i; query = ""; listTab = -1
+        if (linkSection != null) { linkSection = null; watchLinkBack(false) }
         if (picked != null || pickedChats != null) { picked = null; pickedChats = null; watchBack(false) }
         render()
     }
@@ -204,7 +212,8 @@ class MainActivity : Activity() {
     })
 
     /** A search field above a list; the list survives redraws (its scroll position too). */
-    private fun listScreen(hint: String?, extra: View? = null, rows: Rows<*>, onLong: ((Int) -> Unit)? = null, onClick: ((Int) -> Unit)? = null) {
+    private fun listScreen(hint: String?, extra: View? = null, rows: Rows<*>, onLong: ((Int) -> Unit)? = null, below: View? = null,
+                           onClick: ((Int) -> Unit)? = null) {
         val lv = list.takeIf { listTab == tab } ?: run {
             content.removeAllViews()
             val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, dp(12), 0) }
@@ -221,6 +230,7 @@ class MainActivity : Activity() {
                 extra?.let { top.addView(it) }
                 box.addView(top)
             }
+            below?.let { box.addView(it) }
             val l = ListView(this).apply { divider = null; isFocusable = false }
             // The list in a frame, so a screen can float something over it (Recents' date bubble).
             val frame = FrameLayout(this).apply { addView(l, FrameLayout.LayoutParams(-1, -1)) }
@@ -363,7 +373,9 @@ class MainActivity : Activity() {
 
     @Deprecated("Android 12 and older; newer ones use watchBack()")
     override fun onBackPressed() {
-        if (picked != null || pickedChats != null) stopPicking() else @Suppress("DEPRECATION") super.onBackPressed()
+        if (picked != null || pickedChats != null) stopPicking()
+        else if (linkSection != null) closeLinkSection()
+        else @Suppress("DEPRECATION") super.onBackPressed()
     }
 
     /** [a] with [f] of [b] mixed in (opaque: the list's rows sit on the page). */
@@ -628,8 +640,44 @@ class MainActivity : Activity() {
 
     private fun messages() {
         val s = app.state
-        val convs = s.conversations.filter { c -> Search.matches(query, listOfNotNull(s.name(c.address)), listOf(c.address)) ||
-            (query.length > 1 && s.messages(c.thread).any { Search.fold(it.body).contains(Search.fold(query)) }) }
+        val sort = app.chatSort
+        val all = s.conversations
+        val byThread = s.sms.groupBy { it.thread }
+        val cats = all.associate { c -> c.thread to sort.categories(c.thread, c.address, s.name(c.address) != null) {
+            byThread[c.thread].orEmpty().filter { it.incoming }.sortedByDescending { it.date }.map { it.body } } }
+        // A chip deleted or hidden meanwhile: back to All.
+        if (chatFilter != CHIP_ALL && (chatFilter !in sort.chips() || sort.hidden.any { "c:${it.name}" == chatFilter })) chatFilter = CHIP_ALL
+        fun inChip(c: Conversation, key: String): Boolean = when {
+            key == CHIP_ALL -> true
+            key.startsWith("c:") -> cats[c.thread].orEmpty().any { it.name == key.substring(2) }
+            else -> sort.folders.firstOrNull { "f:${it.id}" == key }?.has(c.thread, s.name(c.address) != null, c.unread) == true
+        }
+        val convs = all.filter { c -> inChip(c, chatFilter) && (Search.matches(query, listOfNotNull(s.name(c.address)), listOf(c.address)) ||
+            (query.length > 1 && byThread[c.thread].orEmpty().any { Search.fold(it.body).contains(Search.fold(query)) })) }
+        // The chips under the search field (built with the list, refilled on every change: counts, folders).
+        val fresh = !(list != null && listTab == tab)
+        if (fresh) chipRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(2), 0, dp(8)) }
+        val chips = chipRow!!
+        chips.removeAllViews()
+        fun chipFor(key: String, name: String, shown: Boolean) {
+            if (!shown && chatFilter != key) return
+            val unread = all.filter { inChip(it, key) }.sumOf { it.unread }
+            val v = chip(if (unread > 0) "$name  $unread" else name, chatFilter == key, { chipMenu(key) }) {
+                if (chatFilter != key) { chatFilter = key; list?.setSelection(0); render() } }
+            chips.addView(v)
+            // The chip shown stays in view (a folder at the row's far end, or the start of an RTL row).
+            if (chatFilter == key) v.post { v.requestRectangleOnScreen(android.graphics.Rect(0, 0, v.width, v.height), true) }
+        }
+        chipFor(CHIP_ALL, getString(R.string.chats_all), true)
+        // The user's order; a hidden category is left out, an empty one too (until a chat is in it).
+        for (key in sort.chips()) {
+            if (key.startsWith("c:")) {
+                val c = ChatCategory.valueOf(key.substring(2))
+                if (c !in sort.hidden) chipFor(key, getString(categoryName(c)), cats.values.any { c in it })
+            } else sort.folders.firstOrNull { "f:${it.id}" == key }?.let { f -> chipFor(key, f.name, true) }
+        }
+        chips.addView(chip("＋", false, null) { startActivity(Intent(this, FolderActivity::class.java)) }.apply {
+            contentDescription = getString(R.string.folder_new) })
         val compose = iconButton(R.drawable.ic_edit, getString(R.string.new_message), R.color.accent) {
             val f = EditText(this).apply { hint = getString(R.string.phone); inputType = InputType.TYPE_CLASS_PHONE }
             AlertDialog.Builder(this).setTitle(R.string.new_message).setView(FrameLayout(this).apply { setPadding(dp(20), dp(8), dp(20), 0); addView(f) })
@@ -640,17 +688,113 @@ class MainActivity : Activity() {
         val star = iconButton(R.drawable.ic_star_border, getString(R.string.starred_messages), R.color.warn) {
             startActivity(Intent(this, StarredActivity::class.java))
         }
-        val tools = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; addView(star); addView(compose) }
+        // Texts the Android phone will send later: their list, only while there are some.
+        val clock = iconButton(R.drawable.ic_schedule, getString(R.string.scheduled_title), R.color.accent) {
+            startActivity(Intent(this, ScheduledActivity::class.java))
+        }.apply { visibility = if (s.scheduled.isEmpty()) View.GONE else View.VISIBLE }
+        if (!fresh) scheduledButton?.visibility = if (s.scheduled.isEmpty()) View.GONE else View.VISIBLE else scheduledButton = clock
+        val tools = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; addView(clock); addView(star); addView(compose) }
         // Conversations deleted meanwhile are no longer picked.
         pickedChats?.retainAll(s.conversations.mapTo(HashSet()) { it.thread })
         listScreen(getString(R.string.search), tools, Rows(convs) { c -> conversationRow(c, last = c === convs.lastOrNull()) }, onLong = { pos ->
             // A long press starts picking conversations; the actions for them come in a bar above the list.
             if (pickedChats == null) pickedChats = LinkedHashSet()
             toggleChat(convs[pos].thread)
-        }) { pos ->
+        }, below = if (fresh) android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false; addView(chips) } else null) { pos ->
             if (pickedChats != null) toggleChat(convs[pos].thread) else openThread(convs[pos].address, convs[pos].thread)
         }
         chatSelectionBar(convs)
+    }
+
+    /** The Messages chip shown: [CHIP_ALL], "c:<category>" or "f:<folder id>". */
+    private var chatFilter = CHIP_ALL
+    private var chipRow: LinearLayout? = null
+    private var scheduledButton: View? = null
+
+    private fun categoryName(c: ChatCategory) = when (c) {
+        ChatCategory.PERSONAL -> R.string.chats_personal; ChatCategory.CODES -> R.string.chats_codes
+        ChatCategory.BANKING -> R.string.chats_banking; ChatCategory.OTHER -> R.string.chats_other
+    }
+
+    /** A chip of the Messages list: filled when [on]. */
+    private fun chip(text: String, on: Boolean, onLong: (() -> Unit)?, onClick: () -> Unit): TextView = label(text, if (on) R.color.background else R.color.text, 14f, bold = on).apply {
+        setSingleLine(); gravity = Gravity.CENTER; setPadding(dp(14), 0, dp(14), 0); minHeight = dp(36); minimumHeight = dp(36)
+        background = pressable(if (on) col(R.color.accent) else col(R.color.surface), if (on) R.color.background else R.color.accent)
+        layoutParams = LinearLayout.LayoutParams(-2, dp(36)).apply { marginEnd = dp(8) }
+        isClickable = true; isFocusable = true; isSelected = on
+        setOnClickListener { onClick() }
+        onLong?.let { l -> setOnLongClickListener { l(); true } }
+    }
+
+    /**
+     * A chip's long press: for a folder, edit or delete it; for a category, hide it (categories are built in: they can
+     * be hidden, not deleted); for any, arrange the chips.
+     */
+    private fun chipMenu(key: String) {
+        val sort = app.chatSort
+        val arrange = getString(R.string.chips_arrange)
+        if (key == CHIP_ALL) { startActivity(Intent(this, ChipsActivity::class.java)); return }
+        if (key.startsWith("c:")) {
+            val c = ChatCategory.valueOf(key.substring(2))
+            AlertDialog.Builder(this).setTitle(categoryName(c))
+                .setItems(arrayOf(getString(R.string.chip_hide), arrange)) { _, w ->
+                    if (w == 0) { sort.setHidden(c, true); render() } else startActivity(Intent(this, ChipsActivity::class.java)) }.show()
+            return
+        }
+        val f = sort.folders.firstOrNull { "f:${it.id}" == key } ?: return
+        AlertDialog.Builder(this).setTitle(f.name)
+            .setItems(arrayOf(getString(R.string.folder_edit), getString(R.string.folder_delete), arrange)) { _, w ->
+                when (w) {
+                    0 -> startActivity(Intent(this, FolderActivity::class.java).putExtra(FolderActivity.EXTRA_ID, f.id))
+                    1 -> AlertDialog.Builder(this).setMessage(getString(R.string.folder_delete_confirm, f.name))
+                        .setPositiveButton(R.string.delete) { _, _ -> sort.remove(f.id); render() }
+                        .setNegativeButton(android.R.string.cancel, null).show()
+                    else -> startActivity(Intent(this, ChipsActivity::class.java))
+                }
+            }.show()
+    }
+
+    /**
+     * The picked chats' place, in one go: ticks for every category and folder (ticked where all the picked chats are
+     * in it). Only what is changed applies, to all of them; no category ticked leaves them only in All. "Automatic"
+     * gives the categories back to the sorting by sender.
+     */
+    private fun moveChats(picked: List<Conversation>) {
+        val s = app.state
+        val sort = app.chatSort
+        val threads = picked.map { it.thread }
+        val byThread = s.sms.groupBy { it.thread }
+        val now = picked.associate { c -> c.thread to sort.categories(c.thread, c.address, s.name(c.address) != null) {
+            byThread[c.thread].orEmpty().filter { it.incoming }.sortedByDescending { it.date }.map { it.body } } }
+        // In the user's chip order, hidden categories included (a chat can still be in one).
+        val keys = sort.chips()
+        val names = keys.map { k -> if (k.startsWith("c:")) getString(categoryName(ChatCategory.valueOf(k.substring(2))))
+            else getString(R.string.folder_named, sort.folders.first { "f:${it.id}" == k }.name) }
+        val conv = picked.associateBy { it.thread }
+        // In a folder also by its kinds (from a contact, unread…), as its chip shows it.
+        fun inIt(k: String, t: Long) = if (k.startsWith("c:")) now[t].orEmpty().any { it.name == k.substring(2) }
+            else sort.folders.first { "f:${it.id}" == k }.has(t, conv[t]?.let { s.name(it.address) != null } == true, conv[t]?.unread ?: 0)
+        val before = BooleanArray(keys.size) { i -> threads.all { inIt(keys[i], it) } }
+        val ticks = before.copyOf()
+        // Some of the picked chats in it, not all: unticked, and saying so (ticking puts them all in).
+        val shown = names.mapIndexed { i, n -> if (!before[i] && threads.any { inIt(keys[i], it) }) getString(R.string.chips_some, n) else n }
+        AlertDialog.Builder(this).setTitle(getString(R.string.move_chats, picked.size))
+            .setMultiChoiceItems(shown.toTypedArray(), ticks) { _, w, on -> ticks[w] = on }
+            .setPositiveButton(R.string.save) { _, _ ->
+                // Categories: per chat, its own set with the changed ticks applied.
+                val catChanged = keys.indices.filter { keys[it].startsWith("c:") && ticks[it] != before[it] }
+                if (catChanged.isNotEmpty()) for (t in threads) {
+                    val set = now[t].orEmpty().toMutableSet()
+                    for (i in catChanged) { val c = ChatCategory.valueOf(keys[i].substring(2)); if (ticks[i]) set += c else set -= c }
+                    sort.move(listOf(t), set)
+                }
+                for (i in keys.indices) if (keys[i].startsWith("f:") && ticks[i] != before[i]) sort.setIn(keys[i].substring(2).toLong(), threads, ticks[i])
+                stopPicking()
+            }
+            .setNeutralButton(R.string.chats_automatic) { _, _ -> sort.move(threads, null); stopPicking() }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     /** The conversations (threads) picked for acting on together, or null when the Messages list is not picking. */
@@ -702,11 +846,13 @@ class MainActivity : Activity() {
                 chatAction(R.drawable.ic_mark_read, getString(R.string.action_read)) { picked.forEach { s.markRead(it.thread) }; done() },
                 chatAction(if (muted) R.drawable.ic_notifications else R.drawable.ic_notifications_off, getString(if (muted) R.string.unmute else R.string.mute)) {
                     picked.forEach { s.setMuted(it.thread, !muted) }; done() },
+                chatAction(R.drawable.ic_folder, getString(R.string.move)) { moveChats(picked) },
                 chatAction(R.drawable.ic_block, getString(if (blocked) R.string.unblock else R.string.block)) {
                     picked.map { it.address }.distinct().forEach { s.setBlocked(it, !blocked) }; done() },
                 chatAction(R.drawable.ic_delete, getString(R.string.delete), R.color.bad) {
                     AlertDialog.Builder(this@MainActivity).setMessage(getString(R.string.delete_chats_confirm, picked.size))
-                        .setPositiveButton(R.string.delete) { _, _ -> picked.forEach { s.deleteConversation(it.thread) }; done() }
+                        .setPositiveButton(R.string.delete) { _, _ -> picked.forEach { s.deleteConversation(it.thread) }
+                            app.chatSort.forget(picked.map { it.thread }); done() }
                         .setNegativeButton(android.R.string.cancel, null).show()
                 },
             ).forEach { a -> a.isEnabled = picked.isNotEmpty(); a.alpha = if (a.isEnabled) 1f else 0.38f; addView(a, LinearLayout.LayoutParams(0, -2, 1f)) }
@@ -765,7 +911,11 @@ class MainActivity : Activity() {
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 addView(label(if (s.isMuted(c.thread)) "🔕 $who" else who, R.color.text, 16f, bold = unread).apply {
-                    setSingleLine(); ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0, 0, 0, dp(2)) })
+                    setSingleLine(); ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0, 0, 0, dp(2))
+                    // A text waiting to be sent later in this chat: a clock after the name.
+                    if (s.scheduledFor(c.address).isNotEmpty()) {
+                        setCompoundDrawablesRelative(null, null, icon(R.drawable.ic_schedule, R.color.accent, 15), null); compoundDrawablePadding = dp(6) } },
+                    LinearLayout.LayoutParams(-2, -2))   // its own width: the clock right after the name
                 // The text's own direction (Persian on the right, English on the left), as in the conversation.
                 addView(label(preview, if (unread) R.color.text else R.color.muted, 14f).apply {
                     maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0, 0, 0, 0)
@@ -812,10 +962,28 @@ class MainActivity : Activity() {
         NETWORK(R.string.link_network), PAIRING(R.string.link_pairing), DIAGNOSTICS(R.string.link_diagnostics)
     }
 
+    /** Opens [section] as its own page, at its top; Back (or its arrow) returns to the Link menu where it was. */
     private fun openLinkSection(section: LinkSection) {
+        if (linkSection == null) linkMenuScroll = (content.getChildAt(0) as? ScrollView)?.takeIf { listTab == TAB_LINK }?.scrollY ?: 0
         linkSection = section
-        revealLinkSection = true
+        watchLinkBack(true)
         linkTab()
+    }
+
+    private fun closeLinkSection() {
+        linkSection = null
+        watchLinkBack(false)
+        linkTab()
+    }
+
+    /** Back closes the Link page (Android 13+ through the back dispatcher, as [watchBack]). */
+    private fun watchLinkBack(on: Boolean) {
+        if (Build.VERSION.SDK_INT < 33) return
+        val d = onBackInvokedDispatcher
+        if (on && backFromLinkPage == null) {
+            val cb = android.window.OnBackInvokedCallback { closeLinkSection() }
+            d.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb); backFromLinkPage = cb
+        } else if (!on) (backFromLinkPage as? android.window.OnBackInvokedCallback)?.let { d.unregisterOnBackInvokedCallback(it); backFromLinkPage = null }
     }
 
     private fun showLinkOverflow(anchor: View) {
@@ -833,9 +1001,11 @@ class MainActivity : Activity() {
     }
 
     private fun linkTab() {
-        val reveal = revealLinkSection
-        revealLinkSection = false
-        val keepScroll = (content.getChildAt(0) as? ScrollView)?.takeIf { listTab == TAB_LINK }?.scrollY ?: 0
+        val page = linkSection
+        // The same page redrawn (a status update): where it was. Another page: its top; back on the menu: where it was.
+        val keepScroll = if (listTab == TAB_LINK && shownLinkPage == page) (content.getChildAt(0) as? ScrollView)?.scrollY ?: 0
+            else if (page == null) linkMenuScroll else 0
+        shownLinkPage = page
         list = null; listTab = TAB_LINK
         content.removeAllViews()
         val s = app.state
@@ -852,6 +1022,17 @@ class MainActivity : Activity() {
         val hostStatus = s.status
         val battery = hostStatus?.optInt("battery", -1)?.takeIf { connected && it in 0..100 }
             ?.let { getString(R.string.battery, it, if (hostStatus.optBoolean("charging")) getString(R.string.link_plugged) else "") }
+        if (connected && s.net == null && s.netPending == null) s.refreshNet()
+        if (page != null) {
+            linkViews.pageHeading(box, page.title) { closeLinkSection() }
+            box.addView(when (page) {
+                LinkSection.NETWORK -> linkNetwork(connected, status)
+                LinkSection.PAIRING -> linkPairing()
+                LinkSection.DIAGNOSTICS -> linkDiagnostics(connected)
+            })
+            showLinkPage(box, keepScroll)
+            return
+        }
         linkViews.heading(box, overflow = ::showLinkOverflow)
         box.addView(linkViews.host(app.identity.peerName ?: getString(R.string.android_phone), status, connected, battery, transport))
         box.addView(linkViews.metrics(
@@ -868,14 +1049,6 @@ class MainActivity : Activity() {
             addView(linkViews.setting(R.drawable.ic_link_diagnostics, R.string.link_diagnostics,
                 getString(R.string.link_diagnostics_subtitle)) { openLinkSection(LinkSection.DIAGNOSTICS) })
         })
-        if (connected && s.net == null && s.netPending == null) s.refreshNet()
-        val details = when (linkSection) {
-            LinkSection.NETWORK -> linkNetwork(connected, status)
-            LinkSection.PAIRING -> linkPairing()
-            LinkSection.DIAGNOSTICS -> linkDiagnostics(connected)
-            null -> null
-        }
-        details?.let { box.addView(it) }
         if (app.identity.isPaired) {
             val card = linkViews.card(14)
             // The low-battery alert for the Android phone, chosen here: off or a level; it also alerts at every 5 % below.
@@ -896,6 +1069,11 @@ class MainActivity : Activity() {
             box.addView(card)
         }
         box.addView(callsCard())
+        showLinkPage(box, keepScroll)
+    }
+
+    /** [box] as the Link tab's scrolling page (at most 520 dp wide, centred), scrolled to [scroll]. */
+    private fun showLinkPage(box: LinearLayout, scroll: Int) {
         val sv = ScrollView(this).apply {
             setBackgroundColor(linkViews.background)
             isFillViewport = true
@@ -910,11 +1088,10 @@ class MainActivity : Activity() {
             })
         }
         content.addView(sv)
-        sv.post { sv.scrollTo(0, if (reveal && details != null) details.top else keepScroll) }
+        sv.post { sv.scrollTo(0, scroll) }
     }
 
     private fun linkPairing(): View = linkViews.card(14).apply {
-        addView(label(getString(R.string.link_pairing), size = 18f, bold = true))
         if (!app.identity.isPaired) addView(label(getString(R.string.pair_guide), R.color.muted, 13f))
         addView(button(getString(if (app.identity.isPaired) R.string.pair_again else R.string.pair), if (app.identity.isPaired) Look.TONAL else Look.FILLED) {
             startActivity(Intent(this@MainActivity, PairActivity::class.java))
@@ -931,7 +1108,6 @@ class MainActivity : Activity() {
         val phone = linkViews.card(14)
         val st = s.status.takeIf { connected && s.hasLiveStatus }
         val liveSims = if (st != null) s.sims else emptyList()
-        phone.addView(label(getString(R.string.link_network), size = 18f, bold = true))
         app.transport.takeIf { connected && it != "none" }?.let {
             phone.addView(label(getString(R.string.link_network_transport, it.uppercase()), R.color.muted, 13f))
         }
@@ -1077,9 +1253,13 @@ class MainActivity : Activity() {
             }
         }
         // Calls in this app's own screen ring through a full-screen notification: from Android 14 that wakes the screen
-        // only with "Full screen notifications" allowed for the app.
+        // only with "Full screen notifications" allowed for the app. Calls in the Phone app ring in the Phone app's own
+        // screen and need no such permission, so it is asked for only while calls would come to this app's own screen
+        // (the setting off, or no calling account on). Android may switch it off again when an update is installed
+        // outside the Play Store; with the Phone app in use, that no longer matters.
         val nm = getSystemService(android.app.NotificationManager::class.java)
-        if (Build.VERSION.SDK_INT >= 34 && !nm.canUseFullScreenIntent()) {
+        val ownScreen = !t.usePhoneApp || t.phoneAccounts().none { it.second }
+        if (Build.VERSION.SDK_INT >= 34 && ownScreen && !nm.canUseFullScreenIntent()) {
             c.addView(label(getString(R.string.full_screen_off), R.color.warn, 13f).apply { setPadding(0, dp(10), 0, dp(2)) })
             c.addView(button(getString(R.string.full_screen_allow), Look.OUTLINED) {
                 runCatching { startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:$packageName"))) }
@@ -1099,6 +1279,7 @@ class MainActivity : Activity() {
 
     companion object {
         private const val SELECTION_TAG = "selection"
+        private const val CHIP_ALL = "all"
         const val EXTRA_TAB = "tab"; const val EXTRA_NUMBER = "number"
         const val TAB_RECENTS = 0; const val TAB_CONTACTS = 1; const val TAB_KEYPAD = 2; const val TAB_MESSAGES = 3; const val TAB_LINK = 4
         private val TAB_NAMES = listOf(R.string.tab_recents, R.string.tab_contacts, R.string.tab_keypad, R.string.tab_messages, R.string.tab_link)

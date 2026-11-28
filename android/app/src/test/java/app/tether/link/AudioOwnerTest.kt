@@ -78,6 +78,11 @@ class AudioOwnerTest {
         assertFalse(AudioOwner.elsewhere("ringing", iphone, iphone, blocked = true))
     }
 
+    @Test fun oneSilentCallDoesNotBlockThePhone() {
+        assertEquals("first call of zeros: not remembered", 1 to false, AudioOwner.zeroCall(0))
+        assertEquals("second in a row: remembered", 2 to true, AudioOwner.zeroCall(1))
+    }
+
     @Test fun theCallScreenCanBeHiddenOnlyForBridgedCalls() {
         assertTrue("default: shown", AudioOwner.showsPhoneScreen(true, owner = iphone, blocked = false))
         assertFalse(AudioOwner.showsPhoneScreen(false, owner = iphone, blocked = false))

@@ -1,5 +1,7 @@
 package app.tether.link
 
+import app.tether.data.ScheduleRules
+import app.tether.data.Scheduled
 import app.tether.core.LinkPolicy
 import android.os.SystemClock
 import android.util.Log
@@ -29,6 +31,7 @@ import app.tether.data.ContactsRepo
 import app.tether.data.SmsParts
 import app.tether.data.Ussd
 import app.tether.data.UssdCode
+import app.tether.data.UssdDialer
 import app.tether.telecom.FindPhone
 import app.tether.telecom.RingerControl
 import app.tether.telecom.CallRegistry
@@ -66,6 +69,9 @@ class Hub(private val app: TetherApp) : ConnectionListener {
     val share = ShareProxy(app).apply { sharing = app.prefs.getBoolean("share_vpn", false) }
     /** Carrier codes, "find my phone" and the ringer (iPhone Link tab › Phone). */
     val ussd = Ussd(app)
+    /** USSD as the phone's own dialer runs it (dial, read its dialog through adb): carriers that refuse the background
+     *  USSD API answer this way, and menus can be answered ([T.USSD_REPLY]). */
+    private val ussdDialer = UssdDialer(app)
     private val ussdBusy = java.util.concurrent.atomic.AtomicBoolean(false)
     val ringer = RingerControl(app)
     val finder = FindPhone(app).apply {
@@ -74,7 +80,9 @@ class Hub(private val app: TetherApp) : ConnectionListener {
     private val work = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "hub") }
     /** Call-audio control runs apart from sync/status work so it is never queued behind a big sync. */
     private val audioCtl = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "audio-ctl") }
-    private class SmsRequest(val connection: Connection, val replyTo: Int, val parts: SmsParts = SmsParts())
+    /** A text being sent: for a client's `sms.send` ([connection], [replyTo]), or a scheduled one ([scheduled]). */
+    private class SmsRequest(val connection: Connection?, val replyTo: Int, val parts: SmsParts = SmsParts(),
+                             val scheduled: Scheduled? = null)
     private val smsRequests = ConcurrentHashMap<Int, SmsRequest>()
     private val smsRequestIds = java.util.concurrent.atomic.AtomicInteger(System.nanoTime().toInt() ushr 1)
     private val listeners = CopyOnWriteArrayList<() -> Unit>()
@@ -319,6 +327,16 @@ class Hub(private val app: TetherApp) : ConnectionListener {
                 bg { sync(c, m.b.optLong("sms"), m.b.optLong("calls"), m.b.optString("contacts")) }
             }
             T.SMS_SEND -> bg { sendSms(c, m) }
+            // A text to send later, from this phone (also when no client is connected): kept, and the alarm armed.
+            T.SMS_SCHEDULE -> bg {
+                val err = Scheduled.invalid(m.b, System.currentTimeMillis())
+                if (err == null && !dry(c)) app.scheduled.put(Scheduled.of(m.b).copy(err = null))
+                Log.i(TAG, "sms.schedule at=${m.b.optLong("at")} -> ${err ?: "kept"}")
+                sendScheduled(c, m.id, err)
+                // A time already past: sent now.
+                if (err == null) sendDueScheduled()
+            }
+            T.SMS_UNSCHEDULE -> bg { if (!dry(c)) app.scheduled.remove(m.b.optString("id")); sendScheduled(c, m.id, null) }
             // A conversation was read on a client: mark it read here and tell the other devices.
             T.SMS_READ -> bg {
                 val thread = m.b.optLong("thread", -1); val upTo = m.b.optLong("upTo", -1)
@@ -398,11 +416,27 @@ class Hub(private val app: TetherApp) : ConnectionListener {
                     val err = if (!UssdCode.valid(code)) "Not a carrier code (like *123#)" else if (dry(c)) "dry run: not sent" else "Another code is still waiting for its answer"
                     c.send(Message(T.USSD_RESULT, JSONObject().put("ok", false).put("err", err), re = m.id))
                 } else Thread({
-                    val r = try { ussd.send(code, sub) } finally { ussdBusy.set(false) }
-                    Log.i(TAG, "ussd -> ok=${r.optBoolean("ok")}")
+                    val r = try {
+                        // As the dialer runs it where Tether's adb can read the phone's USSD dialog; else Android's
+                        // background USSD API, which some carriers refuse ("refused"). Never both: a code sent twice
+                        // could buy a package twice.
+                        if (ussdDialer.available()) ussdDialer.dial(code, sub) else ussd.send(code, sub)
+                    } finally { ussdBusy.set(false) }
+                    Log.i(TAG, "ussd -> ok=${r.optBoolean("ok")} session=${r.optBoolean("session")}")
                     c.send(Message(T.USSD_RESULT, r, re = m.id))
                 }, "ussd").start()
             }
+            T.USSD_REPLY -> {
+                val text = m.b.optString("text")
+                if (dry(c) || !ussdBusy.compareAndSet(false, true)) {
+                    c.send(Message(T.USSD_RESULT, JSONObject().put("ok", false).put("err", if (dry(c)) "dry run: not sent" else "Another code is still waiting for its answer"), re = m.id))
+                } else Thread({
+                    val r = try { ussdDialer.reply(text) } finally { ussdBusy.set(false) }
+                    Log.i(TAG, "ussd reply -> ok=${r.optBoolean("ok")} session=${r.optBoolean("session")}")
+                    c.send(Message(T.USSD_RESULT, r, re = m.id))
+                }, "ussd").start()
+            }
+            T.USSD_CANCEL -> if (!dry(c)) bg { ussdDialer.cancel() }
             T.PHONE_FIND -> bg {
                 val on = m.b.optBoolean("on")
                 val err = if (dry(c)) "dry run" else if (on) finder.start() else { finder.stop(); null }
@@ -474,6 +508,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
             c.send(Message(T.SYNC_IDS, b))
         }
         c.send(Message(T.LISTS, app.lists.json()))
+        c.send(Message(T.SMS_SCHEDULED, app.scheduled.json()))
         app.sms.unreadIds()?.let { c.send(unreadMessage(it)) }
         Log.i(TAG, "sync: ${sms.size} sms, ${calls.size} calls, contacts ${if (version != contactsVersion) "sent" else "unchanged"} " +
             "in ${SystemClock.elapsedRealtime() - t0} ms")
@@ -513,6 +548,37 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         }
     }
 
+    /** The scheduled texts to [c] (the answer to its request [re], with [err] when refused) and to every other client. */
+    private fun sendScheduled(c: Connection?, re: Int?, err: String?) {
+        val body = app.scheduled.json().apply { err?.let { put("err", it) } }
+        c?.send(Message(T.SMS_SCHEDULED, body, re = re))
+        targets().filter { it !== c }.forEach { it.send(Message(T.SMS_SCHEDULED, app.scheduled.json())) }
+    }
+
+    /**
+     * Sends every scheduled text that is due (the alarm, or one set for a time already past): taken off the list as it
+     * goes out (it then reaches the clients as a sent text); one Android refuses stays, with its error, for the
+     * clients to show. Then the clients get the list.
+     */
+    @Synchronized fun sendDueScheduled() {
+        val due = ScheduleRules.due(app.scheduled.list(), System.currentTimeMillis())
+        if (due.isEmpty()) { app.scheduled.arm(); return }
+        for (s in due) {
+            val localId = smsRequestIds.incrementAndGet()
+            val request = SmsRequest(null, 0, scheduled = s)
+            smsRequests[localId] = request
+            val err = app.sms.send(s.to, s.body, s.sub, localId, dryRun)
+            LinkLog.add("scheduled text due ${(System.currentTimeMillis() - s.at) / 1000} s ago: ${err ?: "handed to the network"}")
+            if (err != null) { smsRequests.remove(localId, request); app.scheduled.fail(s, err) }
+            else {
+                app.scheduled.remove(s.id)
+                work.schedule({ smsRequests.remove(localId, request) }, 10, TimeUnit.MINUTES)
+            }
+        }
+        sendScheduled(null, null, null)
+        pollSms()
+    }
+
     /** Called on the main thread by SmsStatusReceiver. */
     fun smsResult(localId: Int, part: Int, count: Int, delivery: Boolean, error: Int?) {
         val request = smsRequests[localId] ?: return
@@ -521,7 +587,12 @@ class Hub(private val app: TetherApp) : ConnectionListener {
             if (result.state != "sent") smsRequests.remove(localId, request)
             val body = JSONObject().put("ok", result.error == null).put("state", result.state)
             result.error?.let { body.put("err", "error $it") }
-            request.connection.send(Message(T.SMS_RESULT, body, re = request.replyTo))
+            request.connection?.send(Message(T.SMS_RESULT, body, re = request.replyTo))
+            // A scheduled text the network refused: back on the list with the error, for the clients to show.
+            if (result.error != null) request.scheduled?.let { sc ->
+                app.scheduled.fail(sc, "error ${result.error}")
+                bg { sendScheduled(null, null, null) }
+            }
         }
         if (results.isNotEmpty()) pollSms()
     }
@@ -676,7 +747,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
 
     /** `tools` says what the Phone section of the iPhone's Link tab may offer (absent from older builds: hidden there). */
     fun statusJson(): JSONObject = app.sims.status(audio.helperStatus())
-        .put("tools", JSONObject().put("ussd", true).put("find", true).put("ringer", true))
+        .put("tools", JSONObject().put("ussd", true).put("find", true).put("ringer", true).put("schedule", true))
         .put("ringer", ringer.mode()).put("dnd", ringer.dndAccess())
         .put(Ext.CAPS, extensions.capsJson())
 
@@ -776,7 +847,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
     fun callJson(info: CallInfo, c: Connection): JSONObject {
         val o = info.json()
         val t = audio.announcedOwner()
-        if (AudioOwner.elsewhere(info.state, t, c, helper.audioBlocked()))
+        if (AudioOwner.elsewhere(info.state, t, c, helper.audioBlocked() || audio.givenBack))
             o.put("elsewhere", true).put("where", AudioOwner.where(t?.takeIf { it !== c }?.name, app.keys.deviceName()))
         return o
     }
@@ -877,6 +948,11 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         @Volatile private var codec: VoiceCodec? = null
         /** Client the call audio currently flows to. */
         @Volatile var target: Connection? = null; private set
+        /** This call's audio went back to the phone: its downlink read only zeros ([onHelperPath]). Until no call is left. */
+        @Volatile var givenBack = false; private set
+        /** The bridged call that runs now read only zeros; when its bridging started (elapsed ms). */
+        @Volatile private var zerosThisCall = false
+        @Volatile private var bridgedAt = 0L
         /** Client that should have the call audio (answered / dialed / took it), null when there is no call. */
         @Volatile var owner: Connection? = null; private set
         @Volatile var uplinkMuted = false
@@ -1092,8 +1168,18 @@ class Hub(private val app: TetherApp) : ConnectionListener {
             // This phone gives Tether no call audio (only zeros in a real call; PathWatch never says so on the test
             // line): give the call back to the phone (its own earpiece and microphone on again) instead of leaving
             // both ends silent, and do not bridge this firmware's calls again (issue #13).
-            if (running && p.optString("event") == "down-zeros" && !onlyTestLine())
-                giveBackToPhone("this phone gives Tether no call audio")
+            // Only after [AudioOwner.ZERO_CALLS] such calls in a row: one call of a silent far end looks the same.
+            if (running && p.optString("event") == "down-zeros" && !onlyTestLine()) {
+                zerosThisCall = true
+                givenBack = true
+                if (helper.noteZeroCall()) LinkLog.add("call audio: this phone gives Tether no call audio (${AudioOwner.ZERO_CALLS} calls in a row): " +
+                    "the call goes back to the Android phone (its earpiece and microphone), and calls are not bridged on this phone " +
+                    "until its software or Tether changes or a self-test during a call hears call audio. If calls on the phone itself " +
+                    "have no sound either, restart the phone once")
+                else LinkLog.add("call audio: only silence from this call for 15 s: it goes back to the Android phone (its earpiece and " +
+                    "microphone); the next call is bridged again")
+                audioCtl.execute { reconcile(); broadcastCalls(); pushStatus() }
+            }
         }
 
         /**
@@ -1187,6 +1273,17 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         /** Audio control lock (a ReentrantLock so the ring path can give up waiting for it). */
         private val lock = java.util.concurrent.locks.ReentrantLock()
 
+        /**
+         * The Android phone takes the call itself ("Take the call here" on its call screen): the audio stops going to
+         * the client and stays on this phone's earpiece and microphone, as for a call answered here. The clients are
+         * told at once (`elsewhere`, "on <this phone>") and can move it back with `call.take`.
+         */
+        fun takeHere() {
+            lock.lock(); try { owner = null; claimedKey = null; claimedAt = 0 } finally { lock.unlock() }
+            Log.i(TAG, "call taken on the Android phone itself")
+            audioCtl.execute { reconcile() }
+        }
+
         /** A client answered, dialed or asked to move the call to itself. */
         fun claim(c: Connection) {
             c.lastAction = SystemClock.elapsedRealtime()
@@ -1254,7 +1351,9 @@ class Hub(private val app: TetherApp) : ConnectionListener {
             val o = owner
             val changed = o !== announcedOwner
             announcedOwner = o
-            val want = o != null && o.isUp && CallRegistry.wantsAudio() && !paused && !helper.audioBlocked()
+            // A call whose audio went back to this phone (only zeros heard) stays here; the next call tries again.
+            if (CallRegistry.active().isEmpty()) givenBack = false
+            val want = o != null && o.isUp && CallRegistry.wantsAudio() && !paused && !helper.audioBlocked() && !givenBack
             // The client's link dropped mid-call: wait a little for it to come back (AudioOwner.HOLD_MS) instead of
             // giving the call to the phone's earpiece for the few seconds a relink takes (issue #13).
             val t = target
@@ -1293,6 +1392,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
             .put("ms", 20).put("up", true).put("bitrate", (k as? OpusCodec)?.bitrate ?: 64000))
 
         private fun start(c: Connection) {
+            zerosThisCall = false; bridgedAt = SystemClock.elapsedRealtime()
             // Never wait for the helper here (this holds the audio lock): kick it; it attaches in the background
             // and the next 1 s reconcile starts the audio.
             if (!helper.connected || helper.isStale) {
@@ -1396,6 +1496,8 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         private fun stopLocked(sendStop: Boolean) {
             if (!running) return
             running = false
+            // Bridged for 20 s or more without only-zeros: this phone does give call audio.
+            if (!zerosThisCall && SystemClock.elapsedRealtime() - bridgedAt >= 20_000) helper.noteAudioHeard()
             helper.onDown = null
             val statsBefore = helper.lastStats
             helper.stop()

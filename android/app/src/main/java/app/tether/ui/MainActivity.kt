@@ -255,9 +255,26 @@ class MainActivity : Activity() {
         val running = h.optString("state") == "running"
         audio.addView(step(getString(R.string.step_helper), running, getString(R.string.action_start),
             if (running) getString(R.string.helper_running, h.optString("method", "auto")) +
-                (h.optString("capture").takeIf { it.isNotEmpty() }?.let { " · " + getString(R.string.helper_capture, it) } ?: "") else getString(R.string.helper_stopped)) {
-            Thread { app.hub.helper.ensureRunning(); app.hub.refresh() }.start()
+                (h.optString("capture").takeIf { it.isNotEmpty() }?.let { " · " + getString(R.string.helper_capture, it) } ?: "")
+            else app.hub.helper.failure?.let { getString(R.string.helper_failed, it) } ?: getString(R.string.helper_stopped)) {
+            Toast.makeText(this, R.string.helper_starting, Toast.LENGTH_SHORT).show()
+            Thread {
+                val err = app.hub.helper.ensureRunning(); app.hub.refresh()
+                main.post {
+                    Toast.makeText(this, if (err == null) getString(R.string.helper_started) else getString(R.string.helper_failed, err), Toast.LENGTH_LONG).show()
+                    render()
+                }
+            }.start()
         })
+        // Started through Wireless debugging and still failing (not the Wi-Fi case below): most often Android has
+        // dropped the pairing (it forgets it after some days unused, or when Wireless debugging is reset): pair again.
+        if (!running && h.optString("why") != "wifi" && app.hub.helper.failure != null && android.os.Build.VERSION.SDK_INT >= 30) {
+            audio.addView(label(getString(R.string.helper_failed_help), R.color.muted, 13f))
+            audio.addView(button(getString(R.string.pair_adb_again), secondary = true) {
+                Adb.showPairingNotification(this)
+                runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) }
+            })
+        }
         // Without Wi-Fi Android turns Wireless debugging off, and adbd stops with the helper in it (issues #26, #29).
         if (h.optString("why") == "wifi") audio.addView(label(getString(R.string.helper_why_wifi), R.color.warn, 13f))
         if (h.optBoolean("needsWifi")) {
