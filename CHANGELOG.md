@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### iPhone app: reactions
+
+- Reaction texts (`Loved “…”`, `Reacted 🎉 to “…”` and their removals, in Apple's English wording) show as reactions
+  on the message they quote; one that matches no message stays a normal text.
+- Double-tap a message, or touch and hold it › **React**, to send one of six reactions. SMS has no reactions, so it is
+  sent as that text; a confirmation says so and about how many SMS it takes. No wire change. Not in the Android client
+  yet.
+
 ## 1.3.0 — 2026-11-28
 
 ### Updates
