@@ -1,0 +1,122 @@
+package app.tether.ui
+
+import android.content.res.ColorStateList
+import android.os.Build
+import android.view.Gravity
+import android.widget.LinearLayout
+import android.widget.RadioButton
+import app.tether.R
+import app.tether.helper.CallAudio
+import app.tether.helper.LocalMutes
+import app.tether.helper.MicPath
+import app.tether.link.Hub
+import app.tether.telecom.CallRegistry
+import app.tether.update.UpdateUi
+
+/** Settings: this phone's microphone in bridged calls, its call screen, and updates. */
+class SettingsActivity : Screen() {
+
+    override fun build() {
+        topBar(getString(R.string.ui_settings), true)
+        microphone()
+
+        val calls = card()
+        row(calls, R.drawable.ic_ui_call, Tone.NEUTRAL, getString(R.string.ui_call_screen), getString(R.string.ui_call_screen_sub),
+            end = toggle(app.prefs.getBoolean(Hub.PREF_CALL_SCREEN, true), getString(R.string.ui_call_screen)) { on ->
+                app.prefs.edit().putBoolean(Hub.PREF_CALL_SCREEN, on).apply()
+            })
+
+        // Updates from GitHub Releases (#19): only when asked, or once a day if turned on.
+        val up = card()
+        header(up, getString(R.string.ui_updates))
+        row(up, R.drawable.ic_ui_download, Tone.NEUTRAL, getString(R.string.ui_version, versionName()), UpdateUi.status(this, updater))
+        UpdateUi.button(this, updater)?.let { t ->
+            up.addView(chip(t) { UpdateUi.onTap(this, updater, CallRegistry.active().isNotEmpty()) },
+                LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(4); bottomMargin = dp(8) })
+        }
+        row(up, null, Tone.NEUTRAL, getString(R.string.ui_daily_check),
+            end = toggle(updater.daily, getString(R.string.ui_daily_check)) { on -> updater.daily = on })
+
+        val lang = card()
+        header(lang, getString(R.string.ui_language))
+        val current = Language.get(this)
+        for (tag in listOf("") + Language.TAGS) {
+            val r = row(lang, null, Tone.NEUTRAL, if (tag.isEmpty()) getString(R.string.ui_same_as_phone) else Language.nativeName(tag)) {
+                Language.set(this, tag)
+                if (Build.VERSION.SDK_INT < 33) recreate()
+            }
+            r.addView(radio(tag == current), 0, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8); gravity = Gravity.CENTER_VERTICAL })
+        }
+
+        githubFooter()
+    }
+
+    /**
+     * The phone's own microphone during bridged calls (issue #2): by default a redirect audio mode takes it out of the
+     * call where the phone allows it (MicPath); muting it is opt-in, since on some phones that also mutes the iPhone.
+     * Under the choices: what it does on this phone, what it did in the last call, and whether your voice got through.
+     */
+    private fun microphone() {
+        if (app.hub.helper.audioLevel() == "unavailable") return
+        val mic = app.hub.audio.mic
+        val c = card()
+        header(c, getString(R.string.ui_mic_title))
+        for ((choice, title, sub) in listOf(
+            Triple(MicPath.Setting.AUTO, R.string.ui_mic_out_choice, R.string.ui_mic_out_sub),
+            Triple(MicPath.Setting.MUTE, R.string.ui_mic_muted, R.string.ui_mic_muted_sub),
+            Triple(MicPath.Setting.OPEN, R.string.ui_mic_open, R.string.ui_mic_open_sub))) {
+            val r = row(c, null, Tone.NEUTRAL, getString(title), getString(sub)) {
+                // A tap sets it; on the one already chosen it also forgets what the redirect modes did here, so they are tried anew.
+                Thread { app.hub.audio.setMic(choice); app.hub.pushStatus() }.start()
+            }
+            r.addView(radio(choice == mic), 0, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8); gravity = Gravity.CENTER_VERTICAL })
+        }
+
+        val h = app.hub.audio.helperStatus()
+        val autoFailed = mic == MicPath.Setting.AUTO && (Build.VERSION.SDK_INT < 33 ||
+            app.hub.audio.redirectMemory().let { m -> m[MicPath.Redirect.CALL_REDIRECT]?.usable == false &&
+                (m[MicPath.Redirect.CALL_SCREENING]?.usable ?: false) == false })
+        val blocked = mic == MicPath.Setting.MUTE && app.hub.audio.memory() == LocalMutes.Memory.BREAKS_UPLINK
+        // No mic mute on this phone keeps the iPhone's voice in the call (Qualcomm: Android's mute is the whole Tx path).
+        val unsupported = mic == MicPath.Setting.MUTE && !LocalMutes.canMute(CallAudio.silence)
+        // Qualcomm: Android's mute keeps the iPhone's voice with the in-call music injection only (LocalMutes).
+        val inCallMusic = unsupported && LocalMutes.canMute(CallAudio.silence, "telephony_tx")
+        // Without a redirect mode the default setting's next step: the maker's own mic switch, where this phone has one that holds.
+        val vendor = autoFailed && LocalMutes.autoPlan(CallAudio.silence, app.hub.audio.memory()).vendorMic
+        val note = getString(when {
+            vendor -> R.string.mic_auto_vendor
+            autoFailed -> R.string.mic_auto_unavailable
+            mic == MicPath.Setting.AUTO -> R.string.mic_auto_note
+            inCallMusic -> R.string.mic_mute_incall_music
+            unsupported -> R.string.mic_mute_unsupported
+            blocked -> R.string.mic_mute_blocked
+            mic == MicPath.Setting.MUTE -> R.string.mic_mute_on
+            else -> R.string.mic_open_note
+        })
+        val warn = blocked || (unsupported && !inCallMusic) || (autoFailed && !vendor)
+        c.addView(text(note, 12f, if (warn) R.color.warn else R.color.muted).apply { setPadding(0, dp(8), 0, dp(4)) })
+        h.optString("micPath").takeIf { it.isNotEmpty() }?.let { p ->
+            c.addView(muted(when (p) {
+                "off" -> getString(R.string.mic_now_off, app.hub.helper.lastMic?.optString("mode") ?: "")
+                "muted" -> getString(R.string.mic_now_muted)
+                else -> getString(R.string.mic_now_open)
+            }).apply { setPadding(0, dp(4), 0, dp(4)) })
+        }
+        h.optString("uplink").takeIf { it.isNotEmpty() }?.let { u ->
+            c.addView(text(getString(R.string.uplink_title) + ": " + getString(when (u) {
+                "ok" -> R.string.uplink_ok
+                "checking" -> R.string.uplink_checking
+                "muted-locally-fixed" -> if (mic == MicPath.Setting.MUTE) R.string.uplink_fixed else R.string.uplink_fixed_redirect
+                "off" -> R.string.uplink_off
+                else -> R.string.uplink_unverified
+            }), 12f, if (u == "muted-locally-fixed") R.color.warn else R.color.muted).apply { setPadding(0, dp(4), 0, dp(4)) })
+        }
+    }
+
+    /** Android's own radio button, in the accent; the row around it takes the tap. */
+    private fun radio(on: Boolean) = RadioButton(this).apply {
+        isChecked = on; isClickable = false; isFocusable = false
+        buttonTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+            intArrayOf(col(R.color.accent), col(R.color.muted)))
+    }
+}
