@@ -108,13 +108,13 @@ iPhone. The iPhone's voice is injected into the call's uplink by the Android pho
   link log: the phone plays the iPhone's voice somewhere off the call's clock (seen on a Poco X3 Pro, issue #14).
   Nothing in Tether can prove where it goes from there: please send the Android phone's problem report (below).
 - **A way of keeping the phone's own microphone out of the call that the phone mishandles.** By default (**This phone's
-  microphone during bridged calls: Off during calls**, Android app › Call audio, or the picker in the iPhone's Link
+  microphone in calls: Kept out of the call**, Android app › Settings, or the picker in the iPhone's Link
   tab) Tether tries, one after the other, what this phone model has not shown to fail: Android's redirect audio modes
   (Android 13+; the phone's own microphone and earpiece leave the call), then the phone maker's own microphone switch
   (Samsung, MediaTek), and otherwise leaves the microphone on. It never uses Android's general microphone mute on its
   own: on several phones that also mutes your voice. Each step is checked during the call: when the downlink goes
   silent, or your speech stops reaching the uplink, Tether undoes it and remembers that for the phone model (switching
-  to another setting and back keeps that; choosing **Off during calls** again while it is chosen, or the self-test,
+  to another setting and back keeps that; choosing **Kept out of the call** again while it is chosen, or the self-test,
   tries the redirect modes anew). Some
   phones cannot show their uplink to this check: a redirect mode is then not used at all (not even for the rest of that
   call, and no other untested mode is tried after it), and the maker's switch is
@@ -155,16 +155,16 @@ phones with a Qualcomm chip (Galaxy A73, A52s, One UI 8) ignore the voice-call m
 Samsung's call keys there (they once left the phone's calls silent until a restart, 1.2.4). Tether keeps the phone's
 call volume at its lowest step for the whole bridged call (the `call audio path:` line shows `voice-call volume 1 of
 1–8`; before 1.2.8 the voice-call mute these phones ignore also hid the volume from that hold, so the earpiece
-stayed at your own level). If the echo stays, choose **Muted** in the Android app (Call audio › This phone's microphone): with the
+stayed at your own level). If the echo stays, choose **Muted** in the Android app (Settings › This phone's microphone in calls): with the
 in-call music route (`telephony_tx`, which these phones use) Android's microphone mute keeps your voice in the call,
 and Tether checks that during the call. Keeping the Android phone in a bag or face down also helps.
 
 What to do:
 
-1. Make sure the setting is **Off during calls** (the default) and call again. If the other side still hears
-   nothing, try **On**: if that helps, please report it (step 4).
-2. During a call, on the iPhone: **Link › Call audio › Run call-audio self-test** (or the same button in the Android
-   app). It pauses the call audio for a few seconds and plays tones the other side may hear. Its rows:
+1. Make sure the setting is **Kept out of the call** (the default) and call again. If the other side still hears
+   nothing, try **Left on**: if that helps, please report it (step 4).
+2. During a call, on the iPhone: **Link › Call audio › Run call-audio self-test** (or **Run the self-test** in the Android
+   app's Help and diagnostics). It pauses the call audio for a few seconds and plays tones the other side may hear. Its rows:
    - `call-audio`: how your call ran until then: the inject and capture methods (`NONE` when the injection did not
      open) and what the phone's microphone did (out of the call in which mode, muted, or on).
    - `inject:<method>`: a tone through each inject method, listened for in the call's uplink.
@@ -173,7 +173,7 @@ What to do:
      still gets through), `no-effect` (the microphone stays in the call), `breaks-uplink` / `breaks-downlink` (a
      direction went silent), `refused`, `unverified` (this phone shows neither). Tether remembers it for the model.
    - `inject:<method>, phone mic muted`: the working method once more with the microphone muted.
-3. Open **Link › Link log** on the iPhone (or **Call audio › Link log** on the Android phone). Each call writes a line
+3. Open **Link › Link log** on the iPhone (or **Help and diagnostics › Link log** on the Android phone). Each call writes a line
    starting `call audio path:` (whether the uplink injection opened, with which method, what the microphone does),
    `call audio: call_redirect on` / `reverted` lines when the mode changed (with the reason; with the default setting
    the summary then says `then muted by the vendor key` or `then open`), `uplink check …` lines,
@@ -190,7 +190,7 @@ What to do:
 ## The audio helper does not start
 
 - Wireless debugging needs a Wi-Fi connection when the helper starts. Connect the Android phone to Wi-Fi, then tap
-  **Start**. Without Wi-Fi the Call audio card (and the iPhone's Link tab) says the helper cannot start because the
+  **Start**. Without Wi-Fi the Android app's main screen (and the iPhone's Link tab) says the helper cannot start because the
   phone is not on Wi-Fi; on a phone that has no Wi-Fi at all, use TCP debugging (SETUP.md).
 - With TCP debugging (SETUP.md): the TCP mode is lost on every phone restart; connect USB and run `adb tcpip 5555`
   again, accept the key prompt, then tap **Start**. If you used another port, Tether only tries the one it was
@@ -209,7 +209,7 @@ Wi-Fi".
 
 **Samsung: unplugging the USB cable stops the helper too**, even with USB debugging on: Samsung restarts adb when the
 cable is pulled out, and the helper goes with it (Galaxy A54, Android 17). Plugging the cable back in does not bring it
-back; only Wi-Fi does. Without Wi-Fi the next calls have no audio at all. In builds after 1.2.6 the Call audio card warns while
+back; only Wi-Fi does. Without Wi-Fi the next calls have no audio at all. In builds after 1.2.6 the Android app warns while
 the cable is in and the phone is off Wi-Fi, the link log says "USB cable unplugged" and "audio helper stopped", and a
 call that starts without the helper shows a notification on the Android phone, **No call audio: turn on Wi-Fi on this
 phone for a moment** (the iPhone and the Android client say the same on their call screen). Turn on Wi-Fi for a few
@@ -257,5 +257,5 @@ addresses (only the last two bytes stay), IP addresses, IMEI- and serial-like nu
 the file is written. Look through it before posting anyway.
 
 Older versions without the report: the phone models, Android and iOS versions, whether Bluetooth tethering was on,
-both link logs (the iPhone's **Link › Link log**, the Android phone's **Call audio › Link log**) and, for audio
+both link logs (the iPhone's **Link › Link log**, the Android phone's **Help and diagnostics › Link log**) and, for audio
 problems, the self-test result.

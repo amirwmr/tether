@@ -79,7 +79,7 @@ nothing leaves the phone. Texts, contacts and call control work without it.
 
 Yes, once the helper is running, if **USB debugging** is on too (Developer options; no cable needed). Android turns
 Wireless debugging off without Wi-Fi, and with USB debugging off it then stops the helper: call audio and the switches
-stop until Wi-Fi is back. The Call audio card offers **Turn on USB debugging** and the iPhone's Link tab says when this
+stop until Wi-Fi is back. Help and diagnostics (and a banner on the main screen) offers **Turn on USB debugging** and the iPhone's Link tab says when this
 applies. Starting the helper (after a restart) still needs Wi-Fi, or TCP debugging on a phone without Wi-Fi
 ([SETUP.md](SETUP.md#call-audio-without-wi-fi-keep-usb-debugging-on)). On Samsung phones, pulling out a connected USB
 cable also stops the helper (Samsung restarts adb): turn on Wi-Fi for a few seconds afterwards, and the helper runs
@@ -96,7 +96,7 @@ wrong state. Later versions read the state from the phone service for the data S
 Check the iPhone's microphone permission for the app (Settings › Privacy & Security › Microphone; since 1.2 the call
 screen and the Link tab say when it is refused or silent) and that the call is not muted. The Android phone keeps its
 own microphone out of the call automatically and checks that your voice still gets through; if it does not, try
-Call audio › "This phone's microphone during bridged calls" › **On**, and run the self-test during a call. On Qualcomm
+Settings › "This phone's microphone in calls" › **Left on**, and run the self-test during a call. On Qualcomm
 phones (Xiaomi, Redmi, Poco, OnePlus and others) **Muted** mutes the microphone only while your voice goes in through
 the in-call music route (`telephony_tx`); with the other routes muting it also silenced your voice, so it stays on. If
 the other side hears you only while the Android phone is close to you, the iPhone's voice is not reaching the call and
@@ -110,7 +110,7 @@ app switcher and open it again (1.2.5 and later recover by themselves). Full lis
 
 The Android phone's earpiece still plays the call and its microphone picks it up. Tether keeps the phone's call volume
 at its lowest step during a bridged call. On Samsung phones with a Qualcomm chip (Galaxy A73, A52s) the earpiece cannot
-be muted fully; choose **Muted** under Call audio › "This phone's microphone during bridged calls": with the in-call
+be muted fully; choose **Muted** under Settings › "This phone's microphone in calls": with the in-call
 music route these phones use, Android's microphone mute keeps your voice in the call (checked during the call). See
 [TROUBLESHOOTING.md](TROUBLESHOOTING.md#the-other-side-hears-an-echo-of-itself).
 
@@ -126,5 +126,5 @@ problem report**. Each is one `.txt` file with the logs, the setup and, on the A
 Attach the files to an issue at
 [github.com/amirwmr/tether/issues](https://github.com/amirwmr/tether/issues/new/choose). Phone numbers, names,
 message text, e-mail, addresses and keys are removed; check the file before posting
-([what is in it](TROUBLESHOOTING.md#what-to-include-in-a-report)). Older versions: Tether › Call audio › **Link log**
+([what is in it](TROUBLESHOOTING.md#what-to-include-in-a-report)). Older versions: Tether › Help and diagnostics › **Link log**
 › **Share** and, on the iPhone, Link › **Link log** › the share button.

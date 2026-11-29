@@ -149,7 +149,7 @@ a phone app does:
 - **Call waiting**: a second call shows the first beside it, with **Hold and answer** (where the first call can be
   held) or **End and answer**, and **Decline**. With one call on hold, **Swap** switches between the two.
 - **Locked phone**: an incoming call opens the call screen over the lock screen; Answer in the call notification
-  does too, Decline and End there act without opening anything. On Android 14 and later, the app's Setup card asks
+  does too, Decline and End there act without opening anything. On Android 14 and later, the app's setup asks
   for full-screen notifications when Android has not allowed them.
 - **Dial pad and recent calls**: **Keypad and recent calls** at the top of the app, or any `tel:` link or other app's
   "dial" button, opens Tether's dial pad, with one **Call** button per SIM on a dual-SIM phone. Tap a recent call to

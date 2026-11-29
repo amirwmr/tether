@@ -4,8 +4,9 @@ Install both apps first ([BUILD.md](BUILD.md)). Keep both phones near each other
 
 ## 1. Android phone
 
-Open **Tether**. Its main screen has four cards (iPhone link, Setup, Call audio, Help); work through **Setup** from top
-to bottom. **Help › Send a problem report** makes the file to attach when something does not work.
+Open **Tether**. Setup walks through the steps one at a time; **Later** leaves it for the main screen (status, **Keypad
+and recent calls**, This phone), with Pairing, Settings (⚙) and Help and diagnostics (?) as their own screens.
+**Help and diagnostics › Send a problem report** makes the file to attach when something does not work.
 
 | Step | What it does | Why |
 | --- | --- | --- |
@@ -28,23 +29,23 @@ starts a small helper as the shell user. Nothing leaves the phone.
 3. In Tether, tap **Pair** next to Wireless debugging. Developer options opens and a Tether notification appears.
 4. In Developer options › Wireless debugging, turn it on, tap **Pair device with pairing code**, and type the
    six-digit code into the Tether notification.
-5. The **Audio helper** line in the Call audio card turns to "Running".
+5. The **Audio helper** line in Help and diagnostics turns to "Running", and the main screen shows call audio as **Working**.
 
 ### Call audio without Wi-Fi: keep USB debugging on
 
 Android turns Wireless debugging off as soon as the phone leaves Wi-Fi, and when no kind of debugging is left on it
 stops adb, and the audio helper with it: call audio and the network switches then stop until the phone is back on
 Wi-Fi (issues #26, #29). With **USB debugging** on as well (Developer options; no cable needed), adb keeps running and
-the helper keeps working without Wi-Fi. While the helper would stop with Wi-Fi, the Call audio card says so and offers
+the helper keeps working without Wi-Fi. While the helper would stop with Wi-Fi, a banner on the main screen and Help and diagnostics say so and offer
 **Turn on USB debugging**; the iPhone (Link › Audio helper) and the Android client show the same note. Some banking
 apps refuse to run while USB debugging is on; leave it off if you need one of them, and keep the phone on Wi-Fi
 instead.
 
 Starting the helper always needs Wi-Fi (or TCP debugging, below): after a phone restart, or if the helper stopped,
-the Call audio card, the iPhone and the client say "not on Wi-Fi" until it can start again.
+the main screen, the iPhone and the client say "not on Wi-Fi" until it can start again.
 
 On Samsung phones, pulling out a connected USB cable restarts adb even with USB debugging on, and the helper stops
-with it; off Wi-Fi it cannot start again until Wi-Fi is on for a few seconds. The Call audio card warns about this while
+with it; off Wi-Fi it cannot start again until Wi-Fi is on for a few seconds. The main screen warns about this while
 the cable is in, and a call without the helper shows "No call audio: turn on Wi-Fi on this phone for a moment"
 (TROUBLESHOOTING.md, "Call audio stops when the Android phone leaves Wi-Fi").
 

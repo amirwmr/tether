@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+### Android phone: a clearer main screen
+
+- Setup goes one step at a time: a progress bar, the next step with a short explanation and its one button at the
+  bottom, the other steps as a list with ticks, and **Later** (Home then shows **Finish setup**). Settings is reachable
+  from the first step, for the language (#40).
+- Home shows the status first (ready for calls, linked, waiting, not paired) and, as banners with their fix, what stands
+  between the phone and call audio. Then **Keypad and recent calls**, the paired devices and call audio as two values,
+  **This phone** (each SIM's carrier, network type and signal, and the battery), the microphone setting, the version and
+  a link to the project on GitHub (#40).
+- Pairing, Settings and **Help and diagnostics** are their own screens. Pairing shows the QR code with its countdown, the
+  paired devices with Unpair, and a short success screen when a device pairs. Settings has the microphone choice with
+  clearer names (**Kept out of the call**, **Muted**, **Left on**), the call-screen switch, updates, and **Language**
+  (the phone's, English or Persian; Tether also appears in Android 13's per-app language list). Help and diagnostics has
+  the audio helper, Wireless and TCP debugging, the self-test, the link log, the problem report and links to GitHub.
+  Nothing of the old screen is gone; the guides name the new places (#40).
+
 ## 1.3.1 — 2026-11-29
 
 ### Android phone

@@ -141,7 +141,7 @@ Get the files from the [latest release](https://github.com/amirwmr/tether/releas
 **AltStore / SideStore source** (add it once, then install and update from the app):
 `https://github.com/amirwmr/tether/releases/latest/download/altstore.json`
 
-The Android apps update themselves from GitHub Releases when you ask them to (Help › **Check for updates**; there is
+The Android apps update themselves from GitHub Releases when you ask them to (Settings › **Check for updates**; there is
 no Google Play version): [Updating the Android apps](docs/INSTALL.md#updating-the-android-apps).
 
 With a free Apple ID the iPhone app has to be refreshed every 7 days (data and pairing are kept). Prefer to build it
