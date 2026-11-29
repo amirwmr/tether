@@ -17,6 +17,7 @@ import app.tether.client.calls.CallAudioNotice
 import app.tether.client.calls.CallEndTone
 import app.tether.client.calls.LocalCall
 import app.tether.client.calls.MicPolicy
+import app.tether.client.link.LinkService
 
 /**
  * The call screen (self-managed calls show the app's own): who, SIM, state and time; answer / decline while ringing;
@@ -48,8 +49,12 @@ class CallActivity : Activity() {
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != 2) return
         app.journal.add("microphone: " + if (app.hasMicPermission()) "allowed" else "refused")
-        app.audio.micPermissionChanged()
+        if (app.hasMicPermission() && app.calls.hasCalls) {
+            LinkService.callMode(this, on = true, visibleRequest = true)
+        }
         render()
     }
 
@@ -64,7 +69,7 @@ class CallActivity : Activity() {
     override fun onResume() {
         super.onResume()
         // In front now: the link service may become a microphone service (Android refuses that from the background).
-        if (app.calls.hasCalls) app.service(callMode = true)
+        if (app.calls.hasCalls) LinkService.callMode(this, on = true, visibleRequest = true)
         app.addListener(listener); tick(); render()
     }
     override fun onPause() { app.removeListener(listener); main.removeCallbacksAndMessages(null); super.onPause() }

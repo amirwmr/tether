@@ -59,6 +59,7 @@ object ClientReport {
 
         val a = r.section("Calls and audio")
         a.kv("Calls now", app.calls.hasCalls).kv("Mic warning", app.micWarning?.toString() ?: "none")
+        a.kv("Microphone foreground service", app.audio.micForegroundState.name)
         a.kv("Microphone failed to open", app.audio.recorderFailed).kv("Microphone captured only silence", app.audio.captureSilent)
         a.kv("Uplink gate", "wanted ${app.audio.uplinkWanted}, open ${app.audio.uplinkOpen}")
         a.kv("Last call's playout", app.audio.lastStats ?: "no call since the app started")

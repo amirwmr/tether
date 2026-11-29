@@ -114,7 +114,7 @@ class MainActivity : Activity() {
         updater.addListener(listener)
         updater.maybeCheckDaily()
         app.appVisible = true
-        if (app.calls.hasCalls) app.service(callMode = true)
+        if (app.calls.hasCalls) LinkService.callMode(this, on = true, visibleRequest = true)
         render()
     }
 
@@ -134,6 +134,11 @@ class MainActivity : Activity() {
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 1 && Manifest.permission.RECORD_AUDIO in permissions &&
+            app.hasMicPermission() && app.calls.hasCalls) {
+            LinkService.callMode(this, on = true, visibleRequest = true)
+        }
         if (app.identity.isPaired) LinkService.start(this)
         render()
     }
