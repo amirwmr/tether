@@ -53,6 +53,9 @@ fun Context.col(id: Int) = getColor(id)
  * Latin name), which overrides `gravity`: a centred label also sets `textAlignment = TEXT_ALIGNMENT_CENTER`, else it
  * is drawn at the start of its box (keypad digits sat left of their letters).
  */
+/** A section title in capitals, in the screen's language: Turkish turns i into İ, not I. */
+fun Context.upper(t: String) = t.uppercase(resources.configuration.locales[0])
+
 fun Context.label(t: CharSequence, colorId: Int = R.color.text, size: Float = 15f, bold: Boolean = false) = TextView(this).apply {
     text = t; textSize = size; setTextColor(col(colorId)); setPadding(0, dp(2), 0, dp(2))
     textAlignment = View.TEXT_ALIGNMENT_VIEW_START
@@ -112,7 +115,7 @@ fun Context.avatar(name: String, photo: String?, sizeDp: Int = 40): View {
         }
     }
     return TextView(this).apply {
-        text = name.trim().firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "#"
+        text = name.trim().firstOrNull { it.isLetterOrDigit() }?.let { upper(it.toString()) } ?: "#"
         gravity = Gravity.CENTER; textSize = sizeDp / 2.6f; setTextColor(col(R.color.background))
         background = round(R.color.accent, sizeDp)
         layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp)).apply { marginEnd = dp(12) }

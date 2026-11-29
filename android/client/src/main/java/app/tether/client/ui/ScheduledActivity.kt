@@ -51,7 +51,7 @@ class ScheduledActivity : Activity() {
         list.setSelectionFromTop(first, top)
     }
 
-    private fun heading(day: Long) = label(scheduleDay(day).uppercase(), R.color.accent, 12f, bold = true).apply {
+    private fun heading(day: Long) = label(upper(scheduleDay(day)), R.color.accent, 12f, bold = true).apply {
         setPadding(dp(20), dp(16), dp(20), dp(4)) }
 
     private fun menu(t: ScheduledText) {

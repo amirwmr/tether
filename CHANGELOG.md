@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Languages
+
+- Turkish (Türkçe) in the Android app, the Android client and the iPhone app, best effort: a string not yet
+  translated shows in English. App names stay untranslated. Section titles in capitals follow the screen's language,
+  so Turkish gets "İ" (#39).
+
 ### Android phone
 
 - A call that ended could come back as a call "still going" for hours: a call event Android delivered just after the

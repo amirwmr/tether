@@ -78,7 +78,7 @@ class FolderActivity : Activity() {
         fitSystemBars(root)
     }
 
-    private fun section(text: Int) = label(getString(text).uppercase(), R.color.accent, 12f, bold = true).apply { setPadding(0, dp(20), 0, dp(4)) }
+    private fun section(text: Int) = label(upper(getString(text)), R.color.accent, 12f, bold = true).apply { setPadding(0, dp(20), 0, dp(4)) }
 
     private fun check(text: String, on: Boolean, changed: ((Boolean) -> Unit)? = null) = CheckBox(this).apply {
         this.text = text; textSize = 16f; isChecked = on; setTextColor(col(R.color.text))
