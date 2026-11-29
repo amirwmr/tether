@@ -30,16 +30,9 @@ object Net {
         o.put("dataSub", dataSub)
         // "Tether state:" lists every tetherable interface with its state machine state.
         val teth = sh("dumpsys", "tethering")
-        val block = teth.substringAfter("Tether state:", "").lineSequence().drop(1)   // rest of the header line
-            .takeWhile { it.startsWith("    ") }
-            .filter { " - " in it && "State" in it.substringAfter(" - ").substringBefore(" ") }.toList()
-        fun tethered(vararg prefixes: String) = block.any { l ->
-            val iface = l.trim().substringBefore(" ")
-            prefixes.any { iface.startsWith(it) } && "TetheredState" in l
-        }
-        o.put("hotspot", tethered("swlan", "softap", "ap_br", "wlan"))
-        val pan = sh("dumpsys", "bluetooth_manager").lineSequence().firstOrNull { "mTetherOn" in it }
-        o.put("bt", pan?.contains("true") == true || tethered("bt-pan"))
+        val block = parseTetherBlock(teth)
+        o.put("hotspot", isTethered(block, "swlan", "softap", "ap_br", "wlan"))
+        o.put("bt", isBluetoothTetheringOn(sh("dumpsys", "bluetooth_manager"), block))
         // Downstream interfaces currently tethered (the app's share proxy listens on these only).
         o.put("tethered", org.json.JSONArray(block.filter { "TetheredState" in it }.map { it.trim().substringBefore(" ") }))
         // A VPN is up: a tun interface exists (only VPN apps create them; "tunl0" is the kernel's IP-in-IP device).
@@ -52,6 +45,27 @@ object Net {
         o.put("can", org.json.JSONObject().put("hotspot", can("tetherableWifiRegexs")).put("bt", can("tetherableBluetoothRegexs")))
         o.put("rat", org.json.JSONArray((0..1).mapNotNull { slot -> ratOf(slot)?.let { org.json.JSONObject().put("slot", slot).put("mode", it) } }))
         return o
+    }
+
+    /** Extracts interface state lines from `dumpsys tethering` under `Tether state:`. */
+    internal fun parseTetherBlock(teth: String): List<String> =
+        teth.substringAfter("Tether state:", "").lineSequence().drop(1)
+            .takeWhile { it.startsWith("    ") }
+            .filter { " - " in it && "State" in it.substringAfter(" - ").substringBefore(" ") }
+            .toList()
+
+    /** True when any interface matching [prefixes] is in `TetheredState`. */
+    internal fun isTethered(block: List<String>, vararg prefixes: String): Boolean = block.any { l ->
+        val iface = l.trim().substringBefore(" ")
+        prefixes.any { iface.startsWith(it) } && "TetheredState" in l
+    }
+
+    /** True when Bluetooth PAN tethering is active according to `dumpsys bluetooth_manager` or `dumpsys tethering`. */
+    internal fun isBluetoothTetheringOn(btManagerDump: String, tetherBlock: List<String>): Boolean {
+        val panOn = btManagerDump.lineSequence().any { line ->
+            ("mTetherOn" in line || "isTetheringOn" in line) && line.contains("true", ignoreCase = true)
+        }
+        return panOn || isTethered(tetherBlock, "bt-pan", "bnep", "pan")
     }
 
     /**
