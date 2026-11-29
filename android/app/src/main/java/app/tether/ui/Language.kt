@@ -8,14 +8,14 @@ import android.os.LocaleList
 import java.util.Locale
 
 /**
- * Settings › Language: the phone's language, or English, or Persian, whatever the phone is set to. Android 13 and
+ * Settings › Language: the phone's language, or English, Persian or Turkish, whatever the phone is set to. Android 13 and
  * later keep the choice per app (LocaleManager), the same as Settings › Apps › Tether › Language, so the two always
  * agree and every screen, notification and dialog follows. Older Android gets it through [wrap] in the app's screens.
  * The languages offered are those in res/xml/locales_config.xml.
  */
 object Language {
     /** Language tags offered, after "same as the phone" (""). */
-    val TAGS = listOf("en", "fa")
+    val TAGS = listOf("en", "fa", "tr")
     private const val PREF = "ui_language"
 
     /** "" for the phone's language, else a tag from [TAGS]. */

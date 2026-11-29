@@ -277,7 +277,7 @@ class MainActivity : Activity() {
         if (picked != null) { val have = s.recents.mapTo(HashSet()) { it.id }; picked!!.retainAll(have) }
         listScreen(getString(R.string.search), clear, Rows(items) { item ->
             when (item) {
-                is RecentsLayout.Item.Day -> label(dayName(item.day).uppercase(), R.color.muted, 13f, bold = true).apply {
+                is RecentsLayout.Item.Day -> label(upper(dayName(item.day)), R.color.muted, 13f, bold = true).apply {
                     letterSpacing = 0.06f; setPadding(dp(8), dp(16), dp(8), dp(8))
                 }
                 is RecentsLayout.Item.Line -> recentLine(item)
@@ -526,7 +526,7 @@ class MainActivity : Activity() {
         items.addAll(all)
         val add = iconButton(R.drawable.ic_person_add, getString(R.string.new_contact), R.color.accent) { editContact(null) }
         listScreen(getString(R.string.search), add, Rows(items) { it ->
-            if (it is String) label(it.uppercase(), R.color.accent, 12f, bold = true).apply { setPadding(dp(4), dp(12), 0, dp(4)) }
+            if (it is String) label(upper(it), R.color.accent, 12f, bold = true).apply { setPadding(dp(4), dp(12), 0, dp(4)) }
             else (it as Contact).let { c -> rowView(avatar(c.name, c.photo), (if (c.starred) "★ " else "") + c.name, c.phones.firstOrNull()?.let { p -> app.format(p.n) }, null) }
         }) { pos -> (items[pos] as? Contact)?.let { contactMenu(it) } }
     }
@@ -1135,7 +1135,7 @@ class MainActivity : Activity() {
         if (connected) {
             val net = s.net
             val sw = phone
-            sw.addView(label(getString(R.string.switches).uppercase(), R.color.accent, 12f, bold = true))
+            sw.addView(label(upper(getString(R.string.switches)), R.color.accent, 12f, bold = true))
             val can = net?.optJSONObject("can")
             fun toggle(title: Int, what: String, on: Boolean?, shown: Boolean = true) {
                 if (!shown) return
@@ -1187,7 +1187,7 @@ class MainActivity : Activity() {
         val s = app.state
 
         val me = linkViews.card(14)
-        me.addView(label(getString(R.string.this_phone).uppercase(), R.color.accent, 12f, bold = true))
+        me.addView(label(upper(getString(R.string.this_phone)), R.color.accent, 12f, bold = true))
         val pm = getSystemService(PowerManager::class.java)
         if (!pm.isIgnoringBatteryOptimizations(packageName)) me.addView(button(getString(R.string.allow_background), Look.OUTLINED) {
             runCatching { startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))) }
@@ -1225,7 +1225,7 @@ class MainActivity : Activity() {
      */
     private fun callsCard(): View {
         val c = card()
-        c.addView(label(getString(R.string.calls_title).uppercase(), R.color.accent, 12f, bold = true))
+        c.addView(label(upper(getString(R.string.calls_title)), R.color.accent, 12f, bold = true))
         val t = app.telecom
         c.addView(Switch(this).apply {
             text = getString(R.string.use_phone_app); textSize = 16f; setTextColor(col(R.color.text)); isChecked = t.usePhoneApp

@@ -170,7 +170,7 @@ class UssdActivity : Activity() {
         recentBox.removeAllViews()
         val r = recent()
         if (r.isNotEmpty()) {
-            recentBox.addView(label(getString(R.string.ussd_recent).uppercase(), R.color.accent, 12f, bold = true))
+            recentBox.addView(label(upper(getString(R.string.ussd_recent)), R.color.accent, 12f, bold = true))
             for (c in r) recentBox.addView(button(c, Look.TEXT) { code.setText(c); send(c) }.apply {
                 textDirection = View.TEXT_DIRECTION_LTR; gravity = Gravity.START or Gravity.CENTER_VERTICAL
             })

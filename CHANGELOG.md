@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Languages
+
+- Turkish (Türkçe) in the Android app, the Android client and the iPhone app, best effort: a string not yet
+  translated shows in English. App names stay untranslated. Section titles in capitals follow the screen's language,
+  so Turkish gets "İ" (#39).
+
 ### Android phone: a clearer main screen
 
 - Setup goes one step at a time: a progress bar, the next step with a short explanation and its one button at the
@@ -14,7 +20,7 @@
 - Pairing, Settings and **Help and diagnostics** are their own screens. Pairing shows the QR code with its countdown, the
   paired devices with Unpair, and a short success screen when a device pairs. Settings has the microphone choice with
   clearer names (**Kept out of the call**, **Muted**, **Left on**), the call-screen switch, updates, and **Language**
-  (the phone's, English or Persian; Tether also appears in Android 13's per-app language list). Help and diagnostics has
+  (the phone's, English, Persian or Turkish; Tether also appears in Android 13's per-app language list). Help and diagnostics has
   the audio helper, Wireless and TCP debugging, the self-test, the link log, the problem report and links to GitHub.
   Nothing of the old screen is gone; the guides name the new places (#40).
 

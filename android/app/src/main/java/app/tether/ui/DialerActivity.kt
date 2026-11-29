@@ -77,7 +77,7 @@ class DialerActivity : Activity() {
         else calls.addView(callButton(getString(R.string.dial)) { place(sims.firstOrNull()?.optInt("sub")) })
         root.addView(calls)
         root.addView(TextView(this).apply {
-            text = getString(R.string.dialer_recents).uppercase(); textSize = 12f; setTypeface(typeface, Typeface.BOLD)
+            text = getString(R.string.dialer_recents).uppercase(resources.configuration.locales[0]); textSize = 12f; setTypeface(typeface, Typeface.BOLD)
             setTextColor(getColor(R.color.accent)); letterSpacing = 0.08f; setPadding(dp(4), dp(16), dp(4), dp(4))
             layoutParams = LinearLayout.LayoutParams(-1, -2); textAlignment = View.TEXT_ALIGNMENT_VIEW_START
         })

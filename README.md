@@ -18,7 +18,7 @@ Android phone, over an end-to-end encrypted Bluetooth link. No server, no accoun
   <a href="docs/SDK-swift.md"><img alt="Swift 5.9+ / SPM" src="https://img.shields.io/badge/Swift-5.9%2B%20%7C%20SPM-F05138?logo=swift&logoColor=white"></a>
   <a href="docs/SDK-kotlin.md"><img alt="Kotlin/JVM 17 / JitPack" src="https://img.shields.io/badge/Kotlin%2FJVM-17%20%7C%20JitPack-7F52FF?logo=kotlin&logoColor=white"></a>
   <a href="CONTRIBUTING.md"><img alt="PRs welcome" src="https://img.shields.io/badge/PRs-welcome-brightgreen"></a>
-  <img alt="English and Persian" src="https://img.shields.io/badge/i18n-English%20%7C%20Persian-informational">
+  <img alt="English, Persian and Turkish" src="https://img.shields.io/badge/i18n-English%20%7C%20Persian%20%7C%20Turkish-informational">
 </p>
 
 <p align="center">
@@ -93,7 +93,7 @@ other clients and tools on the same link.
 - **The Android phone on its own** (iPhone away): Tether is a complete phone app there too: a call screen with mute,
   keypad, hold, swap, call waiting, speaker / Bluetooth and the screen dark at the ear, a dial pad with a Call button
   per SIM and recent calls, and missed-call notifications ([USAGE](docs/USAGE.md#the-android-phone-on-its-own)).
-- English and Persian (right to left), in a dark design.
+- English and Persian (right to left), and Turkish, in a dark design.
 
 ### On a second Android phone
 

@@ -50,7 +50,9 @@ Docs, translations (English / Persian) and device reports are as welcome as code
 5. Never commit personal data: phone numbers, device ids, team ids, keys or logs from your phones. Local values go
    in the git-ignored files listed in BUILD.md; `tools/check-private.sh` checks your change against them.
 6. User-facing text comes in English and Persian (`ios/Tether/Resources/*.lproj`, `android/app/src/main/res/values*`,
-   `android/client/src/main/res/values*`).
+   `android/client/src/main/res/values*`). Turkish is best effort and kept up to date by its translator: a new string
+   needs no Turkish (it shows in English), but a Turkish string must keep the English placeholders
+   (`python3 tools/check-translations.py`; the Android side also runs as each app's `TranslationsTest`).
 
 ## Done means everything is updated
 
