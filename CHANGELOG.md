@@ -8,6 +8,8 @@
   translated shows in English. App names stay untranslated. Section titles in capitals follow the screen's language,
   so Turkish gets "İ" (#39).
 
+## 1.3.1 — 2026-11-29
+
 ### Android phone
 
 - A call that ended could come back as a call "still going" for hours: a call event Android delivered just after the
