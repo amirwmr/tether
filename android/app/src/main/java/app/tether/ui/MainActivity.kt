@@ -60,7 +60,7 @@ class MainActivity : Activity() {
     /** REGISTER: Persian (right to left, Persian digits) or English (capitals, a touch smaller and spaced out). */
     private val isFa by lazy { UiPrefs.isFa(this) }
     private val dir get() = if (isFa) View.TEXT_DIRECTION_RTL else View.TEXT_DIRECTION_LTR
-    private fun sized(sp: Float) = if (isFa) sp else sp * 0.92f
+    private fun sized(sp: Float) = sp * (if (isFa) 0.9f else 0.86f)   // Vazirmatn draws large: one scale for every text
     private val main = Handler(Looper.getMainLooper())
     private var qrUntil = 0L
     private var dialerRequestMessage: Int? = null
@@ -244,7 +244,7 @@ class MainActivity : Activity() {
             contentDescription = getString(R.string.action_back)
             setOnClickListener { open(Page.HOME) }
         })
-        bar.addView(oneLine(getString(title), R.color.text, 21f, bold = true).apply {
+        bar.addView(oneLine(getString(title), R.color.text, 20f, bold = true).apply {
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(4) } })
         root.addView(bar)
         content()
@@ -597,7 +597,7 @@ class MainActivity : Activity() {
 
     /** A pill button; [full]: as wide as its card. Laid out under its text, never beside it. */
     private fun button(t: String, secondary: Boolean = false, full: Boolean = false, danger: Boolean = false, onClick: () -> Unit) = Button(this).apply {
-        text = fa(t); isAllCaps = false; textSize = sized(15f)
+        text = fa(t); isAllCaps = false; textSize = sized(15f); setTypeface(typeface, Typeface.BOLD)
         if (!isFa) letterSpacing = 0.05f
         setTextColor(if (secondary) color(R.color.accent) else color(R.color.on_accent))
         background = GradientDrawable().apply {
@@ -700,7 +700,7 @@ class MainActivity : Activity() {
             background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color(colorId)) }
             layoutParams = LinearLayout.LayoutParams(dp(10), dp(10)).apply { marginEnd = dp(8) }
         })
-        r.addView(oneLine(t, colorId, 16f, bold = true).apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f) })
+        r.addView(oneLine(t, colorId, 15f, bold = true).apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f) })
         return r
     }
 

@@ -997,6 +997,9 @@ object HelperMain {
             capture?.stop(); capture = null
             inject?.stop(); inject = null
             if (localMuted) { localMuted = false; CallAudio.localCallAudio(muted = false, mic = false, errors = JSONArray()) }
+            // REGISTER: whatever happened mid-call (the link dropping, the mic plan changing), the next call on this
+            // phone starts with its microphone and earpiece open.
+            CallAudio.clearDeviceMutes()
             plan = LocalMutes.Plan.NONE; check = null; keptBlind = false
             callActive = true; activeSinceMs = -1
         }

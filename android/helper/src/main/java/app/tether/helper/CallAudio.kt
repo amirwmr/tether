@@ -592,6 +592,13 @@ object CallAudio {
 
     private fun stopKeeper() { keeper?.interrupt(); keeper = null }
 
+    /** REGISTER: no device mute and no keeper, whatever the call's plan was (the end of every bridged call). */
+    fun clearDeviceMutes() {
+        if (silence == Silence.SAMSUNG_QUALCOMM || silence == Silence.QUALCOMM || deviceRx || deviceTx) {
+            runCatching { qcDeviceMutes(rx = false, tx = false) }
+        }
+    }
+
     /**
      * The voice-call stream as AudioService has it now (INFO `voiceVolume`, Diag): index, its minimum and maximum, and
      * whether it is muted. Issue #13: on Samsung's Qualcomm phones (One UI 8) the stream reads muted while the earpiece
@@ -633,6 +640,10 @@ object CallAudio {
                 Silence.SAMSUNG_QUALCOMM -> {
                     // Never muted here (see Silence); undo a mute left by an older version or a crashed helper.
                     if (streamMuted || am.isStreamMute(AudioManager.STREAM_VOICE_CALL)) muteVoiceStream(false)
+                    // REGISTER: the microphone's device mute (set by vendorMicMute) ends with the bridged call. Left on,
+                    // its keeper put it back every 150 ms, so the next call answered on this phone sent no voice
+                    // until the phone restarted.
+                    if (!muted) qcDeviceMutes(rx = false, tx = false)
                     Local(if (muted) "voice stream not muted (One UI ignores it): call volume held at its lowest step" else "voice stream restored", true)
                 }
                 Silence.QUALCOMM, Silence.OTHER -> {

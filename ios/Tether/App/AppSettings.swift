@@ -97,3 +97,13 @@ struct AppearanceSection: View {
         }
     }
 }
+
+
+extension View {
+    /// REGISTER: the app's direction comes from its language (UIKit, from the next launch). Only a language switched
+    /// during this run is applied through SwiftUI: setting the same direction again cut the lists' separators short.
+    @ViewBuilder func directionIfSwitched(_ d: LayoutDirection) -> some View {
+        let system: LayoutDirection = UIApplication.shared.userInterfaceLayoutDirection == .rightToLeft ? .rightToLeft : .leftToRight
+        if d == system { self } else { environment(\.layoutDirection, d) }
+    }
+}

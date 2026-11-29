@@ -226,6 +226,8 @@ struct LinkView: View {
                 AppearanceSection()
 
                 AboutSection()
+
+                ResetSection()
                 #if DEBUG
                 DeveloperSection()
                 #endif
@@ -1198,5 +1200,27 @@ enum AppReset {
         UIApplication.shared.applicationIconBadgeNumber = 0
         // A short moment so the unpair and the writes finish, then close (iOS has no restart; the user opens it again).
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { exit(0) }
+    }
+}
+
+
+/// REGISTER: the full reset, also at the end of the Link tab (it is in Advanced too).
+struct ResetSection: View {
+    @Environment(\.appModel) private var model
+    @State private var confirm = false
+
+    var body: some View {
+        Section {
+            Button(role: .destructive) { confirm = true } label: {
+                Label("Reset the app", systemImage: "arrow.counterclockwise.circle")
+            }
+        } footer: {
+            JustifiedText("Like a fresh install: unpairs, deletes the synced data and puts every setting back. The app then closes; open it again.")
+        }
+        .confirmationDialog("Reset the app?", isPresented: $confirm, titleVisibility: .visible) {
+            Button("Reset", role: .destructive) { AppReset.run(model) }
+        } message: {
+            Text("Like a fresh install: unpairs, deletes the synced data and puts every setting back. The app then closes; open it again.")
+        }
     }
 }

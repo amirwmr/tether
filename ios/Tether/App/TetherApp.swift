@@ -141,7 +141,7 @@ struct TetherApp: App {
             .id(l)   // a new language rebuilds every screen, bars and tabs included
             .environment(\.font, .v(.body))
             .environment(\.locale, l.locale)
-            .environment(\.layoutDirection, l.direction)
+            .directionIfSwitched(l.direction)
             .onAppear { AppTheme.apply(); UpdateCheck.shared.checkIfDue() }
             .onChangeCompat(of: theme) { _ in AppTheme.apply() }
             .environment(\.appModel, AppModel.shared)

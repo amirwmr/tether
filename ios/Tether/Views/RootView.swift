@@ -97,7 +97,7 @@ struct RootView: View {
         .fullScreenCover(isPresented: Binding(get: { model.showCallScreen && model.callScreen != nil },
                                               set: { model.showCallScreen = $0 })) {
             // Presented content does not always inherit environment objects: pass them explicitly.
-            InCallView().environment(\.font, .v(.body)).environment(\.locale, Fa.locale).environment(\.layoutDirection, AppLang.current.direction).environment(\.appModel, AppModel.shared).environment(\.router, Router.shared)
+            InCallView().environment(\.font, .v(.body)).environment(\.locale, Fa.locale).directionIfSwitched(AppLang.current.direction).environment(\.appModel, AppModel.shared).environment(\.router, Router.shared)
         }
         .tint(Color("AccentColor"))
         .task {
