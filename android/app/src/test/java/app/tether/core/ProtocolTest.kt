@@ -112,6 +112,20 @@ class ProtocolTest {
         assertEquals(recs, got)
     }
 
+    @Test fun aZeroLengthSaysWhatSurroundsIt() {
+        // Issue #50: L2CAP links between two Samsung phones dropped with only "zero-length record". The reason now tells
+        // a zero-filled packet (zeros as far as the data goes) from a stream that lost bytes (zeros inside data).
+        val r = RecordReader()
+        r.append(Record(Kind.SEALED, ByteArray(80) { 7 }).encoded() + ByteArray(40))
+        assertEquals(80, r.next()!!.body.size)
+        val e = runCatching { r.next() }.exceptionOrNull()
+        assertEquals("zero-length record (after a record of 81 bytes; 40 bytes waiting, all zero)", e?.message)
+        val shifted = RecordReader()
+        shifted.append(byteArrayOf(0, 0, 0, 5, 1, 2, 3, 4, 5))
+        assertEquals("zero-length record (no record before it; 9 bytes waiting, the first 3 zero)",
+            runCatching { shifted.next() }.exceptionOrNull()?.message)
+    }
+
     @Test fun pairingCodeVector() {
         val pc = vectors.getJSONObject("pairing_code")
         val code = PairingCode.parse(pc.getString("string"))!!

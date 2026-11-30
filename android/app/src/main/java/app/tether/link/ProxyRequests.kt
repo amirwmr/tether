@@ -5,6 +5,16 @@ import java.net.InetAddress
 
 /** Request parsing of the Share VPN proxy (ShareProxy), kept free of sockets so it is unit-tested (ProxyRequestsTest). */
 object ProxyRequests {
+    /**
+     * What a tethered interface is, for the clients' setup hints: "bt" (Bluetooth PAN: bt-pan, bnep*, pan*, as the
+     * helper's Bluetooth tethering check), "usb", else "hotspot".
+     */
+    fun kindOf(iface: String) = when {
+        iface.startsWith("bt-pan") || iface.startsWith("bnep") || iface.startsWith("pan") -> "bt"
+        iface.startsWith("rndis") || iface.startsWith("usb") || iface.startsWith("ncm") -> "usb"
+        else -> "hotspot"
+    }
+
     /** The PAC file: through the proxy (HTTP, then SOCKS5, then direct) while sharing, DIRECT otherwise; local names always direct. */
     fun pac(sharing: Boolean, ip: String, port: Int): String = if (sharing) """
             function FindProxyForURL(url, host) {

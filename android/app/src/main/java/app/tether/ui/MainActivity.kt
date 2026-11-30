@@ -217,6 +217,12 @@ class MainActivity : Activity() {
         // Settings.
         val h = app.hub.audio.helperStatus()
         val running = h.optString("state") == "running"
+        // REGISTER: the phone's own dial pad and recent calls (calls on this phone itself).
+        val calls = group(null)
+        calls.addView(row(R.drawable.ic_link_phone, R.color.tile_green, getString(R.string.row_keypad), null, last = true) {
+            runCatching { startActivity(Intent(this, DialerActivity::class.java)) }
+        })
+
         val g = group(getString(R.string.section_settings))
         g.addView(row(R.drawable.ic_call, R.color.tile_orange, getString(R.string.section_audio),
             getString(if (running) R.string.helper_on else R.string.helper_stopped), valueColor = if (running) R.color.muted else R.color.warn) { open(Page.AUDIO) })

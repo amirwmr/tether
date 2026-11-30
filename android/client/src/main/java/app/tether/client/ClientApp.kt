@@ -58,6 +58,11 @@ class ClientApp : Application(), LinkEvents {
     lateinit var audio: CallAudio; private set
     lateinit var telecom: TelecomBridge; private set
     lateinit var notifier: Notifier; private set
+    /** The Messages chips: chats moved to a category by hand, and the user's folders (kept on this phone only). */
+    val chatSort by lazy {
+        val prefs = getSharedPreferences("chats", MODE_PRIVATE)
+        app.tether.client.model.ChatSort(prefs.getString("sort", null)) { prefs.edit().putString("sort", it).apply() }
+    }
     lateinit var core: ClientCore; private set
     val main = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor { r -> Thread(r, "store").apply { isDaemon = true } }
@@ -82,7 +87,7 @@ class ClientApp : Application(), LinkEvents {
         }
         state = ClientState(port, effects)
         runCatching { if (dataFile.exists()) state.load(JSONObject(dataFile.readText())) }.onFailure { journal.add("saved data not readable: ${it.message}") }
-        audio = CallAudio(send = { link.sendAudio(it) }, log = { journal.add(it) }, hasMicPermission = { hasMicPermission() }, onMic = { changed() })
+        audio = CallAudio(send = { link.sendAudio(it) }, log = { journal.add(it) }, hasMicPermission = { hasMicPermission() }, onMic = { changed() }, requireMicForeground = Build.VERSION.SDK_INT >= 30)
         telecom = TelecomBridge(this)
         calls = CallTracker(port, telecom, nameOf = { state.name(it) }, schedule = { ms, b -> main.postDelayed(b, ms) })
         val codecs = if (runCatching { OpusCodec.available() }.getOrDefault(false)) listOf("opus", "pcmu") else listOf("pcmu")
@@ -160,7 +165,7 @@ class ClientApp : Application(), LinkEvents {
     }
 
     /** Keeps the link service in the foreground; during a call also as a phone-call / microphone service. */
-    fun service(callMode: Boolean) = LinkService.callMode(this, callMode)
+    fun service(callMode: Boolean) = LinkService.callMode(this, callMode, visibleRequest = appVisible)
 
     /** The carrier-code screen with [code], sent at once (a code dialed in the Phone app or a tel: link). */
     fun openUssd(code: String, sub: Int?) {

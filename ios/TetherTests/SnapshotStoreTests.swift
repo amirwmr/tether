@@ -70,6 +70,62 @@ final class SnapshotStoreTests: XCTestCase {
         XCTAssertEqual(back.sms, s.sms); XCTAssertEqual(back.recentsSeenUpTo, 9)
     }
 
+    /// Every field the app saves, written by the store and read back by a new store (an app relaunch). A field added to
+    /// Snapshot without being added here fails the first check.
+    func testFullSnapshotSaveAndLoad() throws {
+        XCTAssertEqual(Mirror(reflecting: Snapshot()).children.compactMap(\.label).sorted(),
+                       ["contacts", "contactsVersion", "drafts", "lastStatus", "lists", "outbox", "readUpTo", "recents",
+                        "recentsSeenUpTo", "sms", "smsSyncedUpTo", "threadSim"], "a new saved field: add it to this test")
+        var s = Snapshot()
+        s.sms = [sms(5, thread: 1, read: true, date: 1_763_800_000_000, body: "Hi *there* 123456", sub: 3),
+                 sms(6, thread: 2, incoming: false, read: true, date: 1_763_800_060_000, body: "سلام", sub: nil),
+                 Sms(id: -1_763_800_120_000, thread: -4, addr: "+10000000004", body: "sending", date: 1_763_800_120_000, box: 4, read: true, sub: 2)]
+        s.contacts = [Contact(id: 11, name: "Test Person", phones: [Phone(n: "+10000000001", type: "custom", label: "Satellite"), Phone(n: "+10000000002")],
+                              emails: ["test@example.com"], photo: "AAAA", starred: true)]
+        s.recents = [CallEntry(id: 201, num: "+10000000001", name: "Test Person", date: 1_763_800_000_000, dur: 61, type: 3, sub: 2)]
+        s.contactsVersion = "v-9"
+        s.readUpTo = [1: 5, 2: 6]
+        s.drafts = ["0000000003": "draft"]
+        s.threadSim = ["0000000001": 3]
+        s.lastStatus = StatusBody(device: "Test Android", battery: 50, charging: true,
+                                  sims: [SimInfo(slot: 0, sub: 3, name: "Line A", carrier: "C", signal: 4, net: "LTE", service: "in", roaming: false, country: "us")],
+                                  defaultSub: 3, dialer: true,
+                                  helper: HelperInfo(state: "running", method: "intercept", up: true, down: true, mic: "auto", audio: "full"),
+                                  wifi: true, adbWifi: true, clients: [ClientInfo(name: "iPhone", kind: "iphone", isSelf: true, audio: true)],
+                                  tools: .init(ussd: true, find: true, ringer: true, schedule: true), ringer: "normal", dnd: true,
+                                  caps: ["x.tether.echo/1"], ext: ["x.tether.echo": .object(["n": .number(1)])])
+        s.lists = BlockLists(blocked: ["+10000000009"], muted: [2], system: true)
+        s.smsSyncedUpTo = 6
+        s.outbox = [OutboxItem(to: "+10000000004", body: "sending", sub: 2, placeholder: -1_763_800_120_000)]
+        s.recentsSeenUpTo = 201
+
+        let url = tempDir().appendingPathComponent("tether-data.json")
+        SnapshotStore(url: url).saveNow(s)
+        let b = SnapshotStore(url: url).load()
+        XCTAssertEqual(b.sms, s.sms)
+        XCTAssertEqual(b.contacts, s.contacts)
+        XCTAssertEqual(b.recents, s.recents)
+        XCTAssertEqual(b.contactsVersion, "v-9")
+        XCTAssertEqual(b.readUpTo, s.readUpTo)
+        XCTAssertEqual(b.drafts, s.drafts)
+        XCTAssertEqual(b.threadSim, s.threadSim)
+        XCTAssertEqual(b.lastStatus, s.lastStatus)
+        XCTAssertEqual(b.lists, s.lists)
+        XCTAssertEqual(b.smsSyncedUpTo, 6)
+        XCTAssertEqual(b.outbox?.count, 1)
+        XCTAssertEqual(b.outbox?.first?.to, "+10000000004"); XCTAssertEqual(b.outbox?.first?.body, "sending")
+        XCTAssertEqual(b.outbox?.first?.sub, 2); XCTAssertEqual(b.outbox?.first?.placeholder, -1_763_800_120_000)
+        XCTAssertEqual(b.recentsSeenUpTo, 201)
+    }
+
+    /// The first-call-sync marker (Int64.max, saved while a first sync is cut off) survives a relaunch.
+    func testFirstSyncMarkerSurvivesRelaunch() {
+        let url = tempDir().appendingPathComponent("tether-data.json")
+        var s = Snapshot(); s.recentsSeenUpTo = Int64.max
+        SnapshotStore(url: url).saveNow(s)
+        XCTAssertEqual(SnapshotStore(url: url).load().recentsSeenUpTo, Int64.max)
+    }
+
     /// A pending debounced save must not bring wiped data back (unpair / new pairing).
     func testWipeCancelsPendingSave() throws {
         let url = tempDir().appendingPathComponent("tether-data.json")

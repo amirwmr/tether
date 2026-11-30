@@ -1,4 +1,5 @@
 import Foundation
+import XCTest
 import TetherCore
 @testable import Tether
 
@@ -45,3 +46,35 @@ func tempDir() -> URL {
 struct SmsBatchW: Encodable { var items: [Sms]; var more: Bool }
 struct SmsNewW: Encodable { var item: Sms }
 struct CallsBatchW: Encodable { var items: [CallEntry]; var more: Bool }
+
+/// A control message the app handed to the link: type, body as JSON, whether it waits for an answer, its request id.
+struct SentMessage {
+    let t: String
+    let b: [String: Any]
+    let expectReply: Bool
+    let id: Int
+    /// The body equals this JSON exactly (no field missing, none extra): pins the field names PROTOCOL.md §5 gives.
+    func body(is json: String, file: StaticString = #filePath, line: UInt = #line) {
+        let want = try! JSONSerialization.jsonObject(with: Data(json.utf8)) as! [String: Any]
+        XCTAssertEqual(NSDictionary(dictionary: b), NSDictionary(dictionary: want), t, file: file, line: line)
+    }
+}
+
+/// Captures what `AppModel.send` hands to the link (the seam `sentForTests`; `resetForTests` removes it).
+@MainActor final class SentRecorder {
+    private(set) var all: [SentMessage] = []
+    init(_ m: AppModel) {
+        m.sentForTests = { [unowned self] t, body, reply, id in
+            let env = try! Control.encode(t, body)
+            let b = (try! JSONSerialization.jsonObject(with: env) as! [String: Any])["b"] as? [String: Any] ?? [:]
+            self.all.append(SentMessage(t: t, b: b, expectReply: reply, id: id))
+        }
+    }
+    var types: [String] { all.map(\.t) }
+    func of(_ t: String) -> [SentMessage] { all.filter { $0.t == t } }
+    func last(_ t: String) -> SentMessage? { of(t).last }
+    func clear() { all = [] }
+}
+
+/// The link comes up (as after a handshake): the model sends its sync and flushes its outbox.
+@MainActor func linkUp(_ m: AppModel) { m.linkChanged(.connected(transport: "l2cap")) }

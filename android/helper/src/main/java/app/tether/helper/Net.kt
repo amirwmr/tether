@@ -30,28 +30,55 @@ object Net {
         o.put("dataSub", dataSub)
         // "Tether state:" lists every tetherable interface with its state machine state.
         val teth = sh("dumpsys", "tethering")
-        val block = teth.substringAfter("Tether state:", "").lineSequence().drop(1)   // rest of the header line
-            .takeWhile { it.startsWith("    ") }
-            .filter { " - " in it && "State" in it.substringAfter(" - ").substringBefore(" ") }.toList()
-        fun tethered(vararg prefixes: String) = block.any { l ->
-            val iface = l.trim().substringBefore(" ")
-            prefixes.any { iface.startsWith(it) } && "TetheredState" in l
-        }
-        o.put("hotspot", tethered("swlan", "softap", "ap_br", "wlan"))
-        val pan = sh("dumpsys", "bluetooth_manager").lineSequence().firstOrNull { "mTetherOn" in it }
-        o.put("bt", pan?.contains("true") == true || tethered("bt-pan"))
+        val block = parseTetherBlock(teth)
+        o.put("hotspot", isTethered(block, "swlan", "softap", "ap_br", "wlan"))
+        o.put("bt", isBluetoothTetheringOn(sh("dumpsys", "bluetooth_manager"), block))
         // Downstream interfaces currently tethered (the app's share proxy listens on these only).
-        o.put("tethered", org.json.JSONArray(block.filter { "TetheredState" in it }.map { it.trim().substringBefore(" ") }))
+        o.put("tethered", org.json.JSONArray(tetheredInterfaces(block)))
         // A VPN is up: a tun interface exists (only VPN apps create them; "tunl0" is the kernel's IP-in-IP device).
-        o.put("vpn", java.io.File("/sys/class/net").list()?.any { Regex("tun\\d+").matches(it) } == true)
+        o.put("vpn", java.io.File("/sys/class/net").list()?.let(::vpnUp) == true)
         o.put("airplane", sh("settings", "get", "global", "airplane_mode_on") == "1")
         // What this phone can tether at all (the iPhone hides switches it lacks). "tetherable…Regexs: []" means no;
         // a missing line (unknown dumpsys format) counts as yes. Before Android 11 the switches cannot work (see tether).
-        fun can(key: String) = android.os.Build.VERSION.SDK_INT >= 30 && teth.lineSequence().firstOrNull { it.trim().startsWith("$key:") }
-            ?.substringAfter(":")?.trim()?.let { it != "[]" && it.isNotEmpty() } ?: true
+        fun can(key: String) = android.os.Build.VERSION.SDK_INT >= 30 && canTether(teth, key)
         o.put("can", org.json.JSONObject().put("hotspot", can("tetherableWifiRegexs")).put("bt", can("tetherableBluetoothRegexs")))
         o.put("rat", org.json.JSONArray((0..1).mapNotNull { slot -> ratOf(slot)?.let { org.json.JSONObject().put("slot", slot).put("mode", it) } }))
         return o
+    }
+
+    /** The interfaces of [tetherBlock] in `TetheredState` (the downstream interfaces the share proxy listens on). */
+    internal fun tetheredInterfaces(tetherBlock: List<String>): List<String> =
+        tetherBlock.filter { "TetheredState" in it }.map { it.trim().substringBefore(" ") }
+
+    /** Whether the interface names in /sys/class/net show a VPN: a `tun<n>` device (not the kernel's `tunl0`). */
+    internal fun vpnUp(interfaces: Array<String>): Boolean = interfaces.any { Regex("tun\\d+").matches(it) }
+
+    /**
+     * Whether `dumpsys tethering` ([teth]) lets this phone tether by [key] (`tetherableWifiRegexs`,
+     * `tetherableBluetoothRegexs`): "[]" or an empty value means no; a missing line (unknown format) counts as yes.
+     */
+    internal fun canTether(teth: String, key: String): Boolean = teth.lineSequence().firstOrNull { it.trim().startsWith("$key:") }
+        ?.substringAfter(":")?.trim()?.let { it != "[]" && it.isNotEmpty() } ?: true
+
+    /** Extracts interface state lines from `dumpsys tethering` under `Tether state:`. */
+    internal fun parseTetherBlock(teth: String): List<String> =
+        teth.substringAfter("Tether state:", "").lineSequence().drop(1)
+            .takeWhile { it.startsWith("    ") }
+            .filter { " - " in it && "State" in it.substringAfter(" - ").substringBefore(" ") }
+            .toList()
+
+    /** True when any interface matching [prefixes] is in `TetheredState`. */
+    internal fun isTethered(block: List<String>, vararg prefixes: String): Boolean = block.any { l ->
+        val iface = l.trim().substringBefore(" ")
+        prefixes.any { iface.startsWith(it) } && "TetheredState" in l
+    }
+
+    /** True when Bluetooth PAN tethering is active according to `dumpsys bluetooth_manager` or `dumpsys tethering`. */
+    internal fun isBluetoothTetheringOn(btManagerDump: String, tetherBlock: List<String>): Boolean {
+        val panOn = btManagerDump.lineSequence().any { line ->
+            ("mTetherOn" in line || "isTetheringOn" in line) && line.contains("true", ignoreCase = true)
+        }
+        return panOn || isTethered(tetherBlock, "bt-pan", "bnep", "pan")
     }
 
     /**
@@ -132,17 +159,26 @@ object Net {
 
     /** "5G" / "4G" / "3G" / "2G": the highest generation the slot may use (null: no SIM / unreadable). */
     fun ratOf(slot: Int): String? {
-        val out = sh("cmd", "phone", "get-allowed-network-types-for-users", "-s", slot.toString())
+        return ratFromAllowed(sh("cmd", "phone", "get-allowed-network-types-for-users", "-s", slot.toString()))
+    }
+
+    /** [ratOf] from the shell's answer [out] (allowed types such as "GSM|GPRS|EDGE|UMTS|…|LTE|NR"). */
+    internal fun ratFromAllowed(out: String): String? {
         if (out.isBlank() || out.contains("rror") || !out.contains("GSM") && !out.contains("LTE")) return null
         val names = out.split('|', ' ', '\n').map { it.trim() }.toSet()
         return ratBits.keys.reversed().firstOrNull { g -> ratBits[g]!!.any { it in names } }
     }
 
+    /** The allowed-network-types bitmask for every technology up to [mode] ("2G" … "5G"), null for an unknown mode. */
+    internal fun ratMask(mode: String): Int? {
+        val gens = ratBits.keys.toList()
+        val upTo = gens.indexOf(mode).takeIf { it >= 0 } ?: return null
+        return gens.take(upTo + 1).flatMap { ratBits[it]!! }.sumOf { bit[it] ?: 0 }
+    }
+
     /** Allows every technology up to [mode] on [slot] ("auto connect", like the phone's own menu). */
     fun setRat(slot: Int, mode: String): String? {
-        val gens = ratBits.keys.toList()
-        val upTo = gens.indexOf(mode).takeIf { it >= 0 } ?: return "unknown network mode $mode"
-        val mask = gens.take(upTo + 1).flatMap { ratBits[it]!! }.sumOf { bit[it] ?: 0 }
+        val mask = ratMask(mode) ?: return "unknown network mode $mode"
         // The shell command takes the bitmask written in binary.
         val out = sh("cmd", "phone", "set-allowed-network-types-for-users", "-s", slot.toString(), Integer.toBinaryString(mask))
         if (out.contains("rror") || out.contains("ailed")) return out.take(120)
@@ -160,6 +196,20 @@ object Net {
         null
     } catch (t: Throwable) {
         CallAudio.describe(t)
+    }
+
+    /**
+     * The app's NET request (`{what, on, sub?, slot?, mode?}`; `{}` only reads the state): `dataSub` picks the data SIM
+     * [sub], `rat` the network mode of a slot, anything else is a switch ([set]). The functions are the real switches,
+     * or recorders in tests. Returns the error to report, null when it worked or nothing was asked.
+     */
+    internal fun request(req: JSONObject, dataSub: (Int) -> String? = { setDataSub(it) },
+                         rat: (Int, String) -> String? = { slot, mode -> setRat(slot, mode) },
+                         switch: (String, Boolean) -> String? = { what, on -> set(what, on) }): String? = when {
+        req.optString("what") == "dataSub" -> dataSub(req.optInt("sub", -1))
+        req.optString("what") == "rat" -> rat(req.optInt("slot", -1), req.optString("mode"))
+        req.has("what") -> switch(req.optString("what"), req.optBoolean("on"))
+        else -> null
     }
 
     fun set(what: String, on: Boolean): String? = try {

@@ -102,6 +102,16 @@ class LocalMutesTest {
         for (s in listOf(Silence.QUALCOMM, Silence.OTHER)) assertEquals("$s: no key used, open", LocalMutes.Plan.NONE, LocalMutes.autoPlan(s, null))
     }
 
+    @Test fun noInjectionLeavesTheMicOpen() {
+        // Issue #34: a Galaxy A14 4G (Exynos 850) opens no inject method (no Telephony Tx device, no interception API).
+        // Samsung's tx key muted its mic anyway, so the far end heard nothing at all instead of the phone's own mic.
+        for (s in Silence.entries) for (m in listOf(null, Memory.OK, Memory.UNVERIFIED))
+            assertEquals("$s $m", LocalMutes.Plan.NONE, LocalMutes.autoPlan(s, m, injecting = false))
+        // With an injection the A54's chain is unchanged: the trusted key, unchecked once the uplink showed blind.
+        assertTrue(LocalMutes.autoPlan(Silence.SAMSUNG, Memory.UNVERIFIED, injecting = true).vendorMic)
+        assertTrue(LocalMutes.autoPlan(Silence.MEDIATEK, null, injecting = true).vendorMic)
+    }
+
     @Test fun aBlindUplinkKeepsOnlyTheTrustedKey() {
         // The A54 (Samsung, Exynos): VOICE_UPLINK cannot show the injection, the tx key is known to keep it: muted,
         // no check (which would only undo it every call). Others stay open rather than risk a silent far end.

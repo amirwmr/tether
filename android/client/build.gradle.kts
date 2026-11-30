@@ -55,12 +55,17 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    testOptions { unitTests.isReturnDefaultValues = true }
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+        unitTests.isIncludeAndroidResources = true   // the screen tests (Robolectric) read the app's resources
+    }
     lint { abortOnError = false }
     sourceSets["test"].resources.srcDir("../../protocol")
 }
 
 kotlin { jvmToolchain(17) }
+
+apply(from = rootProject.file("gradle/robolectric.gradle.kts"))   // screen tests on the JVM
 
 dependencies {
     implementation(project(":core")) { exclude(group = "org.json") }

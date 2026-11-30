@@ -47,4 +47,31 @@ final class ListsTests: XCTestCase {
         XCTAssertNil(capped.isRead(10))              // below the capped list: unknown, leave it
         XCTAssertEqual(capped.isRead(45), true)
     }
+
+    /// The status and call flags clients decide on (call screen notes, Link tab): from the raw fields only.
+    func testStatusAndCallFlags() {
+        XCTAssertTrue(HelperInfo(state: "running", audio: "blocked").audioBlocked)
+        XCTAssertFalse(HelperInfo(state: "running", audio: "full").audioBlocked)
+        XCTAssertTrue(HelperInfo(state: "off", audio: "unavailable").audioUnavailable)
+        XCTAssertTrue(HelperInfo(state: "off", why: "wifi").stoppedWithoutWifi)
+        XCTAssertFalse(HelperInfo(state: "running", why: "wifi").stoppedWithoutWifi, "a running helper is not stopped")
+        XCTAssertTrue(HelperInfo(state: "running", needsWifi: true).stopsWithoutWifi)
+        XCTAssertFalse(HelperInfo(state: "off", needsWifi: true).stopsWithoutWifi)
+        XCTAssertTrue(HelperInfo(state: "running", stopsOnUnplug: true).stopsOnUsbUnplug)
+        XCTAssertFalse(HelperInfo(state: "starting", stopsOnUnplug: true).stopsOnUsbUnplug)
+        XCTAssertFalse(HelperInfo(state: "running").stopsOnUsbUnplug, "older builds without the field")
+
+        let ringing = CallInfo(cid: "c", num: "+10000000001", state: "ringing", dir: "in")
+        XCTAssertTrue(ringing.isIncoming); XCTAssertFalse(ringing.isEnded); XCTAssertFalse(ringing.isElsewhere)
+        XCTAssertTrue(CallInfo(cid: "c", num: "", state: "ended", dir: "out").isEnded)
+        XCTAssertFalse(CallInfo(cid: "c", num: "", state: "active", dir: "out").isIncoming)
+        XCTAssertTrue(CallInfo(cid: "c", num: "", state: "active", dir: "out", elsewhere: true).isElsewhere)
+        XCTAssertFalse(CallInfo(cid: "c", num: "", state: "active", dir: "out", elsewhere: false).isElsewhere)
+
+        XCTAssertTrue(SimInfo(slot: 0, sub: 1, name: "", carrier: "").hasService, "older builds without service")
+        XCTAssertTrue(SimInfo(slot: 0, sub: 1, name: "", carrier: "", service: "in").hasService)
+        for s in ["none", "emergency", "off"] { XCTAssertFalse(SimInfo(slot: 0, sub: 1, name: "", carrier: "", service: s).hasService, s) }
+        XCTAssertTrue(ClientInfo(name: "iPhone", kind: "iphone", isSelf: true).isSelf)
+        XCTAssertFalse(ClientInfo(name: "Pixel", kind: "android").isSelf)
+    }
 }

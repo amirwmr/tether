@@ -21,6 +21,7 @@ ios/build-check/
 ios/build-sim/
 ios/build-gen/
 ios/build-test/
+ios/build-ui/
 ios/build-release/
 __pycache__/
 ios/build-sim-ent/

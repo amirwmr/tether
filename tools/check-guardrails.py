@@ -51,7 +51,7 @@ PROTECTED_PATHS = [
     re.compile(r"^\.github/workflows/"),
     re.compile(r"^tools/release\.sh$"),
     # The checks themselves: a pull request may not switch off what is meant to stop it.
-    re.compile(r"^tools/(check-guardrails\.py|check-private\.sh|test-all\.sh)$"),
+    re.compile(r"^tools/(check-guardrails\.py|check-private\.sh|check-features\.py|check-coverage\.py|coverage-floors\.json|test-all\.sh)$"),
 ]
 # Lines whose change renames the product or an app, wherever they are.
 IDENTITY_LINE = re.compile(r'name="app_name"|name="dialer_label"|CFBundleDisplayName|CFBundleName|TETHER_DISPLAY_NAME|'

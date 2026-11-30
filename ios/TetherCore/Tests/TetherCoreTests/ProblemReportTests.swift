@@ -168,4 +168,12 @@ final class ProblemReportTests: XCTestCase {
         }
         XCTAssertEqual(ProblemReport.androidLines(status: nil, net: nil), ["No status received from the Android phone yet."])
     }
+
+    /// The report's time stamp: fixed format, the given time zone with its offset.
+    func testDateText() {
+        let d = Date(timeIntervalSince1970: 1_764_087_613)   // 2025-11-25 16:20:13 UTC
+        XCTAssertEqual(ProblemReport.dateText(d, timeZone: TimeZone(secondsFromGMT: 12_600)!), "2025-11-25 19:50:13 +03:30")
+        XCTAssertEqual(ProblemReport.dateText(d, timeZone: TimeZone(secondsFromGMT: 0)!), "2025-11-25 16:20:13 +00:00")
+        XCTAssertEqual(ProblemReport.dateText(d, timeZone: TimeZone(secondsFromGMT: -18_000)!), "2025-11-25 11:20:13 -05:00")
+    }
 }

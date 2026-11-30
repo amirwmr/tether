@@ -57,16 +57,34 @@ class RecordReader {
         end += len
     }
 
+    /** `len` of the last complete record (0: none yet), for [zeroLengthDetail]. */
+    private var lastLen = 0
+
     fun next(): Record? {
         if (end - start < 2) return null
         val len = ((buf[start].toInt() and 0xff) shl 8) or (buf[start + 1].toInt() and 0xff)
-        if (len == 0) throw FramingException("zero-length record")
+        if (len == 0) throw FramingException("zero-length record (${zeroLengthDetail()})")
         if (end - start < 2 + len) return null
         val kind = buf[start + 2].toInt() and 0xff
         val body = buf.copyOfRange(start + 3, start + 2 + len)
         start += 2 + len
+        lastLen = len
         if (start == end) { start = 0; end = 0 }
         return Record(kind, body)
+    }
+
+    /**
+     * What surrounds a zero length (no sender writes one: `len` counts the kind byte): the record before it and how many
+     * of the bytes waiting here are zeros. Zeros as far as the data goes point at a Bluetooth stack that handed over a
+     * zero-filled packet; a short run inside data at a stream that lost or gained bytes (issue #50: L2CAP links between
+     * two Samsung phones dropped every few minutes). Counts only, nothing of any record's content.
+     */
+    private fun zeroLengthDetail(): String {
+        val pending = end - start
+        var zeros = 0
+        while (zeros < pending && buf[start + zeros].toInt() == 0) zeros++
+        val before = if (lastLen == 0) "no record before it" else "after a record of $lastLen bytes"
+        return "$before; $pending bytes waiting, ${if (zeros == pending) "all" else "the first $zeros"} zero"
     }
 
     fun drain(): List<Record> {

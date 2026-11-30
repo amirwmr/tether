@@ -281,6 +281,9 @@ final class CallAudio: @unchecked Sendable {
         q.async { self.sessionActive = false; self.unobserveSessionRoute(); self.stopLocked() }
     }
 
+    /// Unit tests: the stream the last audio.start announced, the codec and rate picked for it (nil after audio.stop).
+    var announcedForTests: (start: AudioStart?, codec: AudioFrame.Codec?, rate: Double?) { q.sync { (remote, coder?.id, coder?.rate) } }
+
     @MainActor func remoteStopped() {
         q.async { self.coder = nil; self.remote = nil }
     }

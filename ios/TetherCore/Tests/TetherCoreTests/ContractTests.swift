@@ -30,7 +30,8 @@ final class ContractTests: XCTestCase {
         "sms.delete": c(SmsDelete.self), "sms.deleted": c(SmsDeleted.self),
         "calls.delete": c(CallsDelete.self), "calls.deleted": c(CallsDeleted.self),
         "lists.set": c(ListsSet.self), "lists": c(BlockLists.self), "sync.ids": c(SyncIds.self),
-        "ussd.send": c(UssdSend.self), "ussd.result": c(UssdResult.self),
+        "ussd.send": c(UssdSend.self), "ussd.result": c(UssdResult.self), "ussd.reply": c(UssdReply.self), "ussd.cancel": c(Empty.self),
+        "sms.schedule": c(SmsSchedule.self), "sms.unschedule": c(SmsUnschedule.self), "sms.scheduled": c(SmsScheduled.self),
         "phone.find": c(PhoneFind.self), "phone.finding": c(PhoneFinding.self),
         "ringer.set": c(RingerSet.self), "ringer.result": c(RingerResult.self),
         "unpair": c(Empty.self), "error": c(ErrorBody.self),
@@ -146,6 +147,9 @@ final class ContractTests: XCTestCase {
         XCTAssertNil(try body("audio.start", "old", as: AudioStart.self).bitrate)
         XCTAssertEqual(try body("audio.stats", "full", as: AudioStats.self).summary, "frames 250/250")
         XCTAssertEqual(try body("ussd.result", "full", as: UssdResult.self).text, "Balance: 10.00")
+        XCTAssertEqual(try body("ussd.result", "menu", as: UssdResult.self).session, true)
+        XCTAssertNil(try body("ussd.result", "full", as: UssdResult.self).session)
+        XCTAssertEqual(try body("sms.scheduled", "full", as: SmsScheduled.self).items.map(\.id), ["c1f0a2", "c1f0a3"])
         XCTAssertEqual(try body("phone.finding", "full", as: PhoneFinding.self).err, "no alarm stream")
         XCTAssertEqual(try body("ringer.result", "old", as: RingerResult.self).mode, "vibrate")
         XCTAssertNil(try body("ringer.result", "old", as: RingerResult.self).err)

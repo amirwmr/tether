@@ -16,6 +16,9 @@ ZXing core and the Kotlin standard library from this list):
 | Kotlin standard library, AndroidX annotations | | Apache-2.0 | |
 | Gradle wrapper | | Apache-2.0 | Build |
 
+The Android app's screen icons (`android/app/src/main/res/drawable/ic_ui_*.xml`) are Material Symbols Rounded by
+Google (https://github.com/google/material-design-icons), Apache-2.0, converted to Android vector drawables.
+
 The iPhone app uses Apple's frameworks, one vendored C library and Swift packages fetched by Swift Package Manager
 at build time (versions pinned in `ios/Tether.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`):
 

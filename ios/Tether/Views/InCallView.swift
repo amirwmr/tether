@@ -77,6 +77,7 @@ struct InCallView: View {
                         .frame(width: 36, height: 36).background(.white.opacity(0.12), in: Circle())
                 }
                 .accessibilityLabel(Text("Hide call screen"))
+                .accessibilityIdentifier("incall.hide")
                 Spacer()
                 if let sim = model.simName(call.sub) {
                     Label(sim, systemImage: "simcard").font(.v(.footnote).weight(.medium)).opacity(0.7)
@@ -99,11 +100,13 @@ struct InCallView: View {
             CallStatusText(call: call)
                 .font(.system(size: 17))
                 .opacity(0.75)
+                .accessibilityIdentifier("incall.status")
             if CallAudioNotice.forCall(state: call.state, helper: model.status?.helper) == .needsWifi {
                 // The Android phone's audio helper is down and cannot start without Wi-Fi: the call has no audio at all.
                 Label("No call audio: turn on Wi-Fi on the Android phone for a moment.", systemImage: "speaker.slash.fill")
                     .font(.footnote.weight(.medium)).foregroundStyle(.yellow)
                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
+                    .accessibilityIdentifier("incall.noAudio")
             }
             if let w = model.micWarning, call.state != "ended" {
                 // The other side cannot hear this iPhone (#14): say it where the call is, not only in the Link tab.
@@ -125,22 +128,28 @@ struct InCallView: View {
                     RoundControl(icon: call.speaker ? "speaker.wave.3.fill" : "speaker.wave.2.fill", label: "Speaker", on: call.speaker) {
                         model.calls.setSpeaker(!call.speaker)
                     }
+                    .accessibilityIdentifier("incall.speaker")
                 }
                 RoundControl(icon: call.held ? "pause.fill" : "pause", label: "Hold", on: call.held) {
                     model.calls.setHeld(call.uuid, !call.held)
                 }
                 .disabled(call.state != "active" && call.state != "holding")
+                .accessibilityIdentifier("incall.hold")
                 RoundControl(icon: call.muted ? "mic.slash.fill" : "mic.slash", label: "Mute", on: call.muted) {
                     model.calls.setMuted(call.uuid, !call.muted)
                 }
+                .accessibilityIdentifier("incall.mute")
             }
             GridRow {
                 RoundControl(icon: "person.badge.plus", label: "Add", on: false) {}
                     .disabled(true).opacity(0.4)
+                    .accessibilityIdentifier("incall.add")
                 RoundControl(icon: "circle.grid.3x3.fill", label: "Keypad", on: false) { keypad = true }
+                    .accessibilityIdentifier("incall.keypad")
                 RoundControl(icon: "person.crop.circle", label: "Contacts", on: false) {
                     model.showCallScreen = false; model.callScreenDismissed = true; Router.shared.tab = .contacts
                 }
+                .accessibilityIdentifier("incall.contacts")
             }
         }
         .disabled(!enabled)
@@ -150,11 +159,13 @@ struct InCallView: View {
         HStack {
             VStack(spacing: 10) {
                 CallButton(color: .red, icon: "phone.down.fill") { model.calls.end(call.uuid) }
+                    .accessibilityIdentifier("incall.decline")
                 Text("Decline").font(.v(.footnote))
             }
             Spacer()
             VStack(spacing: 10) {
                 CallButton(color: .green, icon: "phone.fill") { model.calls.answer(call.uuid) }
+                    .accessibilityIdentifier("incall.accept")
                 Text("Accept").font(.v(.footnote))
             }
         }
@@ -168,12 +179,14 @@ struct InCallView: View {
             ZStack {
                 // During a busy / failure tone End stays: it stops the tone at once.
                 CallButton(color: .red, icon: "phone.down.fill") { model.calls.end(call.uuid) }
+                    .accessibilityIdentifier("incall.end")
                     .disabled(call.state == "ended" && call.endTone == nil)
                     .opacity(call.state == "ended" && call.endTone == nil ? 0.5 : 1)
                 if keypad {
                     HStack {
                         Spacer()
                         Button("Hide") { keypad = false }.font(.system(size: 17)).padding(.trailing, 8)
+                            .accessibilityIdentifier("incall.keypad.hide")
                     }
                 }
             }
@@ -325,6 +338,7 @@ struct KeypadPad: View {
                             .background(Color.white.opacity(0.16), in: Circle())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityIdentifier("dtmf.\(k.0)")
                     }
                 }
             }
@@ -356,6 +370,7 @@ struct ReturnToCallBanner: View {
                 .background(Color.green)
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier("call.return")
         }
     }
 }

@@ -14,6 +14,8 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ListView
 import app.tether.client.R
+import app.tether.client.model.ScheduleTimes
+import app.tether.client.model.ScheduledText
 import app.tether.client.model.ThreadLayout
 import app.tether.core.Sms
 
@@ -102,6 +104,8 @@ class ThreadActivity : Activity() {
         sendButton = fab(R.drawable.ic_send, getString(R.string.send)) { send() }.apply {
             (layoutParams as LinearLayout.LayoutParams).marginStart = dp(8)
             isEnabled = input.text.isNotBlank()
+            // Hold Send: schedule the text (sent by the Android phone at that time).
+            setOnLongClickListener { performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); scheduleNew(); true }
         }
         bar.addView(sendButton)
         root.addView(bar)
@@ -141,11 +145,16 @@ class ThreadActivity : Activity() {
         showSim = s.sims.size > 1 && msgs.mapTo(HashSet()) { it.sub }.size > 1
         val items = ThreadLayout.build(msgs, ::dayStart, unreadFrom).also { items = it }
         val atEnd = list.lastVisiblePosition >= list.count - 2
-        list.adapter = Rows(items) { item ->
+        // The texts waiting to be sent by the Android phone come last, as dashed bubbles.
+        val waiting = s.scheduledFor(address)
+        val rows: List<Any> = items + waiting
+        list.adapter = Rows(rows) { item ->
             when (item) {
                 is ThreadLayout.Item.Day -> dayHeading(dayName(item.day))
                 ThreadLayout.Item.Unread -> unreadLine()
                 is ThreadLayout.Item.Msg -> bubble(item)
+                is ScheduledText -> scheduledBubble(item)
+                else -> View(this)
             }
         }
         // Texts deleted meanwhile are no longer selected.
@@ -159,8 +168,8 @@ class ThreadActivity : Activity() {
             // Lit for a moment, then as the others.
             list.postDelayed({ focus = null; render() }, 1600)
         } else if (first && unreadAt >= 0) list.setSelectionFromTop(unreadAt, dp(8))
-        else if (atEnd || msgs.size != lastCount) list.setSelection(items.size - 1)
-        lastCount = msgs.size
+        else if (atEnd || msgs.size + waiting.size != lastCount) list.setSelection(rows.size - 1)
+        lastCount = msgs.size + waiting.size
         list.post { updatePinned() }
     }
 
@@ -273,7 +282,9 @@ class ThreadActivity : Activity() {
             maxWidth = (resources.displayMetrics.widthPixels * 0.72).toInt()
         }
         val state = when (m.box) { 4, 6 -> getString(R.string.sending); 5 -> getString(R.string.not_delivered); else -> null }
-        val side = if (!item.showTime && state == null && !starred) null else LinearLayout(this).apply {
+        // A text sent from here: Sent (the network took it), then Delivered (the recipient's phone confirmed it).
+        val delivery = if (mine && m.box == 2) app.state.deliveryOf(m.id) else null
+        val side = if (!item.showTime && state == null && !starred && delivery == null) null else LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = if (mine) Gravity.END else Gravity.START
             setPaddingRelative(dp(if (mine) 0 else 8), 0, dp(if (mine) 8 else 0), dp(2))   // relative: the gap faces the bubble in Persian too
             // Its own width too: matching the column, a SIM name wider than a short (Persian) time was cut to "S".
@@ -281,9 +292,12 @@ class ThreadActivity : Activity() {
             if (starred) addView(android.widget.ImageView(context).apply { setImageDrawable(icon(R.drawable.ic_star, R.color.warn, 14))
                 contentDescription = getString(R.string.starred) }, LinearLayout.LayoutParams(dp(14), dp(14)).apply { bottomMargin = dp(2) })
             // Each line its own width (the column is as wide as its widest; a star alone made the time cut off).
-            if (item.showTime || state != null) addView(label(android.text.format.DateUtils.formatDateTime(context, m.date, android.text.format.DateUtils.FORMAT_SHOW_TIME), R.color.muted, 11f).apply {
+            if (item.showTime || state != null || delivery != null) addView(label(android.text.format.DateUtils.formatDateTime(context, m.date, android.text.format.DateUtils.FORMAT_SHOW_TIME), R.color.muted, 11f).apply {
                 setPadding(0, 0, 0, 0); textDirection = View.TEXT_DIRECTION_LTR }, LinearLayout.LayoutParams(-2, -2))
             state?.let { addView(label(it, if (m.box == 5) R.color.bad else R.color.muted, 11f).apply { setPadding(0, 0, 0, 0) }, LinearLayout.LayoutParams(-2, -2)) }
+            delivery?.let { d -> addView(label(getString(if (d == "delivered") R.string.sms_delivered else R.string.sms_sent),
+                if (d == "delivered") R.color.accent else R.color.muted, 11f, bold = d == "delivered").apply { setPadding(0, 0, 0, 0) },
+                LinearLayout.LayoutParams(-2, -2)) }
         }
         if (mine) side?.let { wrap.addView(it) }
         wrap.addView(body, LinearLayout.LayoutParams(-2, -2))
@@ -388,6 +402,45 @@ class ThreadActivity : Activity() {
         AlertDialog.Builder(this).setItems(sims.map { it.name.ifEmpty { getString(R.string.sim_n, it.slot + 1) } }.toTypedArray()) { _, w ->
             sub = sims[w].sub; app.state.setPreferredSim(sub, address); render()
         }.show()
+    }
+
+    /** Hold Send: the typed text, scheduled. */
+    private fun scheduleNew() {
+        val text = input.text.toString()
+        if (text.isBlank()) { android.widget.Toast.makeText(this, R.string.schedule_type_first, android.widget.Toast.LENGTH_SHORT).show(); return }
+        if (!app.state.canSchedule) { android.widget.Toast.makeText(this, R.string.schedule_unavailable, android.widget.Toast.LENGTH_LONG).show(); return }
+        scheduleSheet(null, sub) { at -> if (app.state.schedule(address, text, at, sub)) { input.setText(""); render() } }
+    }
+
+    /** A text the Android phone will send: dashed, on our side, with when (or why it failed); a tap offers what to do. */
+    private fun scheduledBubble(t: ScheduledText): View {
+        val wrap = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.END
+            setPadding(dp(12), dp(8), dp(12), dp(4))
+        }
+        val failed = t.err != null
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(2), col(if (failed) R.color.bad else R.color.accent), dp(6).toFloat(), dp(4).toFloat())
+            }
+            addView(label(t.body, R.color.text, 16f).apply { setPadding(0, 0, 0, dp(4))
+                textDirection = View.TEXT_DIRECTION_FIRST_STRONG; textAlignment = View.TEXT_ALIGNMENT_TEXT_START
+                maxWidth = (resources.displayMetrics.widthPixels * 0.68).toInt() })
+            addView(label(if (failed) getString(R.string.scheduled_failed, scheduleTime(t.at)) else getString(R.string.scheduled_at, scheduleTime(t.at)),
+                if (failed) R.color.bad else R.color.accent, 12f, bold = true).apply {
+                setPadding(0, 0, 0, 0)
+                setCompoundDrawablesRelative(icon(R.drawable.ic_schedule, if (failed) R.color.bad else R.color.accent, 14), null, null, null)
+                compoundDrawablePadding = dp(4) })
+            isClickable = true; isFocusable = true
+            foreground = android.graphics.drawable.RippleDrawable(rippleColor(R.color.accent), null, GradientDrawable().apply { cornerRadius = dp(18).toFloat(); setColor(col(R.color.text)) })
+            setOnClickListener { scheduledMenu(t) { render() } }
+            contentDescription = getString(R.string.scheduled_at, scheduleTime(t.at)) + ", " + t.body
+        }
+        wrap.addView(box, LinearLayout.LayoutParams(-2, -2))
+        return wrap
     }
 
     private fun send() {

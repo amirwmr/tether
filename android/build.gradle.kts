@@ -5,3 +5,9 @@ plugins {
     id("org.jetbrains.kotlin.jvm") version "2.2.21" apply false
     id("org.jetbrains.dokka") version "2.3.0" apply false
 }
+
+subprojects {
+    if (name in listOf("core", "app", "helper", "client")) {
+        apply(from = rootProject.file("gradle/jacoco.gradle.kts"))
+    }
+}

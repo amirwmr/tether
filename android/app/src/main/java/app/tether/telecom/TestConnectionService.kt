@@ -27,7 +27,7 @@ class TestConnectionService : ConnectionService() {
             setAddress(Uri.fromParts("tel", num, null), TelecomManager.PRESENTATION_ALLOWED)
             setCallerDisplayName("Tether test", TelecomManager.PRESENTATION_ALLOWED)
             setRinging()
-            current = this
+            track(this)
         }
     }
 
@@ -35,7 +35,7 @@ class TestConnectionService : ConnectionService() {
         FakeConnection().apply {
             setAddress(request.address, TelecomManager.PRESENTATION_ALLOWED)
             setDialing()
-            current = this
+            track(this)
             // A fake busy / failed call (debug hook `fake_outgoing … busy`): it rings out a while, then ends with that tone.
             val end = CallTone.fakeEnd(nextOutgoingEnd.also { nextOutgoingEnd = null })
             if (end != null) android.os.Handler(mainLooper).postDelayed({ if (state == Connection.STATE_DIALING) finish(end.first, end.second) }, 4000)
@@ -59,13 +59,17 @@ class TestConnectionService : ConnectionService() {
         fun finish(cause: Int, tone: Int = CallTone.NONE) {
             setDisconnected(DisconnectCause(cause, null, null, null, tone))
             destroy()
-            if (current === this) current = null
+            live.remove(this)
         }
     }
 
     companion object {
         const val ID = "tether-test"
-        @Volatile var current: FakeConnection? = null
+        /** Test-line calls still up, oldest first: with call waiting there are two. */
+        private val live = java.util.concurrent.CopyOnWriteArrayList<FakeConnection>()
+        /** The newest test-line call still up. */
+        val current: FakeConnection? get() = live.lastOrNull()
+        internal fun track(c: FakeConnection) { live.add(c) }
         /** The next test-line outgoing call ends with this tone instead of being answered ("busy", "congestion", "ended"). */
         @Volatile var nextOutgoingEnd: String? = null
 
@@ -90,10 +94,15 @@ class TestConnectionService : ConnectionService() {
         /** The only numbers the test line dials out to: +10000000001 … +10000000009, exactly. */
         fun dialable(num: String) = Regex("\\+1000000000[1-9]").matches(num)
 
-        /** Ends the test-line call as the far end; [tone] ("busy", "congestion", "ended") as the network would end it. */
-        fun endCurrent(tone: String? = null) = current?.let { c ->
+        /**
+         * Ends the newest test-line call still up as the far end; [tone] ("busy", "congestion", "ended") as the network
+         * would end it. With two calls (call waiting) a second use ends the other one. False when no test call is up.
+         */
+        fun endCurrent(tone: String? = null): Boolean {
+            val c = current ?: return false
             val end = CallTone.fakeEnd(tone)
             if (end == null) c.finish(DisconnectCause.REMOTE) else c.finish(end.first, end.second)
+            return true
         }
 
         /**

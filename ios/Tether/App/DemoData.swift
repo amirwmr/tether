@@ -1,6 +1,7 @@
 #if DEBUG
 import AVFoundation
 import Foundation
+import UIKit
 @_spi(TetherApp) import TetherCore
 
 /// Debug builds only: `-TetherDemo` fills the UI with made-up data and `-TetherDemoCall` opens the call
@@ -9,14 +10,19 @@ extension AppModel {
     func loadDemoIfRequested() {
         let args = ProcessInfo.processInfo.arguments
         guard args.contains("-TetherDemo") || args.contains("-TetherDemoCall") else { return }
+        // -TetherDemoNoAnimations (the UI tests): screens and sheets change at once, so no step waits for an animation.
+        if args.contains("-TetherDemoNoAnimations") { UIView.setAnimationsEnabled(false) }
         let now = Int64(Date().timeIntervalSince1970 * 1000)
         let people = [("Sara Ahmadi", "+15550101"), ("Daniel Brooks", "+15550102"), ("Nima", "+15550103"), ("Bank", "7000")]
         var sms: [Sms] = []
         var id: Int64 = 1
-        let chat: [(Bool, String, Int)] = [   // (incoming, text, minutes ago)
+        var chat: [(Bool, String, Int)] = [   // (incoming, text, minutes ago)
             (true, "Hey, are you still coming tonight?", 190), (false, "Yes! Leaving work around six.", 188),
             (false, "Want me to bring anything?", 187), (true, "Just yourself 😄", 60), (true, "We booked the table for 7:30", 59),
             (false, "Perfect, see you there", 2)]
+        if args.contains("-TetherDemoReactions") {   // reaction texts as an iPhone and Tether send them
+            chat += [(true, "Loved “Perfect, see you there”", 1), (false, "Reacted 🎉 to “Just yourself 😄”", 1)]
+        }
         for (i, p) in people.enumerated() {
             if i == 0 {
                 for c in chat {
@@ -106,9 +112,10 @@ extension AppModel {
                                                  date: now, box: 1, read: false, sub: 3), from: "Bank")
             }
         }
-        net = NetState(data: true, hotspot: true, bt: false, vpn: true, share: true,
+        net = NetState(data: true, hotspot: true, bt: false, dataSub: 3, vpn: true, share: true,
                        proxy: ShareProxyInfo(port: 8118, addrs: [.init(iface: "swlan0", ip: "10.123.181.251", kind: "hotspot",
-                                                                      pac: "http://10.123.181.251:8118/proxy.pac")]))
+                                                                      pac: "http://10.123.181.251:8118/proxy.pac")]),
+                       airplane: false, rat: [.init(slot: 0, mode: "5G"), .init(slot: 1, mode: "4G")])
         if args.contains("-TetherDemoPhoneTools") {
             ussdResult = UssdResult(ok: true, text: "Your balance is 12.40. Valid until 30 Dec.", err: nil)
         }

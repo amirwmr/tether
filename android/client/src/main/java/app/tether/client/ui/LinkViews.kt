@@ -155,6 +155,20 @@ internal class LinkViews(private val context: Context) {
         setOnClickListener { onClick() }
     }
 
+    /** A Link sub-page's top: a back arrow (to the Link menu) and the page's [title]. */
+    fun pageHeading(parent: LinearLayout, title: Int, onBack: () -> Unit) {
+        parent.addView(horizontal().apply {
+            addView(tile(R.drawable.ic_arrow_back, 48, 24, Color.TRANSPARENT).apply {
+                contentDescription = context.getString(R.string.back)
+                isFocusable = true
+                setOnClickListener { onBack() }
+            })
+            addView(space(8, 0))
+            addView(text(context.getString(title), 26f, bold = true), LinearLayout.LayoutParams(0, -2, 1f))
+        })
+        parent.addView(space(0, 10))
+    }
+
     fun separator() = View(context).apply {
         setBackgroundColor(divider)
         layoutParams = LinearLayout.LayoutParams(-1, context.dp(1)).apply {

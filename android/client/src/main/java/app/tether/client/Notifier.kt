@@ -151,9 +151,34 @@ class Notifier(private val app: ClientApp) {
             .setCategory(if (Build.VERSION.SDK_INT >= 31) Notification.CATEGORY_MISSED_CALL else Notification.CATEGORY_CALL)
             .setContentIntent(pi(Intent(app, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, MainActivity.TAB_RECENTS), 1))
             .addAction(Notification.Action.Builder(null, app.getString(R.string.call_back), call).build())
+            // Its own group with a summary: Android bundles an app's ungrouped notifications (texts, missed calls) as one.
+            .setGroup(GROUP_MISSED).setGroupAlertBehavior(Notification.GROUP_ALERT_CHILDREN)
+            .setAutoCancel(true)
+            .build())
+        syncSummary(TAG_MISSED, GROUP_MISSED, CH_MISSED, R.string.missed_calls_n,
+            pi(Intent(app, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, MainActivity.TAB_RECENTS), 5))
+    }
+
+    /**
+     * The summary of a group of this app's notifications ([tag]): Android 15+ folds a group without one into the app's
+     * bundle with everything else, so missed calls and texts each get their own (as the battery alert does). Shown as
+     * "[countText] N"; gone with the group's last notification.
+     */
+    private fun syncSummary(tag: String, group: String, channel: String, countText: Int, open: PendingIntent) {
+        val n = runCatching { nm.activeNotifications.count { it.tag == tag } }.getOrDefault(1)
+        if (n == 0) { nm.cancel(TAG_SUMMARY, group.hashCode()); return }
+        nm.notify(TAG_SUMMARY, group.hashCode(), Notification.Builder(app, channel)
+            .setSmallIcon(R.drawable.ic_tether)
+            .setContentTitle(app.getString(countText, n))
+            .setGroup(group).setGroupSummary(true)
+            .setGroupAlertBehavior(Notification.GROUP_ALERT_CHILDREN)
+            .setContentIntent(open)
             .setAutoCancel(true)
             .build())
     }
+
+    private fun smsSummary() = syncSummary(TAG_SMS, GROUP_SMS, CH_SMS, R.string.new_messages_n,
+        pi(Intent(app, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, MainActivity.TAB_MESSAGES), 6))
 
     // ------------------------------------------------------------------ texts
 
@@ -178,8 +203,10 @@ class Notifier(private val app: ClientApp) {
             .apply { shortcut?.let { setShortcutId(it) } }
             .setContentIntent(open)
             .addAction(reply).addAction(read)
+            .setGroup(GROUP_SMS).setGroupAlertBehavior(Notification.GROUP_ALERT_CHILDREN)
             .setAutoCancel(true)
             .build())
+        smsSummary()
     }
 
     /**
@@ -200,7 +227,7 @@ class Notifier(private val app: ClientApp) {
         id
     }.getOrNull()
 
-    fun clearSms(thread: Long) { shown.remove(thread); nm.cancel(TAG_SMS, thread.toInt()) }
+    fun clearSms(thread: Long) { shown.remove(thread); nm.cancel(TAG_SMS, thread.toInt()); smsSummary() }
     fun clearSmsIds(ids: List<Long>) {
         val gone = ids.toHashSet()
         for (t in shown.keys.toList()) { val l = shown[t]!!; if (l.removeAll { it.id in gone } && l.isEmpty()) clearSms(t) }
@@ -239,6 +266,7 @@ class Notifier(private val app: ClientApp) {
     companion object {
         const val CH_LINK = "link"; const val CH_CALLS = "calls"; const val CH_ONGOING = "ongoing"; const val CH_SMS = "messages"; const val CH_MISSED = "missed"; const val CH_BATTERY = "battery"
         const val TAG_CALL = "call"; const val TAG_SMS = "sms"; const val TAG_MISSED = "missed"; const val TAG_REMOTE = "remote"; const val TAG_BATTERY = "battery"; const val GROUP_BATTERY = "battery"
+        const val TAG_SUMMARY = "summary"; const val GROUP_MISSED = "missed"; const val GROUP_SMS = "sms"
         private const val PREF_BATTERY = "battery_alert"; private const val PREF_BATTERY_STEP = "battery_alert_step"
         const val ACTION_TAKE = "app.tether.client.TAKE"; const val EXTRA_CID = "cid"
         const val ACTION_DECLINE = "app.tether.client.DECLINE"; const val ACTION_REPLY = "app.tether.client.REPLY"

@@ -82,9 +82,14 @@ object LocalMutes {
     /**
      * The automatic layer ([MicPath.Setting.AUTO] without a redirect mode): the vendor's microphone-source key, checked
      * until this phone gave an answer; nothing where the vendor has no such key, where it silenced the uplink, or where
-     * the uplink cannot be checked and the key is not known to keep the injected voice.
+     * the uplink cannot be checked and the key is not known to keep the injected voice. Nothing either while no uplink
+     * injection is open ([injecting] false): the client's voice cannot reach the call then, and a muted mic left the far
+     * end hearing nothing at all (issue #34: a Galaxy A14 4G, Exynos 850, has no Telephony Tx device and no
+     * interception API, and 1.2.6–1.3.0 muted its mic through Samsung's tx key anyway); the phone's own mic is all the
+     * call has then.
      */
-    fun autoPlan(silence: CallAudio.Silence, memory: Memory?): Plan = when {
+    fun autoPlan(silence: CallAudio.Silence, memory: Memory?, injecting: Boolean = true): Plan = when {
+        !injecting -> Plan.NONE
         !silence.vendorMicKeys || memory == Memory.BREAKS_UPLINK -> Plan.NONE
         memory == Memory.UNVERIFIED && !silence.blindSafe -> Plan.NONE
         else -> Plan(vendorMic = true, telecomMic = false, check = memory == null)

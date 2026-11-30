@@ -196,7 +196,16 @@ class Adb private constructor(private val ctx: Context) : AbsAdbConnectionManage
             }
             sb.append(adb.shell("cmd deviceidle whitelist +$pkg 2>&1"))
             sb.append(allowSmsWrite(ctx))
+            // Scheduled texts on time: exact alarms ("Alarms & reminders", off by default from Android 14).
+            sb.append(allowExactAlarms(ctx))
             return sb.toString()
+        }
+
+        /** Scheduled texts on time: exact alarms ("Alarms & reminders", off by default from Android 14), through adb. */
+        fun allowExactAlarms(ctx: Context): String = if (Build.VERSION.SDK_INT < 31) "" else try {
+            get(ctx).shell("appops set ${ctx.packageName} SCHEDULE_EXACT_ALARM allow 2>&1")
+        } catch (t: Throwable) {
+            "appops: ${t.message}"
         }
 
         /**

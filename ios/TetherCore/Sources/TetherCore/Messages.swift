@@ -48,8 +48,9 @@ public enum MsgType {
     public static let netGet = "net.get", netSet = "net.set", netState = "net.state"
     public static let smsDelete = "sms.delete", smsDeleted = "sms.deleted", callsDelete = "calls.delete", callsDeleted = "calls.deleted"
     public static let listsSet = "lists.set", lists = "lists", syncIds = "sync.ids"
-    public static let ussdSend = "ussd.send", ussdResult = "ussd.result"
+    public static let ussdSend = "ussd.send", ussdResult = "ussd.result", ussdReply = "ussd.reply", ussdCancel = "ussd.cancel"
     public static let phoneFind = "phone.find", phoneFinding = "phone.finding", ringerSet = "ringer.set", ringerResult = "ringer.result"
+    public static let smsSchedule = "sms.schedule", smsUnschedule = "sms.unschedule", smsScheduled = "sms.scheduled"
     public static let unpair = "unpair", error = "error"
 }
 
@@ -250,7 +251,11 @@ public struct StatusBody: Codable, Equatable, Sendable {
     public var ext: [String: JSONValue]?
     public struct PhoneTools: Codable, Equatable, Sendable {
         public var ussd: Bool?; public var find: Bool?; public var ringer: Bool?
-        public init(ussd: Bool? = nil, find: Bool? = nil, ringer: Bool? = nil) { self.ussd = ussd; self.find = find; self.ringer = ringer }
+        /// The Android phone keeps scheduled texts (`sms.schedule`; builds with scheduled texts).
+        public var schedule: Bool?
+        public init(ussd: Bool? = nil, find: Bool? = nil, ringer: Bool? = nil, schedule: Bool? = nil) {
+            self.ussd = ussd; self.find = find; self.ringer = ringer; self.schedule = schedule
+        }
     }
 
     public init(device: String, battery: Int, charging: Bool, sims: [SimInfo], defaultSub: Int?, dialer: Bool,
@@ -456,7 +461,43 @@ public struct UssdSend: Codable, Equatable, Sendable {
 }
 public struct UssdResult: Codable, Equatable, Sendable {
     public var ok: Bool; public var text: String?; public var err: String?
-    public init(ok: Bool, text: String? = nil, err: String? = nil) { self.ok = ok; self.text = text; self.err = err }
+    /// The carrier's menu stays open on the Android phone and waits for a `ussd.reply` (builds with menu replies).
+    public var session: Bool?
+    public init(ok: Bool, text: String? = nil, err: String? = nil, session: Bool? = nil) {
+        self.ok = ok; self.text = text; self.err = err; self.session = session
+    }
+}
+/// A choice typed into the carrier menu open on the Android phone (`ussd.result` with `session`): digits, `*`, `#`, `+`,
+/// at most 40. Answered with `ussd.result`. `ussd.cancel` (an empty body) closes the menu.
+public struct UssdReply: Codable, Equatable, Sendable {
+    public var text: String
+    public init(text: String) { self.text = text }
+}
+/// A text the Android phone sends at `at` (ms since 1970), with or without a client connected; the same `id` (the
+/// client's, 1–64 characters) replaces it. Answered with `sms.scheduled`. Only to phones with `status.tools.schedule`.
+public struct SmsSchedule: Codable, Equatable, Sendable {
+    public var id: String; public var to: String; public var body: String; public var at: Int64; public var sub: Int?
+    public init(id: String, to: String, body: String, at: Int64, sub: Int? = nil) {
+        self.id = id; self.to = to; self.body = body; self.at = at; self.sub = sub
+    }
+}
+/// Takes the scheduled text `id` off the Android phone's list; answered with `sms.scheduled`.
+public struct SmsUnschedule: Codable, Equatable, Sendable {
+    public var id: String
+    public init(id: String) { self.id = id }
+}
+/// Every text the Android phone keeps to send later, earliest first; an item with `err` was not sent (refused, or
+/// missed while the phone was off) and stays until it is scheduled again or removed. `err` on the body: the request
+/// was refused.
+public struct SmsScheduled: Codable, Equatable, Sendable {
+    public struct Item: Codable, Equatable, Sendable {
+        public var id: String; public var to: String; public var body: String; public var at: Int64; public var sub: Int?; public var err: String?
+        public init(id: String, to: String, body: String, at: Int64, sub: Int? = nil, err: String? = nil) {
+            self.id = id; self.to = to; self.body = body; self.at = at; self.sub = sub; self.err = err
+        }
+    }
+    public var items: [Item]; public var err: String?
+    public init(items: [Item], err: String? = nil) { self.items = items; self.err = err }
 }
 /// Make the Android phone ring on its alarm stream (at most 30 s) / stop; answered, and later changed, by `phone.finding`.
 public struct PhoneFind: Codable, Equatable, Sendable { public var on: Bool; public init(on: Bool) { self.on = on } }

@@ -67,14 +67,20 @@ object CallAudio {
      */
     const val MIN_SDK_AUDIO = 30
     const val FULL_SDK_AUDIO = 33
-    val captureMethods: List<String> get() = when {
-        Build.VERSION.SDK_INT >= FULL_SDK_AUDIO -> listOf("intercept", "voice_downlink", "telephony_rx", "voice_call")
-        Build.VERSION.SDK_INT >= MIN_SDK_AUDIO -> listOf("voice_downlink", "voice_call", "telephony_rx")
+    val captureMethods: List<String> get() = captureMethodsFor(Build.VERSION.SDK_INT)
+    val injectMethods: List<String> get() = injectMethodsFor(Build.VERSION.SDK_INT) { interceptInjectDead }
+
+    /** [captureMethods] on Android [sdk], best first. */
+    fun captureMethodsFor(sdk: Int): List<String> = when {
+        sdk >= FULL_SDK_AUDIO -> listOf("intercept", "voice_downlink", "telephony_rx", "voice_call")
+        sdk >= MIN_SDK_AUDIO -> listOf("voice_downlink", "voice_call", "telephony_rx")
         else -> emptyList()
     }
-    val injectMethods: List<String> get() = when {
-        Build.VERSION.SDK_INT >= FULL_SDK_AUDIO -> UplinkRoutes.injectOrder(listOf("intercept", "telephony_tx", "policy_mix"), interceptInjectDead)
-        Build.VERSION.SDK_INT >= MIN_SDK_AUDIO -> listOf("telephony_tx")
+
+    /** [injectMethods] on Android [sdk], best first; [interceptDead] is asked only on 13+. */
+    fun injectMethodsFor(sdk: Int, interceptDead: () -> Boolean): List<String> = when {
+        sdk >= FULL_SDK_AUDIO -> UplinkRoutes.injectOrder(listOf("intercept", "telephony_tx", "policy_mix"), interceptDead())
+        sdk >= MIN_SDK_AUDIO -> listOf("telephony_tx")
         else -> emptyList()
     }
 
@@ -495,12 +501,20 @@ object CallAudio {
      *   user's level, issue #13), and a muted stream reads index 0, so the Android phone app's check that holds the call
      *   volume at its lowest step during a bridged call never saw the volume go back up when the call got its audio
      *   mode. The earpiece is quieted by that volume hold alone; the microphone stays on unless the user chose Muted.
-     * - Qualcomm: voice-call stream muted (HAL voice volume 0 sets the "Voice Rx Device Mute" mixer control). Its HAL
-     *   has no microphone key; Android's mic mute (Telecom) mutes the whole Tx path unless the injection is the in-call
-     *   music use case (hardware/qcom/audio voice.c, voice_set_mic_mute), which the interception track is not.
+     * - Qualcomm: the voice-call stream is NOT muted (issue #37): in a call Android's audio policy caps every other
+     *   stream by the voice-call volume (AudioPolicyManager::computeVolume, "in-call: always cap volume by voice
+     *   volume"), and a muted stream sets that volume to 0 on every device, Telephony Tx included, so each injection
+     *   went out at zero: the interception track is the voice-call stream itself, `policy_mix` (signalling, the DTMF
+     *   group) and `telephony_tx` (media) are capped by it. A Honor 200 (SM7550, MagicOS 10) heard `policy_mix` in its
+     *   self-test outside a bridged call, and the far end heard nothing of the iPhone in bridged calls with the stream
+     *   muted. The earpiece is quieted by the app's lowest-step volume hold instead, which sets the earpiece's own
+     *   volume only. Its HAL has no microphone key; Android's mic mute (Telecom) mutes the whole Tx path unless the
+     *   injection is the in-call music use case (hardware/qcom/audio voice.c, voice_set_mic_mute), which the
+     *   interception track is not.
      * - MediaTek: Set_SpeechCall_DL_Mute / Set_SpeechCall_UL_Mute (the UL key mutes the microphone source only). The
      *   Android mic mute must NOT be used: there it mutes the whole uplink, injected audio included.
-     * - Others (Google Tensor, unknown): voice-call stream muted; for the mic only Android's mic mute.
+     * - Others (Google Tensor, unknown): as Qualcomm, the volume hold and no stream mute (the same audio policy); for the
+     *   mic only Android's mic mute.
      * [vendorMicKeys]: the vendor has its own microphone key, which mutes the microphone at its source (used
      * automatically, never Android's mic mute); [voiceStream]: the earpiece is silenced by muting the voice-call stream
      * (the HAL's Rx device mute); [blindSafe]: the mic key is known to keep the injected uplink, so it stays on where the
@@ -509,8 +523,8 @@ object CallAudio {
      * trinket, 2026-11-25) VOICE_UPLINK still heard the iPhone with the mute on while the far end heard nothing.
      */
     enum class Silence(val vendorMicKeys: Boolean, val voiceStream: Boolean, val blindSafe: Boolean, val telecomMuteKillsUplink: Boolean) {
-        SAMSUNG(true, false, true, false), SAMSUNG_QUALCOMM(true, true, true, true), QUALCOMM(false, true, false, true),
-        MEDIATEK(true, false, false, true), OTHER(false, true, false, false)
+        SAMSUNG(true, false, true, false), SAMSUNG_QUALCOMM(true, false, true, true), QUALCOMM(false, false, false, true),
+        MEDIATEK(true, false, false, true), OTHER(false, false, false, false)
     }
 
     /** Overridable for tests on one phone (`TETHER_SILENCE=qualcomm|mediatek|other|samsung` in the helper's environment). */
@@ -625,35 +639,25 @@ object CallAudio {
             when (mode) {
                 Silence.SAMSUNG -> {
                     VendorKeys.written(muted)
-                    am.setParameters("l_voice_rx_control_mode=$v")
-                    am.setParameters("l_voice_tx_control_mode=$m")
+                    localKeys(mode, muted, mic).forEach { am.setParameters(it) }
                     if (!muted) VendorKeys.cleared()
                     Local("samsung rx=$v tx=$m", true)
                 }
                 Silence.MEDIATEK -> {
                     VendorKeys.written(muted)
-                    am.setParameters("Set_SpeechCall_DL_Mute=$v")
-                    am.setParameters("Set_SpeechCall_UL_Mute=$m")
+                    localKeys(mode, muted, mic).forEach { am.setParameters(it) }
                     if (!muted) VendorKeys.cleared()
                     Local("mediatek dl=$v ul=$m", true)
                 }
-                Silence.SAMSUNG_QUALCOMM -> {
-                    // Never muted here (see Silence); undo a mute left by an older version or a crashed helper.
+                Silence.SAMSUNG_QUALCOMM, Silence.QUALCOMM, Silence.OTHER -> {
+                    // Never muted (see Silence: on Samsung One UI ignores it, elsewhere it silenced the injected voice
+                    // too); undo a mute left by an older version or a crashed helper (nobody else mutes this stream).
                     if (streamMuted || am.isStreamMute(AudioManager.STREAM_VOICE_CALL)) muteVoiceStream(false)
-                    // REGISTER: the microphone's device mute (set by vendorMicMute) ends with the bridged call. Left on,
-                    // its keeper put it back every 150 ms, so the next call answered on this phone sent no voice
-                    // until the phone restarted.
+                    // REGISTER: the microphone's device mute (vendorMicMute, Samsung's Qualcomm phones) ends with the
+                    // bridged call. Left on, its keeper put it back every 150 ms, so the next call answered on this phone
+                    // sent no voice until the phone restarted.
                     if (!muted) qcDeviceMutes(rx = false, tx = false)
-                    Local(if (muted) "voice stream not muted (One UI ignores it): call volume held at its lowest step" else "voice stream restored", true)
-                }
-                Silence.QUALCOMM, Silence.OTHER -> {
-                    // Unmute also when another helper process muted it (a crash mid-call): nobody else mutes this stream.
-                    if (muted || streamMuted || am.isStreamMute(AudioManager.STREAM_VOICE_CALL)) muteVoiceStream(muted)
-                    if (mode != Silence.OTHER) {
-                        val tx = muted && mic && mode.vendorMicKeys
-                        qcDeviceMutes(rx = muted, tx = tx)
-                        Local("voice stream ${if (muted) "muted" else "restored"}, device mute rx=${if (muted) 1 else 0} tx=${if (tx) 1 else 0}", true)
-                    } else Local("voice stream ${if (muted) "muted" else "restored"}", true)
+                    Local(if (muted) "voice stream not muted: call volume held at its lowest step" else "voice stream restored", true)
                 }
             }
         } catch (t: Throwable) {
@@ -675,15 +679,49 @@ object CallAudio {
     fun vendorMicMute(on: Boolean, errors: org.json.JSONArray): String? {
         val m = if (on) "1" else "0"
         return try {
-            when (silence) {
-                Silence.SAMSUNG -> { if (on) VendorKeys.written(true); am.setParameters("l_voice_tx_control_mode=$m"); "samsung tx=$m" }
-                Silence.MEDIATEK -> { if (on) VendorKeys.written(true); am.setParameters("Set_SpeechCall_UL_Mute=$m"); "mediatek ul=$m" }
-                Silence.SAMSUNG_QUALCOMM -> { qcDeviceMutes(rx = deviceRx, tx = on); "device mute tx=$m" }
-                else -> null
-            }
+            // REGISTER: Samsung's Qualcomm phones (the Galaxy A73) mute the microphone with Qualcomm's device mute.
+            if (silence == Silence.SAMSUNG_QUALCOMM) { qcDeviceMutes(rx = deviceRx, tx = on); return "device mute tx=$m" }
+            val key = micKey(silence, on) ?: return null
+            if (on) VendorKeys.written(true)
+            am.setParameters(key)
+            if (silence == Silence.MEDIATEK) "mediatek ul=$m" else "samsung tx=$m"
         } catch (t: Throwable) {
             errors.put("mic mute ${describe(t)}"); null
         }
+    }
+
+    /**
+     * The vendor call keys [localCallAudio] writes for [silence], in order: the earpiece ([muted]) and the microphone
+     * ([mic], only with [muted]). None on Samsung's Qualcomm phones, Qualcomm and the others: see [Silence] (on a
+     * Galaxy A73 the Samsung keys left the voice PCM busy, issue #13).
+     */
+    fun localKeys(silence: Silence, muted: Boolean, mic: Boolean): List<String> {
+        val v = if (muted) "1" else "0"
+        val m = if (muted && mic) "1" else "0"
+        return when (silence) {
+            Silence.SAMSUNG -> listOf("l_voice_rx_control_mode=$v", "l_voice_tx_control_mode=$m")
+            Silence.MEDIATEK -> listOf("Set_SpeechCall_DL_Mute=$v", "Set_SpeechCall_UL_Mute=$m")
+            Silence.SAMSUNG_QUALCOMM, Silence.QUALCOMM, Silence.OTHER -> emptyList()
+        }
+    }
+
+    /** The microphone key alone ([vendorMicMute]): only Samsung (Exynos) and MediaTek have one; null elsewhere. */
+    fun micKey(silence: Silence, on: Boolean): String? {
+        val m = if (on) "1" else "0"
+        return when (silence) {
+            Silence.SAMSUNG -> "l_voice_tx_control_mode=$m"
+            Silence.MEDIATEK -> "Set_SpeechCall_UL_Mute=$m"
+            else -> null
+        }
+    }
+
+    /**
+     * The keys a starting helper writes back when the marker says a helper set them ([restoreLocalCallAudio]): MediaTek's,
+     * else Samsung's (also on a phone where a 1.2.x helper set them).
+     */
+    fun restoreKeys(silence: Silence): List<String> = when (silence) {
+        Silence.MEDIATEK -> listOf("Set_SpeechCall_DL_Mute=0", "Set_SpeechCall_UL_Mute=0")
+        else -> listOf("l_voice_rx_control_mode=0", "l_voice_tx_control_mode=0")
     }
 
     // ---------------------------------------------------------------- audio modes (MicPath)
@@ -780,11 +818,7 @@ object CallAudio {
      */
     fun restoreLocalCallAudio() {
         if (VendorKeys.pending()) {
-            val keys = when (silence) {
-                Silence.MEDIATEK -> listOf("Set_SpeechCall_DL_Mute=0", "Set_SpeechCall_UL_Mute=0")
-                else -> listOf("l_voice_rx_control_mode=0", "l_voice_tx_control_mode=0")   // Samsung, also one a 1.2.x helper set
-            }
-            runCatching { keys.forEach { am.setParameters(it) } }
+            runCatching { restoreKeys(silence).forEach { am.setParameters(it) } }
             VendorKeys.cleared()
         }
         runCatching { if (am.isStreamMute(AudioManager.STREAM_VOICE_CALL)) { streamMuted = true; muteVoiceStream(false) } }

@@ -6,6 +6,17 @@ struct RootView: View {
     @Environment(\.appModel) private var model
     @Environment(\.router) private var router
 
+    private enum PendingAlert: Identifiable {
+        case dial(Router.DialRequest)
+        case pair(Router.PairRequest)
+        var id: UUID {
+            switch self {
+            case .dial(let r): r.id
+            case .pair(let r): r.id
+            }
+        }
+    }
+
     var body: some View { WithPerceptionTracking { bodyContent } }
 
     @ObservedObject private var updates = UpdateCheck.shared
@@ -13,6 +24,11 @@ struct RootView: View {
     @ViewBuilder private var bodyContent: some View {
         @Perception.Bindable var router = router
         @Perception.Bindable var model = model
+        let hasCall = model.callScreen != nil
+        let showCall = model.showCallScreen && hasCall
+        let pairReq = router.pairRequest
+        let dialReq = router.dialRequest
+        let pendingAlert: PendingAlert? = pairReq.map(PendingAlert.pair) ?? dialReq.map(PendingAlert.dial)
         VStack(spacing: 0) {
             ReturnToCallBanner()
             RemoteCallBanner()
@@ -60,28 +76,33 @@ struct RootView: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .alert(item: $router.dialRequest) { req in
-            let linked = model.linkState.isConnected
-            let who = model.name(for: req.number)
-            return Alert(
-                title: Text("Call \(who ?? model.formatted(req.number))?"),
-                message: Text(linked
-                    ? (who == nil ? "The call goes through your Android phone." : "\(model.formatted(req.number)) · through your Android phone.")
-                    : "The Android phone is not connected. Keep it nearby and open the Link tab, then call from the Keypad."),
-                primaryButton: .default(Text(linked ? "Call" : "Show in Keypad")) {
-                    if linked { model.dial(req.number, sub: nil) } else { router.keypadNumber = req.number }
-                },
-                secondaryButton: .cancel { router.keypadNumber = req.number })
-        }
-        .alert(item: $router.pairRequest) { req in
-            let name = req.code.deviceName.isEmpty ? String(localized: "the Android phone") : req.code.deviceName
-            return Alert(
-                title: Text("Pair with \(name)?"),
-                message: Text(model.isPaired
-                    ? "This replaces the current pairing and removes the synced data from this iPhone."
-                    : "Calls, texts, contacts and call history of that phone will come to this iPhone over Bluetooth."),
-                primaryButton: .default(Text("Pair")) { model.pair(req.code) },
-                secondaryButton: .cancel())
+        .alert(item: Binding(
+            get: { pendingAlert },
+            set: { if $0 == nil { router.pairRequest = nil; router.dialRequest = nil } }
+        )) { item in
+            switch item {
+            case .dial(let req):
+                let linked = model.linkState.isConnected
+                let who = model.name(for: req.number)
+                return Alert(
+                    title: Text("Call \(who ?? model.formatted(req.number))?"),
+                    message: Text(linked
+                        ? (who == nil ? "The call goes through your Android phone." : "\(model.formatted(req.number)) · through your Android phone.")
+                        : "The Android phone is not connected. Keep it nearby and open the Link tab, then call from the Keypad."),
+                    primaryButton: .default(Text(linked ? "Call" : "Show in Keypad")) {
+                        if linked { model.dial(req.number, sub: nil) } else { router.keypadNumber = req.number }
+                    },
+                    secondaryButton: .cancel { router.keypadNumber = req.number })
+            case .pair(let req):
+                let name = req.code.deviceName.isEmpty ? String(localized: "the Android phone") : req.code.deviceName
+                return Alert(
+                    title: Text("Pair with \(name)?"),
+                    message: Text(model.isPaired
+                        ? "This replaces the current pairing and removes the synced data from this iPhone."
+                        : "Calls, texts, contacts and call history of that phone will come to this iPhone over Bluetooth."),
+                    primaryButton: .default(Text("Pair")) { model.pair(req.code) },
+                    secondaryButton: .cancel())
+            }
         }
         // First launch: nothing to show until paired, so start on the Link tab with the setup steps.
         .onAppear {
@@ -94,7 +115,7 @@ struct RootView: View {
         }
         .animation(.default, value: model.lastError)
         .animation(.default, value: model.notice)
-        .fullScreenCover(isPresented: Binding(get: { model.showCallScreen && model.callScreen != nil },
+        .fullScreenCover(isPresented: Binding(get: { showCall },
                                               set: { model.showCallScreen = $0 })) {
             // Presented content does not always inherit environment objects: pass them explicitly.
             InCallView().environment(\.font, .v(.body)).environment(\.locale, Fa.locale).directionIfSwitched(AppLang.current.direction).environment(\.appModel, AppModel.shared).environment(\.router, Router.shared)

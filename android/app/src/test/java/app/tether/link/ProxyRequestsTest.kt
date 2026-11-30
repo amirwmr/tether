@@ -17,6 +17,13 @@ class ProxyRequestsTest {
         assertEquals("function FindProxyForURL(url, host) { return \"DIRECT\"; }", ProxyRequests.pac(false, "192.168.44.1", 8899))
     }
 
+    @Test fun bluetoothPanInterfacesAreBluetooth() {
+        // The same names the helper counts as Bluetooth tethering (Net.isBluetoothTetheringOn, #49).
+        for (i in listOf("bt-pan", "bnep0", "pan0")) assertEquals(i, "bt", ProxyRequests.kindOf(i))
+        assertEquals("usb", ProxyRequests.kindOf("rndis0"))
+        assertEquals("hotspot", ProxyRequests.kindOf("swlan0"))
+    }
+
     @Test fun connectTargets() {
         assertEquals("example.com" to 443, ProxyRequests.connectTarget("example.com:443"))
         assertEquals("example.com" to 8443, ProxyRequests.connectTarget("example.com:8443"))

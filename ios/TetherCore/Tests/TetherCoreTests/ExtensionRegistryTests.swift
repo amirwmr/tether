@@ -262,4 +262,18 @@ final class ExtensionRegistryTests: XCTestCase {
         let e = JSONEncoder(); e.outputFormatting = .sortedKeys
         XCTAssertEqual(String(data: try e.encode(v), encoding: .utf8), text)
     }
+
+    /// The agreed version is the highest both sides speak; nothing in common (or an Android build without extensions)
+    /// agrees nothing. Only `x.` types are extension types.
+    func testAgreementAndExtensionTypes() {
+        XCTAssertEqual(ExtensionRegistry.agree([1, 2, 3], [2, 3, 4]), 3)
+        XCTAssertEqual(ExtensionRegistry.agree([2, 1], [1]), 1)
+        XCTAssertNil(ExtensionRegistry.agree([1], [2]))
+        XCTAssertNil(ExtensionRegistry.agree([1], []))
+        XCTAssertNil(ExtensionRegistry.agree([1], nil))
+        XCTAssertTrue(ExtensionRegistry.isExtensionType("x.tether.echo"))
+        for core in [MsgType.status, MsgType.smsBatch, MsgType.error, "xtether.echo", "X.tether.echo", ""] {
+            XCTAssertFalse(ExtensionRegistry.isExtensionType(core), core)
+        }
+    }
 }

@@ -94,14 +94,8 @@ class ShareProxy(private val ctx: Context) {
 
     /** For net.state: where clients reach the proxy. */
     fun json(): JSONObject = JSONObject().put("port", PORT).put("addrs", JSONArray(listeners.keys.filter { it != "127.0.0.1" }.map { ip ->
-        JSONObject().put("iface", ifaceOf[ip] ?: "").put("ip", ip).put("kind", kindOf(ifaceOf[ip] ?: "")).put("pac", "http://$ip:$PORT/proxy.pac")
+        JSONObject().put("iface", ifaceOf[ip] ?: "").put("ip", ip).put("kind", ProxyRequests.kindOf(ifaceOf[ip] ?: "")).put("pac", "http://$ip:$PORT/proxy.pac")
     }))
-
-    private fun kindOf(iface: String) = when {
-        iface.startsWith("bt-pan") -> "bt"
-        iface.startsWith("rndis") || iface.startsWith("usb") || iface.startsWith("ncm") -> "usb"
-        else -> "hotspot"
-    }
 
     private val slots = java.util.concurrent.Semaphore(MAX_CONNECTIONS)
 

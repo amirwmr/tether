@@ -30,7 +30,8 @@ import kotlin.math.sqrt
  * (on VoLTE the downlink is silent while dialing). The codec comes from the Android phone's audio.start.
  */
 class CallAudio(private val send: (AudioFrame) -> Boolean, private val log: (String) -> Unit,
-                private val hasMicPermission: () -> Boolean = { true }, private val onMic: () -> Unit = {}) : AudioPort {
+                private val hasMicPermission: () -> Boolean = { true }, private val onMic: () -> Unit = {},
+                requireMicForeground: Boolean) : AudioPort {
     private val gate = UplinkGate { log(it) }
     /** The recorder could not be created or did not initialise (cleared when the call audio stops). */
     @Volatile var recorderFailed = false; private set
@@ -52,6 +53,8 @@ class CallAudio(private val send: (AudioFrame) -> Boolean, private val log: (Str
     private var playThread: Thread? = null
     private var recThread: Thread? = null
     private val lock = Any()
+    private val micForeground = MicForeground(requireMicForeground)
+    @Volatile private var recorderEpoch = 0L
     /** Decodes downlink frames off the link thread (the iPhone's audio queue); frames are stamped before they get here. */
     private val decoder = Executors.newSingleThreadExecutor { Thread(it, "call-decode").apply { isDaemon = true } }
 
@@ -77,10 +80,45 @@ class CallAudio(private val send: (AudioFrame) -> Boolean, private val log: (Str
     val uplinkOpen get() = gate.isOpen
     @Volatile var lastStats: String? = null; private set
 
-    /** The microphone permission was just granted (call screen): a recorder that was not started comes up now. */
-    fun micPermissionChanged() = synchronized(lock) {
-        if (running && recThread?.isAlive != true && hasMicPermission()) { recorderFailed = false; startRecorderLocked(playRate, playout) }
+    /** A visible call screen can retry a rejected promotion or a recorder that failed to open. */
+    internal fun requestMicForeground(visible: Boolean): Long? = synchronized(lock) {
+        val request = micForeground.request(visible)
+        if (request != null) log("microphone foreground service requested")
+        else if (visible) startRecorderLocked(playRate, playout)
+        request
     }
+
+    internal fun micForegroundRequestIsCurrent(token: Long): Boolean = synchronized(lock) {
+        micForeground.token == token
+    }
+
+    internal fun completeMicForeground(token: Long, result: MicForeground.State, detail: String? = null) = synchronized(lock) {
+        if (!micForeground.complete(token, result)) return@synchronized
+        val message = when (result) {
+            MicForeground.State.ACTIVE -> "microphone foreground service activated"
+            MicForeground.State.LEGACY -> "microphone foreground service type unavailable on this Android version"
+            MicForeground.State.NEEDS_VISIBLE_ACTIVITY -> "microphone foreground service waiting for visible call screen"
+            MicForeground.State.START_REJECTED -> "foreground service start rejected"
+            MicForeground.State.PROMOTION_REJECTED -> "microphone foreground service promotion rejected"
+            MicForeground.State.PERMISSION_MISSING -> "microphone runtime permission missing"
+            else -> return@synchronized
+        }
+        log(if (detail == null) message else "$message: $detail")
+        if (result == MicForeground.State.ACTIVE || result == MicForeground.State.LEGACY) startRecorderLocked(playRate, playout)
+        onMic()
+    }
+
+    internal fun endMicForeground(): Long = synchronized(lock) {
+        recorderEpoch++
+        micForeground.reset()
+    }
+
+    internal fun micServiceStopped() = synchronized(lock) {
+        recorderEpoch++
+        micForeground.reset(MicForeground.State.SERVICE_STOPPED)
+    }
+
+    internal val micForegroundState: MicForeground.State get() = synchronized(lock) { micForeground.state }
 
     /** A local call is up (dialing, ringing answered, active, held): the engine runs. */
     fun engine(on: Boolean) = synchronized(lock) {
@@ -106,6 +144,7 @@ class CallAudio(private val send: (AudioFrame) -> Boolean, private val log: (Str
     /** Call over: everything back to the start (the sequence number counts for a whole call only). */
     fun stop() = synchronized(lock) {
         wanted = false
+        micForeground.reset()
         if (running) stopLocked()
         codec?.release(); codec = null
         ringbackOn = false; muted = false; seq = 0; endTone = null
@@ -160,7 +199,6 @@ class CallAudio(private val send: (AudioFrame) -> Boolean, private val log: (Str
         if (sameRate) buffer.push(pcm, at = now, missing = missing - filled)
     }
 
-    @SuppressLint("MissingPermission")
     private fun startLocked() {
         val rate = codec?.rate ?: 16000
         playRate = rate
@@ -213,35 +251,52 @@ class CallAudio(private val send: (AudioFrame) -> Boolean, private val log: (Str
         log("call audio started @ $rate Hz")
     }
 
+    @SuppressLint("MissingPermission") // Permission and the current call are checked again on the recorder thread.
     private fun startRecorderLocked(rate: Int, buffer: PlayoutBuffer) {
-        if (!hasMicPermission()) {
-            log("microphone: permission not granted at call start: the other side will hear nothing")
-            onMic(); return
+        val permission = hasMicPermission()
+        if (running && !permission) {
+            log("microphone runtime permission missing")
+            onMic()
         }
+        if (!micForeground.canStart(running && endTone == null, permission, recThread != null)) return
+        val epoch = recorderEpoch
         recorderFailed = false
-        recThread = Thread({
-            Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
-            val frame = rate / 50
-            val min = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
-            val rec = try {
-                AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, rate, AudioFormat.CHANNEL_IN_MONO,
-                    AudioFormat.ENCODING_PCM_16BIT, maxOf(min, frame * 2 * 4))
-            } catch (t: Throwable) { log("microphone not opened: $t"); recorderFailed = true; onMic(); return@Thread }
-            if (rec.state != AudioRecord.STATE_INITIALIZED) { log("microphone not available"); recorderFailed = true; onMic(); rec.release(); return@Thread }
-            val fx = listOfNotNull(
-                if (AcousticEchoCanceler.isAvailable()) AcousticEchoCanceler.create(rec.audioSessionId) else null,
-                if (NoiseSuppressor.isAvailable()) NoiseSuppressor.create(rec.audioSessionId) else null,
-                if (AutomaticGainControl.isAvailable()) AutomaticGainControl.create(rec.audioSessionId) else null,
-            ).onEach { runCatching { it.enabled = true } }
-            log("microphone open @ $rate Hz; effects: ${fx.joinToString { it.javaClass.simpleName }.ifEmpty { "none" }}")
-            val pcm = ShortArray(frame)
-            val detector = SilenceDetector(rate)
+        captureSilent = false
+        val worker = Thread({
+            var recorder: AudioRecord? = null
+            val effects = mutableListOf<android.media.audiofx.AudioEffect>()
+            var recording = false
             try {
+                if (!recorderCurrent(buffer, epoch) || endTone != null || !hasMicPermission()) return@Thread
+                Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
+                val frame = rate / 50
+                val min = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+                val rec = AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, rate, AudioFormat.CHANNEL_IN_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT, maxOf(min, frame * 2 * 4))
+                recorder = rec
+                check(rec.state == AudioRecord.STATE_INITIALIZED) { "recorder was not initialized" }
+                runCatching { AcousticEchoCanceler.create(rec.audioSessionId) }.getOrNull()?.let(effects::add)
+                runCatching { NoiseSuppressor.create(rec.audioSessionId) }.getOrNull()?.let(effects::add)
+                runCatching { AutomaticGainControl.create(rec.audioSessionId) }.getOrNull()?.let(effects::add)
+                effects.forEach { runCatching { it.enabled = true } }
+                if (!recorderCurrent(buffer, epoch) || endTone != null || !hasMicPermission()) return@Thread
                 rec.startRecording()
-                while (running && playout === buffer) {
+                check(rec.recordingState == AudioRecord.RECORDSTATE_RECORDING) { "recorder did not start" }
+                recording = true
+                log("microphone recording started @ $rate Hz")
+
+                val pcm = ShortArray(frame)
+                val detector = SilenceDetector(rate)
+                val silence = ShortArray(frame)
+                while (recorderCurrent(buffer, epoch) && hasMicPermission()) {
                     var got = 0
-                    while (got < frame && running) { val n = rec.read(pcm, got, frame - got); if (n <= 0) break; got += n }
-                    if (got < frame) continue
+                    while (got < frame && recorderCurrent(buffer, epoch)) {
+                        val n = rec.read(pcm, got, frame - got)
+                        check(n >= 0) { "recorder read failed ($n)" }
+                        if (n == 0) break
+                        got += n
+                    }
+                    if (got < frame || !recorderCurrent(buffer, epoch)) continue
                     val k = codec ?: continue
                     if (k.rate != rate) continue
                     // Not connected yet (dialing, ringing, held): the microphone is read and dropped, nothing is sent.
@@ -259,18 +314,42 @@ class CallAudio(private val send: (AudioFrame) -> Boolean, private val log: (Str
                         SilenceDetector.Event.SOUND -> { captureSilent = false; log("microphone: sound again"); onMic() }
                         null -> Unit
                     }
-                    val input = if (muted) ShortArray(frame) else pcm
+                    val input = if (muted) silence else pcm
                     // `seq` keeps counting across restarts (rate changes): the Android phone drops frames whose number goes back.
-                    for (payload in k.encode(input)) send(AudioFrame(k.id, seq++ and 0xffff, payload))
+                    for (payload in k.encode(input)) {
+                        if (!recorderCurrent(buffer, epoch) || !hasMicPermission()) break
+                        send(AudioFrame(k.id, seq++ and 0xffff, payload))
+                    }
                 }
-            } finally { runCatching { rec.stop() }; fx.forEach { runCatching { it.release() } }; rec.release() }
-        }, "call-rec").apply { start() }
+            } catch (e: RuntimeException) {
+                if (recorderCurrent(buffer, epoch)) {
+                    val stage = if (recording) "capture failed" else "initialization failed"
+                    log("AudioRecord $stage (${e.javaClass.simpleName})")
+                    recorderFailed = true
+                    onMic()
+                }
+            } finally {
+                recorder?.let { runCatching { it.stop() } }
+                effects.forEach { runCatching { it.release() } }
+                recorder?.let { runCatching { it.release() } }
+                synchronized(lock) {
+                    recThread = null
+                    if (epoch != recorderEpoch) startRecorderLocked(playRate, playout)
+                }
+            }
+        }, "call-rec")
+        recThread = worker
+        worker.start()
     }
+
+    private fun recorderCurrent(buffer: PlayoutBuffer, epoch: Long): Boolean =
+        running && playout === buffer && recorderEpoch == epoch
 
     private fun stopLocked() {
         running = false
-        playThread?.join(500); recThread?.join(500)
-        playThread = null; recThread = null
+        recorderEpoch++
+        playThread?.join(500)
+        playThread = null
         val b = playout
         val ms = 1000.0 / playRate
         lastStats = String.format(Locale.ROOT, "playout delay %.0f ms (target %.0f, arrival spread asks %.0f), underruns %d, " +

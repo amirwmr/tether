@@ -10,7 +10,16 @@ pluginManagement {
     repositories {
         val f = file("local.properties")
         val p = java.util.Properties().apply { if (f.exists()) f.inputStream().use { load(it) } }
-        (p.getProperty("tether.googleMavenMirror") ?: System.getenv("TETHER_GOOGLE_MAVEN_MIRROR"))?.takeIf { it.isNotBlank() }?.let { maven(it) }
+        (p.getProperty("tether.googleMavenMirror") ?: System.getenv("TETHER_GOOGLE_MAVEN_MIRROR"))?.takeIf { it.isNotBlank() }?.let {
+            maven(it) {
+                content {
+                    includeGroupAndSubgroups("androidx")
+                    includeGroupAndSubgroups("com.android")
+                    includeGroupAndSubgroups("com.google.android")
+                    includeGroupAndSubgroups("com.google.testing")
+                }
+            }
+        }
         // Optional mirror of Maven Central, tried first (CI uses Google's: Maven Central rate-limits shared runners).
         System.getenv("TETHER_MAVEN_CENTRAL_MIRROR")?.takeIf { it.isNotBlank() }?.let { maven(it) }
         google()
@@ -21,7 +30,16 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        googleMirror?.let { maven(it) }
+        googleMirror?.let {
+            maven(it) {
+                content {
+                    includeGroupAndSubgroups("androidx")
+                    includeGroupAndSubgroups("com.android")
+                    includeGroupAndSubgroups("com.google.android")
+                    includeGroupAndSubgroups("com.google.testing")
+                }
+            }
+        }
         System.getenv("TETHER_MAVEN_CENTRAL_MIRROR")?.takeIf { it.isNotBlank() }?.let { maven(it) }
         google()
         mavenCentral()

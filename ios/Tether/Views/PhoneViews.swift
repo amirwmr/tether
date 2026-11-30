@@ -33,6 +33,7 @@ struct RecentsView: View {
             }
             .environment(\.editMode, $editMode)
             .listStyle(.plain)
+            .accessibilityIdentifier("recents.list")
             .scrollDismissesKeyboard(.immediately)
             .refreshable { model.requestSync() }
             .onAppear { model.markRecentsSeen() }
@@ -82,6 +83,7 @@ struct RecentsView: View {
                         Text("All").tag(false)
                         Text("Missed").tag(true)
                     }.pickerStyle(.segmented).frame(width: 180)
+                    .accessibilityIdentifier("recents.filter")
                 }
             }
         }
@@ -217,6 +219,7 @@ struct KeypadView: View {
                 .font(.system(size: 36, weight: .regular, design: .rounded))
                 .lineLimit(1).minimumScaleFactor(0.5)
                 .environment(\.layoutDirection, .leftToRight)
+                .accessibilityIdentifier("keypad.number")
                 .contextMenu {
                     Button { if let s = UIPasteboard.general.string { number = PhoneNumber.digits(s) } } label: {
                         Label("Paste", systemImage: "doc.on.clipboard")
@@ -243,6 +246,7 @@ struct KeypadView: View {
                                 .background(Color(.secondarySystemBackground), in: Circle())
                             }
                             .buttonStyle(.plain)
+                            .accessibilityIdentifier("key.\(k.0)")
                             // Hold 0 for "+" (the tap that ends the hold must not add a 0 as well).
                             .simultaneousGesture(LongPressGesture().onEnded { _ in if k.0 == "0" { number.append("+"); longPressedZero = true } })
                         }
@@ -257,9 +261,11 @@ struct KeypadView: View {
                         .frame(width: 78, height: 78).background(.green, in: Circle())
                 }
                 .disabled(number.isEmpty || !model.linkState.isConnected)
+                .accessibilityIdentifier("keypad.call")
                 Button { if !number.isEmpty { number.removeLast() } } label: {
                     Image(systemName: "delete.left").font(.system(size: 24)).frame(width: 78, height: 78).accessibilityLabel(Text("Delete"))
                 }
+                .accessibilityIdentifier("keypad.delete")
                 .opacity(number.isEmpty ? 0 : 1)
             }
             .environment(\.layoutDirection, .leftToRight)

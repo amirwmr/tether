@@ -291,7 +291,7 @@ final class CallController: NSObject {
         case .drop: return
         case .dropAndResend:
             // Still not ended on the Android phone 2 s after we hung up: ask again.
-            model.link.send(c.state == "ringing" ? MsgType.callReject : MsgType.callEnd, CallRef(cid: c.cid))
+            model.send(c.state == "ringing" ? MsgType.callReject : MsgType.callEnd, CallRef(cid: c.cid))
             return
         }
         let prev = lastState[c.cid]
@@ -354,7 +354,7 @@ final class CallController: NSObject {
                 // The dial the user already hung up on (a quick redial to another number must not take its place).
                 cancelledDialAt = nil; cancelledNumber = ""
                 lastState[c.cid] = nil
-                model.link.send(MsgType.callEnd, CallRef(cid: c.cid))
+                model.send(MsgType.callEnd, CallRef(cid: c.cid))
                 return
             } else if let uuid = pendingOutgoing {
                 pendingOutgoing = nil
@@ -366,7 +366,7 @@ final class CallController: NSObject {
                 // showing it (a call to a known other number, or an incoming one, is never taken for it).
                 cancelledDialAt = nil
                 lastState[c.cid] = nil
-                model.link.send(MsgType.callEnd, CallRef(cid: c.cid))
+                model.send(MsgType.callEnd, CallRef(cid: c.cid))
                 return
             } else {
                 // Dialed or answered on the Android phone, moved here, or live when we reconnected: show it here as a
@@ -466,7 +466,7 @@ final class CallController: NSObject {
         guard remote[cid] != nil else { return }
         remote[cid] = nil
         lastState[cid] = nil
-        model.link.send(MsgType.callTake, CallRef(cid: cid))
+        model.send(MsgType.callTake, CallRef(cid: cid))
     }
 
     private func bind(_ cid: String, _ uuid: UUID) {
@@ -597,6 +597,13 @@ final class CallController: NSObject {
                                       incoming: false, sub: sub)
         model.showCallScreen = true
         model.callScreenDismissed = false
+        #if DEBUG
+        if AppModel.demoLinked {
+            pendingOutgoing = uuid
+            pendingNumber = clean
+            return
+        }
+        #endif
         let action = CXStartCallAction(call: uuid, handle: CXHandle(type: .phoneNumber, value: clean))
         action.contactIdentifier = model.name(for: clean)
         request(action) { error in
@@ -623,6 +630,12 @@ final class CallController: NSObject {
     /// Hang up from our call screen: done here at once (the Android phone is told, audio stops, the screen closes),
     /// then CallKit is told; if CallKit refuses (it may not know the call yet), its call is ended by report.
     func end(_ uuid: UUID) {
+        #if DEBUG
+        if AppModel.demoLinked {
+            performEnd(uuid)
+            return
+        }
+        #endif
         endedHere.insert(uuid)
         performEnd(uuid)
         controller.request(CXTransaction(action: CXEndCallAction(call: uuid))) { [weak self] error in
@@ -742,7 +755,7 @@ extension CallController {
             pendingOutgoing = uuid
             pendingNumber = number
             model.audio.ringback = true
-            model.link.send(MsgType.callDial, CallDial(num: number, sub: pendingSub), expectReply: true)
+            model.send(MsgType.callDial, CallDial(num: number, sub: pendingSub), expectReply: true)
         }
         startPerformed.insert(uuid)
     }
@@ -752,7 +765,7 @@ extension CallController {
         CallAudio.configureSession()
         Microphone.checkForCall("answer")
         if mirrored.remove(uuid) == nil, let cid = cids[uuid] {
-            model.link.send(MsgType.callAnswer, CallRef(cid: cid))
+            model.send(MsgType.callAnswer, CallRef(cid: cid))
         }
         updateScreen(uuid, force: true)   // the answered call takes the screen (call waiting: not the held one)
     }
@@ -767,7 +780,7 @@ extension CallController {
         model.audio.ringback = false
         if let cid = cids[uuid] {
             let ringing = lastState[cid] == "ringing"
-            model.link.send(ringing ? MsgType.callReject : MsgType.callEnd, CallRef(cid: cid))
+            model.send(ringing ? MsgType.callReject : MsgType.callEnd, CallRef(cid: cid))
             hungUp.hungUp(cid)
             uuids[cid] = nil
             cids[uuid] = nil
@@ -784,7 +797,7 @@ extension CallController {
 
     func performMute(_ uuid: UUID, _ on: Bool) {
         model.audio.muted = on
-        model.link.send(MsgType.callMute, CallMute(on: on))
+        model.send(MsgType.callMute, CallMute(on: on))
         if model.callScreen?.uuid == uuid { model.callScreen?.muted = on }
     }
 
@@ -795,13 +808,13 @@ extension CallController {
             return true
         }
         holdRequested.insert(uuid)
-        model.link.send(MsgType.callHold, CallHold(cid: cid, on: on))
+        model.send(MsgType.callHold, CallHold(cid: cid, on: on))
         if model.callScreen?.uuid == uuid { model.callScreen?.held = on }
         return true
     }
 
     func performDtmf(_ uuid: UUID, _ digits: String) {
         guard let cid = cids[uuid] else { return }
-        for d in digits { model.link.send(MsgType.callDtmf, CallDtmf(cid: cid, d: String(d))) }
+        for d in digits { model.send(MsgType.callDtmf, CallDtmf(cid: cid, d: String(d))) }
     }
 }

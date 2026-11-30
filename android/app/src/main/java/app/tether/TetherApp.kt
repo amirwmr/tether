@@ -20,6 +20,8 @@ class TetherApp : Application() {
     lateinit var callLog: CallLogRepo; private set
     lateinit var lists: app.tether.data.Lists; private set
     lateinit var hub: Hub; private set
+    /** Texts a client scheduled, sent from here at their time (also without a client). */
+    lateinit var scheduled: app.tether.data.ScheduledSms; private set
     val prefs by lazy { getSharedPreferences("app", Context.MODE_PRIVATE) }
 
     override fun onCreate() {
@@ -46,11 +48,15 @@ class TetherApp : Application() {
         lists = app.tether.data.Lists(this)
         CallRegistry.app = this
         hub = Hub(this)
-        val nm = getSystemService(NotificationManager::class.java)
+        scheduled = app.tether.data.ScheduledSms(this)
+        // A boot, an update or any start: the alarm for the next scheduled text (alarms do not survive a reboot).
+        runCatching { scheduled.arm() }
+        val nm =getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CH_LINK, getString(R.string.channel_link), NotificationManager.IMPORTANCE_LOW))
         nm.createNotificationChannel(NotificationChannel(CH_CALLS, getString(R.string.channel_calls), NotificationManager.IMPORTANCE_HIGH))
         nm.createNotificationChannel(NotificationChannel(CH_SETUP, getString(R.string.channel_setup), NotificationManager.IMPORTANCE_HIGH))
         nm.createNotificationChannel(NotificationChannel(CH_FIND, getString(R.string.channel_find), NotificationManager.IMPORTANCE_HIGH))
+        nm.createNotificationChannel(NotificationChannel(CH_MISSED, getString(R.string.channel_missed), NotificationManager.IMPORTANCE_DEFAULT))
         ensureLinkService()
     }
 
@@ -85,5 +91,7 @@ class TetherApp : Application() {
         const val CH_CALLS = "calls"
         const val CH_SETUP = "setup"
         const val CH_FIND = "find"
+        /** Missed calls on the phone itself (Telecom leaves them to the default phone app: MissedCalls). */
+        const val CH_MISSED = "missed"
     }
 }

@@ -260,38 +260,30 @@ object HelperMain {
                 .put("sdk", android.os.Build.VERSION.SDK_INT).put("version", VERSION)
                 .put("apk", System.getProperty("java.class.path") ?: "").toString().toByteArray())
             while (true) {
-                val type = try { input.readUnsignedByte() } catch (e: Exception) { return false }
-                val len = input.readInt()
-                if (len < 0 || len > 1 shl 20) return false
-                val payload = ByteArray(len).also { input.readFully(it) }
+                val (type, payload) = Frames.read(input) ?: return false
                 when (type) {
                     F.START -> start(JSONObject(String(payload)))
                     F.STOP -> withAudio { stop() }
                     F.UP -> {
                         if (!callActive) { stats.upBeforeActive++; continue }
-                        val sh = ShortArray(len / 2) { (payload[2 * it].toInt() and 0xff or (payload[2 * it + 1].toInt() shl 8)).toShort() }
+                        val sh = Frames.pcm(payload)
                         // Frames arrive in bursts (Bluetooth connection events carry 0-3, more after a hold-up): the
                         // buffer keeps them and steers the delay ahead of each frame (queue + track) in quiet frames.
                         up.push(sh, System.nanoTime(), inject?.pendingFrames() ?: -1)
                     }
-                    F.CALL -> setActive(runCatching { JSONObject(String(payload)) }.getOrDefault(JSONObject()).optBoolean("active", true))
+                    F.CALL -> setActive(Frames.json(payload).optBoolean("active", true))
                     F.PROBE -> { withAudio { stop() }; info(JSONObject().put("probe", CallAudio.probe())) }
                     // Never stops a call's audio: it only looks (dumpsys takes a second or two, so on its own thread).
                     F.DIAG -> {
-                        val req = runCatching { JSONObject(String(payload)) }.getOrDefault(JSONObject())
+                        val req = Frames.json(payload)
                         Thread({ info(JSONObject().put("diag", Diag.full(ownState(), logcat = req.optBoolean("logcat")))) }, "diag").start()
                     }
-                    F.SELFTEST -> { withAudio { stop() }; info(JSONObject().put("selftest", selfTest(runCatching { JSONObject(String(payload)) }.getOrDefault(JSONObject())))) }
-                    F.LOCAL -> setMicMute(runCatching { JSONObject(String(payload)) }.getOrDefault(JSONObject()))
+                    F.SELFTEST -> { withAudio { stop() }; info(JSONObject().put("selftest", selfTest(Frames.json(payload)))) }
+                    F.LOCAL -> setMicMute(Frames.json(payload))
                     F.NET -> {   // {"what": "data"|"hotspot"|"bt", "on": bool} or {} to just read the state
-                        val req = runCatching { JSONObject(String(payload)) }.getOrDefault(JSONObject())
+                        val req = Frames.json(payload)
                         Thread({
-                            val err = when {
-                                req.optString("what") == "dataSub" -> Net.setDataSub(req.optInt("sub", -1))
-                                req.optString("what") == "rat" -> Net.setRat(req.optInt("slot", -1), req.optString("mode"))
-                                req.has("what") -> Net.set(req.optString("what"), req.optBoolean("on"))
-                                else -> null
-                            }
+                            val err = Net.request(req)
                             if (req.has("what")) Thread.sleep(1500)
                             info(JSONObject().put("net", Net.state().apply { err?.let { put("err", it) } }))
                         }, "net").start()
@@ -304,9 +296,7 @@ object HelperMain {
         /** Its own lock: a takeover holds the audio lock while stop() joins the audio threads, which may be
          *  sending right then (on that lock they could not finish, and every join waited its full timeout). */
         private val sendLock = Any()
-        private fun send(type: Int, payload: ByteArray) = synchronized(sendLock) {
-            out.writeByte(type); out.writeInt(payload.size); out.write(payload); out.flush()
-        }
+        private fun send(type: Int, payload: ByteArray) = synchronized(sendLock) { Frames.write(out, type, payload) }
 
         private fun info(o: JSONObject) = runCatching { send(F.INFO, o.toString().toByteArray()) }
 
@@ -348,10 +338,11 @@ object HelperMain {
             // The call is bridged to the iPhone: silence the Android phone's own earpiece always (the microphone is
             // decided once the paths are open, see applyMic). The downlink is still captured, the injected uplink still
             // goes out.
-            mic = MicPath.Setting.of(cfg.optString("mic").takeIf { cfg.has("mic") }, cfg.optBoolean("micMute", false))
-            redirectMemory = MicPath.memoryOf(cfg.optJSONObject("redirect"))
-            muteMemory = LocalMutes.Memory.of(cfg.optString("muteMemory").takeIf { cfg.has("muteMemory") })
-            legacyNoMute = !cfg.has("muteMemory") && !cfg.optBoolean("micMute", true)
+            val micCfg = MicConfig.of(cfg)
+            mic = micCfg.mic
+            redirectMemory = micCfg.redirect ?: emptyMap()
+            muteMemory = micCfg.muteMemory
+            legacyNoMute = micCfg.legacyNoMute
             testLine = cfg.optBoolean("testLine")
             plan = LocalMutes.Plan.NONE; keptBlind = false
             val local = CallAudio.localCallAudio(muted = true, mic = false, errors = errors)
@@ -726,7 +717,7 @@ object HelperMain {
                         samsung = CallAudio.hasSamsungCallMute)
                     if (r != null) { startRedirect(rate, r); fallbackPending = true; LocalMutes.Plan.NONE }
                     else {
-                        val p = LocalMutes.autoPlan(CallAudio.silence, muteMemory)
+                        val p = LocalMutes.autoPlan(CallAudio.silence, muteMemory, injecting = inject != null)
                         autoNote = MicPath.noRedirectWhy(android.os.Build.VERSION.SDK_INT, inject?.name, callMode, redirectMemory, CallAudio.hasSamsungCallMute) + "; " + autoMuteNote(p)
                         p
                     }
@@ -738,6 +729,7 @@ object HelperMain {
         }
 
         private fun autoMuteNote(p: LocalMutes.Plan): String = when {
+            inject == null && !p.micMuted -> "no uplink injection opened: mic open, so the far end hears this phone's own mic rather than nothing"
             p.vendorMic -> "the vendor's mic key mutes the mic at its source" + if (p.check) " (uplink checked)" else ""
             !CallAudio.silence.vendorMicKeys -> "no mic-source key known for this phone (${CallAudio.silence.name.lowercase()}): mic open"
             muteMemory == LocalMutes.Memory.BREAKS_UPLINK -> "the vendor's mic key silenced the uplink on this phone before: mic open"
@@ -750,7 +742,7 @@ object HelperMain {
             fallbackPending = false
             // This call showed VOICE_UPLINK blind: a check of the mute would only undo it, as it did the mode.
             val mem = if (g.blindUplink && muteMemory == null) LocalMutes.Memory.UNVERIFIED else muteMemory
-            val p = LocalMutes.autoPlan(CallAudio.silence, mem)
+            val p = LocalMutes.autoPlan(CallAudio.silence, mem, injecting = inject != null)
             val errs = JSONArray()
             if (p.vendorMic) CallAudio.vendorMicMute(true, errs)?.let { localNote = CallAudio.mergeLocal(localNote, it) }
             plan = p
@@ -881,10 +873,11 @@ object HelperMain {
         private fun setMicMute(req: JSONObject) {
             withAudio {
                 if (!running) return
-                mic = MicPath.Setting.of(req.optString("mic").takeIf { req.has("mic") }, req.optBoolean("micMute", false))
-                if (req.has("redirect")) redirectMemory = MicPath.memoryOf(req.optJSONObject("redirect"))
-                muteMemory = LocalMutes.Memory.of(req.optString("muteMemory").takeIf { req.has("muteMemory") })
-                legacyNoMute = !req.has("muteMemory") && !req.optBoolean("micMute", true)
+                val micCfg = MicConfig.of(req)
+                mic = micCfg.mic
+                micCfg.redirect?.let { redirectMemory = it }
+                muteMemory = micCfg.muteMemory
+                legacyNoMute = micCfg.legacyNoMute
                 if (pathsOpen) applyMic(rate)   // else the open thread applies it once the paths are open
             }
             reportUplink()
@@ -1004,6 +997,45 @@ object HelperMain {
             callActive = true; activeSinceMs = -1
         }
     }
+
+/** The app ↔ helper socket's frames (protocol §6): a type byte, a big-endian length, then the payload. */
+internal object Frames {
+    /** The largest payload accepted (a 20 ms PCM frame is 640 bytes; JSON infos are small). */
+    const val MAX = 1 shl 20
+
+    /** The next frame, null when the stream ended before it or its length is out of range (the session ends). */
+    fun read(input: DataInputStream): Pair<Int, ByteArray>? {
+        val type = try { input.readUnsignedByte() } catch (e: Exception) { return null }
+        val len = input.readInt()
+        if (len < 0 || len > MAX) return null
+        return type to ByteArray(len).also { input.readFully(it) }
+    }
+
+    fun write(o: DataOutputStream, type: Int, payload: ByteArray) { o.writeByte(type); o.writeInt(payload.size); o.write(payload); o.flush() }
+
+    /** An UP payload: 16-bit little-endian mono PCM (an odd last byte is ignored). */
+    fun pcm(payload: ByteArray): ShortArray =
+        ShortArray(payload.size / 2) { (payload[2 * it].toInt() and 0xff or (payload[2 * it + 1].toInt() shl 8)).toShort() }
+
+    /** A JSON payload (CALL, DIAG, SELFTEST, LOCAL, NET); `{}` when it is not JSON. */
+    fun json(payload: ByteArray): JSONObject = runCatching { JSONObject(String(payload)) }.getOrDefault(JSONObject())
+}
+
+/**
+ * The phone-mic part of START and LOCAL (from the app's settings): the user's setting (`mic`, or the old boolean
+ * `micMute`), what this phone model remembers of the redirect modes ([redirect]: null when the request has none) and of
+ * the mute, and whether an app from before `muteMemory` said not to mute ([legacyNoMute]).
+ */
+internal data class MicConfig(val mic: MicPath.Setting, val redirect: Map<MicPath.Redirect, MicPath.Verdict>?,
+                              val muteMemory: LocalMutes.Memory?, val legacyNoMute: Boolean) {
+    companion object {
+        fun of(o: JSONObject) = MicConfig(
+            MicPath.Setting.of(o.optString("mic").takeIf { o.has("mic") }, o.optBoolean("micMute", false)),
+            if (o.has("redirect")) MicPath.memoryOf(o.optJSONObject("redirect")) else null,
+            LocalMutes.Memory.of(o.optString("muteMemory").takeIf { o.has("muteMemory") }),
+            !o.has("muteMemory") && !o.optBoolean("micMute", true))
+    }
+}
 
 /** The down thread adds every frame it reads; the redirect guard takes a second's worth. */
 internal class DownMeter {

@@ -27,7 +27,13 @@ class SilenceTest {
         assertTrue(Silence.SAMSUNG_QUALCOMM.voiceStream)
         assertFalse(Silence.SAMSUNG.voiceStream)
         assertFalse(Silence.MEDIATEK.voiceStream)
-        assertTrue(Silence.QUALCOMM.voiceStream && Silence.OTHER.voiceStream)
+    }
+
+    @Test fun noPhoneMutesTheVoiceCallStream() {
+        // Issue #37 (Honor 200, SM7550, MagicOS 10): in a call Android caps every stream by the voice-call volume, and
+        // the muted stream (index 0 on every device, Telephony Tx too) silenced each injection: policy_mix was heard
+        // in the self-test outside a bridged call, nothing of the iPhone in the bridged calls with the stream muted.
+        for (s in Silence.entries) assertFalse("$s", s.voiceStream)
     }
 
     @Test fun onlyTheVerifiedKeyIsTrustedWithABlindUplink() {
