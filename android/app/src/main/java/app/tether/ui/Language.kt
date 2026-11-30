@@ -15,7 +15,7 @@ import java.util.Locale
  */
 object Language {
     /** Language tags offered, after "same as the phone" (""). */
-    val TAGS = listOf("en", "fa", "tr")
+    val TAGS = listOf("fa", "en")
     private const val PREF = "ui_language"
 
     /** "" for the phone's language, else a tag from [TAGS]. */
