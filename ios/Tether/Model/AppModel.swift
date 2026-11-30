@@ -92,7 +92,9 @@ final class AppModel {
         let s = signalDbm.map { ($0 * 2 + v) / 3 } ?? v
         signalDbm = s
         // Hysteresis: weak below -88 dBm, fine again above -82 dBm.
+        let wasWeak = weakSignal
         if weakSignal { if s > -82 { weakSignal = false } } else if s < -88 { weakSignal = true }
+        if weakSignal != wasWeak { AwayAlert.shared.weak(weakSignal) }
     }
     private(set) var data: Snapshot
     var status: StatusBody? { data.lastStatus }
@@ -695,6 +697,9 @@ final class AppModel {
         linkState = s
         if s.isConnected { linkDownSince = nil } else if wasConnected || linkDownSince == nil { linkDownSince = Date() }
         if !s.isConnected { signalDbm = nil; weakSignal = false }
+        // REGISTER: "away from the Android phone" (and "back in range") notifications.
+        if wasConnected && !s.isConnected { AwayAlert.shared.linkDown(true, state: s) }
+        if s.isConnected { AwayAlert.shared.linkDown(false, state: s) }
         AppEvents.shared.add("link state: \(s.reportName)")
         if case .connected(let t) = s { extensionPort.transport = t }
         if s.isConnected && !wasConnected {

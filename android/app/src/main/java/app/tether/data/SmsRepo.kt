@@ -137,6 +137,12 @@ class SmsRepo(private val ctx: Context) {
         }
     }
 
+    /** The numbers a conversation is with (REGISTER: to find its notification). */
+    fun addressesIn(thread: Long): List<String> = try {
+        ctx.contentResolver.query(uri, arrayOf("address"), "thread_id = ?", arrayOf(thread.toString()), "_id DESC LIMIT 50")
+            ?.use { c -> buildSet { while (c.moveToNext()) c.getString(0)?.let { add(it) } }.toList() } ?: emptyList()
+    } catch (t: Throwable) { emptyList() }
+
     fun idsIn(thread: Long): List<Long> = try {
         ctx.contentResolver.query(uri, arrayOf("_id"), "thread_id = ?", arrayOf(thread.toString()), null)
             ?.use { c -> buildList { while (c.moveToNext()) add(c.getLong(0)) } } ?: emptyList()
@@ -222,8 +228,13 @@ class SmsReceiver : BroadcastReceiver() {
         val pending = goAsync()
         Thread {
             try {
-                Thread.sleep(1500) // let the default SMS app store it
-                runCatching { app.hub.pollSms() }
+                // REGISTER: look every 250 ms (up to 12 s) for the row the default SMS app stores, so the
+                // text reaches the iPhone as soon as it is there instead of after a fixed wait.
+                val until = android.os.SystemClock.elapsedRealtime() + 12_000
+                while (android.os.SystemClock.elapsedRealtime() < until) {
+                    Thread.sleep(250)
+                    if ((runCatching { app.hub.pollSms() }.getOrNull() ?: 0) > 0) break
+                }
             } finally {
                 pending.finish()
             }

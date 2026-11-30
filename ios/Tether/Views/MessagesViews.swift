@@ -922,6 +922,8 @@ private struct ReactionBadge: View {
     }
 }
 
+/// REGISTER: a new message, laid out like Messages: "To:" at the top (a contact shows as a chip), suggestions with
+/// their pictures, recent conversations to pick from, and the same composer as in a conversation (stickers, SIM, send).
 struct ComposeView: View {
     @Environment(\.appModel) private var model
     var initialTo = ""
@@ -930,56 +932,153 @@ struct ComposeView: View {
     @State private var to = ""
     @State private var text = ""
     @State private var sub: Int?
+    @State private var stickers = false
+    /// Set when a suggestion was picked: "To" shows the name as a chip until it is removed.
+    @State private var picked: String?
     private enum Field { case to, message }
     @FocusState private var field: Field?
 
     var body: some View { WithPerceptionTracking { bodyContent } }
 
+    private var canSend: Bool { !to.trimmingCharacters(in: .whitespaces).isEmpty && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
     @ViewBuilder private var bodyContent: some View {
         NavigationStack {
-            Form {
-                Section {
-                    // Name or number (suggestions search both); Return moves on to the message.
-                    TextField("To", text: $to).keyboardType(.namePhonePad).textContentType(.telephoneNumber)
-                        .autocorrectionDisabled().focused($field, equals: .to)
-                        .accessibilityIdentifier("compose.to")
-                        .submitLabel(.next).onSubmit { field = .message }
-                    if !to.isEmpty {
+            VStack(spacing: 0) {
+                toRow
+                Divider()
+                if picked == nil && !to.isEmpty {
+                    List {
                         ForEach(suggestions, id: \.1) { name, number in
-                            Button { to = number; field = .message } label: {
-                                VStack(alignment: .leading) { Text(name); Text(model.formatted(number)).font(.v(.caption)).foregroundStyle(.secondary) }
-                            }
-                            .accessibilityIdentifier("compose.suggestion.\(number)")
+                            Button { pick(name: name, number: number) } label: { personRow(name: name, number: number) }
+                                .accessibilityIdentifier("compose.suggestion.\(number)")
+                        }
+                        // A number not in Contacts goes as typed.
+                        if suggestions.isEmpty {
+                            Label(model.formatted(to), systemImage: "number").font(.v(.body)).foregroundStyle(.secondary)
                         }
                     }
+                    .listStyle(.plain)
+                } else if picked == nil && to.isEmpty {
+                    List {
+                        Section {
+                            ForEach(Array(model.conversations.prefix(12)), id: \.thread) { c in
+                                Button { pick(name: model.name(for: c.address), number: c.address) } label: {
+                                    personRow(name: model.name(for: c.address), number: c.address)
+                                }
+                            }
+                        } header: { Text("Recent").font(.v(.footnote).weight(.semibold)) }
+                    }
+                    .listStyle(.plain)
+                } else {
+                    Spacer(minLength: 0)
                 }
-                Section {
-                    TextField("Message", text: $text, axis: .vertical).lineLimit(3...8).focused($field, equals: .message)
-                        .accessibilityIdentifier("compose.body")
-                    SimPicker(sub: $sub)
-                }
+                Divider()
+                composer
             }
-            .scrollDismissesKeyboard(.interactively)
-            .keyboardDoneButton()
             .navigationTitle("New message")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { done(nil) } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Send") {
-                        model.sendSms(to: to, body: text, sub: sub)
-                        done(model.thread(for: to))
-                    }
-                    .disabled(to.isEmpty || text.isEmpty)
+                    Button("Send") { send(text) }.disabled(!canSend)
                 }
+            }
+            .sheet(isPresented: $stickers) {
+                StickerPicker { e in stickers = false; send(e) }
+                    .presentationDetentsCompat()
             }
             .onAppear {
                 sub = model.status?.defaultSub
-                if to.isEmpty { to = initialTo }
+                if to.isEmpty { to = initialTo; if !to.isEmpty, let n = model.name(for: to) { picked = n } }
                 if text.isEmpty { text = initialBody }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { field = to.isEmpty ? .to : .message }
             }
         }
+    }
+
+    private var toRow: some View {
+        HStack(spacing: 8) {
+            Text("To:").font(.v(.body)).foregroundStyle(.secondary)
+            if let name = picked {
+                HStack(spacing: 4) {
+                    Text(name).font(.v(.body)).lineLimit(1)
+                    Button { picked = nil; to = ""; field = .to } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.white.opacity(0.85))
+                    }
+                    .accessibilityLabel(Text("Remove"))
+                }
+                .padding(.horizontal, 10).padding(.vertical, 4)
+                .foregroundStyle(.white)
+                .background(Color.accentColor, in: Capsule())
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("compose.chip")
+                .accessibilityValue(Text(verbatim: to))
+                Spacer(minLength: 0)
+            } else {
+                // Name or number (suggestions search both); Return moves on to the message.
+                TextField("Name or number", text: $to).keyboardType(.namePhonePad).textContentType(.telephoneNumber)
+                    .autocorrectionDisabled().focused($field, equals: .to)
+                    .accessibilityIdentifier("compose.to")
+                    .submitLabel(.next).onSubmit { field = .message }
+            }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 12)
+    }
+
+    private func personRow(name: String?, number: String) -> some View {
+        HStack(spacing: 12) {
+            Avatar(name: name ?? model.formatted(number), photo: model.photo(for: number), size: 40)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name ?? model.formatted(number)).font(.v(.body)).foregroundStyle(.primary).lineLimit(1)
+                if name != nil { Text(model.formatted(number)).font(.v(.caption)).foregroundStyle(.secondary) }
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    private var composer: some View {
+        HStack(alignment: .bottom, spacing: 8) {
+            SimPicker(sub: $sub).padding(.bottom, 3)
+            Button { field = nil; stickers = true } label: {
+                Image(systemName: "face.smiling").font(.system(size: 22)).foregroundStyle(.secondary)
+            }
+            .padding(.bottom, 6)
+            .disabled(to.trimmingCharacters(in: .whitespaces).isEmpty)
+            .accessibilityLabel(Text("Stickers"))
+            HStack(alignment: .bottom, spacing: 4) {
+                TextField("Text Message · SMS", text: $text, axis: .vertical)
+                    .lineLimit(1...6)
+                    .focused($field, equals: .message)
+                    .accessibilityIdentifier("compose.body")
+                    .padding(.leading, 12).padding(.vertical, 7)
+                Button { send(text) } label: {
+                    Image(systemName: "arrow.up.circle.fill").font(.system(size: 28))
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(.white, canSend ? Color.green : Color(.systemGray3))
+                }
+                .disabled(!canSend)
+                .padding(.trailing, 3).padding(.bottom, 3)
+                .accessibilityLabel(Text("Send"))
+                .accessibilityIdentifier("compose.send")
+            }
+            .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color(.separator), lineWidth: 1))
+        }
+        .padding(.horizontal, 10).padding(.vertical, 6)
+        .background(.bar)
+    }
+
+    private func pick(name: String?, number: String) {
+        to = number
+        picked = name ?? model.formatted(number)
+        field = .message
+    }
+
+    private func send(_ body: String) {
+        let t = to.trimmingCharacters(in: .whitespaces)
+        guard !t.isEmpty, !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        model.sendSms(to: t, body: body, sub: sub)
+        done(model.thread(for: t))
     }
 
     private var suggestions: [(String, String)] {

@@ -243,7 +243,7 @@ final class MessagesUITests: TetherUITestCase {
         tap(to)
         to.typeText("Dan")
         tap(element("compose.suggestion.+15550102"))
-        XCTAssertEqual(to.value as? String, "+15550102", "a suggestion did not fill in the number")
+        XCTAssertEqual(wait(element("compose.chip")).value as? String, "+15550102", "a suggestion did not fill in the number")
         XCTAssertFalse(app.navigationBars["New message"].buttons["Send"].isEnabled, "Send is on without a message")
         tap(app.navigationBars["New message"].buttons["Cancel"])
         waitGone(app.navigationBars["New message"], "Cancel did not close the sheet")

@@ -360,7 +360,7 @@ abstract class Screen : Activity() {
     protected fun showLinkLog() {
         LinkLog.init(this)
         val body = LinkLog.tail(600)
-        val header = "Tether ${versionName()} · ${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})"
+        val header = "REGISTER ${versionName()} · ${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})"
         val log = header + "\n\n" + body.ifEmpty { getString(R.string.link_log_empty) }
         val view = TextView(this).apply {
             text = log; textSize = 11f; typeface = Typeface.MONOSPACE; setTextIsSelectable(true)

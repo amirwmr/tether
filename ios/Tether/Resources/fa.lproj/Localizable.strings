@@ -385,3 +385,16 @@
 "Imported: %lld" = "واردشده: %lld";
 "Not saved: %lld" = "ذخیره‌نشده: %lld";
 "Importing %lld of %lld…" = "در حال وارد کردن %lld از %lld…";
+
+/* REGISTER 1.3.1: away from the Android phone */
+"Away from the Android phone" = "از گوشی اندروید دور شدید";
+"The link is lost: calls and texts will not reach this iPhone until you are close again." = "اتصال قطع شد؛ تا نزدیک نشوید تماس و پیامک به آیفون نمی‌رسد.";
+"Back in range" = "دوباره وصل شد";
+"Linked to the Android phone again." = "آیفون دوباره به گوشی اندروید وصل است.";
+"Weak signal" = "سیگنال ضعیف";
+"You are getting far from the Android phone; calls may break up." = "از گوشی اندروید دور می‌شوید؛ ممکن است صدای تماس قطع‌ووصل شود.";
+"Away from the Android phone alert" = "هشدار دور شدن از اندروید";
+"Tells you when the signal gets weak and when this iPhone is out of the Android phone's range, at any time." = "هر وقت سیگنال ضعیف شود یا آیفون از برد گوشی اندروید بیرون برود، خبرتان می‌کند.";
+"To:" = "به:";
+"Name or number" = "نام یا شماره";
+"Recent" = "اخیر";

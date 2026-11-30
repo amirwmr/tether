@@ -231,3 +231,72 @@ final class BatteryAlert: ObservableObject {
         Notifications.shared.showLowBattery(level)
     }
 }
+
+/// REGISTER: tells you when you walk away from the Android phone, at any time (not only in a call): a weak-signal
+/// warning, "out of range" when the link stays down for 15 s, and "back in range" after that. On by default; at most
+/// one warning every 5 minutes. The out-of-range one is scheduled with a 15 s trigger the moment the link drops, so it
+/// comes even while iOS keeps the app suspended, and is withdrawn if the link comes back first.
+@MainActor
+final class AwayAlert: ObservableObject {
+    static let shared = AwayAlert()
+    private static let key = "register.away.alert"
+    private static let lostId = "away-lost", weakId = "away-weak", backId = "away-back"
+    private var lastWeak: Date?
+    private var lostScheduled = false
+
+    @Published var enabled: Bool = UserDefaults.standard.object(forKey: "register.away.alert") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(enabled, forKey: Self.key); if !enabled { withdrawAll() } }
+    }
+
+    private var center: UNUserNotificationCenter { .current() }
+
+    /// The link went down (true) or came back (false). Bluetooth switched off or unpaired is not "away".
+    func linkDown(_ down: Bool, state: TetherLink.State) {
+        if down {
+            guard enabled, !lostScheduled else { return }
+            switch state { case .poweredOff, .unauthorized, .unpaired: return; default: break }
+            lostScheduled = true
+            let c = UNMutableNotificationContent()
+            c.title = String(localized: "Away from the Android phone")
+            c.body = String(localized: "The link is lost: calls and texts will not reach this iPhone until you are close again.")
+            c.sound = .default
+            c.threadIdentifier = "away"
+            center.add(UNNotificationRequest(identifier: Self.lostId, content: c,
+                                             trigger: UNTimeIntervalNotificationTrigger(timeInterval: 15, repeats: false)))
+        } else {
+            guard lostScheduled else { return }
+            lostScheduled = false
+            center.removePendingNotificationRequests(withIdentifiers: [Self.lostId])
+            center.removeDeliveredNotifications(withIdentifiers: [Self.weakId])
+            // Only when "away" was really shown: then say it is back (and take the old one away).
+            center.getDeliveredNotifications { [center] list in
+                guard list.contains(where: { $0.request.identifier == Self.lostId }) else { return }
+                center.removeDeliveredNotifications(withIdentifiers: [Self.lostId])
+                let c = UNMutableNotificationContent()
+                c.title = String(localized: "Back in range")
+                c.body = String(localized: "Linked to the Android phone again.")
+                c.threadIdentifier = "away"
+                center.add(UNNotificationRequest(identifier: Self.backId, content: c, trigger: nil))
+            }
+        }
+    }
+
+    /// The signal became weak (true) or fine again (false).
+    func weak(_ on: Bool) {
+        guard enabled else { return }
+        if !on { center.removeDeliveredNotifications(withIdentifiers: [Self.weakId]); return }
+        if let l = lastWeak, Date().timeIntervalSince(l) < 300 { return }
+        lastWeak = Date()
+        let c = UNMutableNotificationContent()
+        c.title = String(localized: "Weak signal")
+        c.body = String(localized: "You are getting far from the Android phone; calls may break up.")
+        c.threadIdentifier = "away"
+        center.add(UNNotificationRequest(identifier: Self.weakId, content: c, trigger: nil))
+    }
+
+    private func withdrawAll() {
+        lostScheduled = false
+        center.removePendingNotificationRequests(withIdentifiers: [Self.lostId])
+        center.removeDeliveredNotifications(withIdentifiers: [Self.lostId, Self.weakId, Self.backId])
+    }
+}

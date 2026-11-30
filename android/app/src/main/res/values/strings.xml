@@ -340,4 +340,7 @@
         <item quantity="other">%1$d STEPS LEFT</item>
     </plurals>
     <string name="row_keypad">KEYPAD AND RECENT CALLS</string>
+    <string name="dialer_title">KEYPAD</string>
+    <string name="dialer_back">BACK</string>
+    <string name="dialer_call_row">CALL %1$s</string>
 </resources>

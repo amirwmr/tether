@@ -354,3 +354,14 @@
 "Imported: %lld" = "IMPORTED: %lld";
 "Not saved: %lld" = "NOT SAVED: %lld";
 "Importing %lld of %lld…" = "IMPORTING %lld OF %lld…";
+"Away from the Android phone" = "AWAY FROM THE ANDROID PHONE";
+"The link is lost: calls and texts will not reach this iPhone until you are close again." = "THE LINK IS LOST: CALLS AND TEXTS WILL NOT REACH THIS IPHONE UNTIL YOU ARE CLOSE AGAIN.";
+"Back in range" = "BACK IN RANGE";
+"Linked to the Android phone again." = "LINKED TO THE ANDROID PHONE AGAIN.";
+"Weak signal" = "WEAK SIGNAL";
+"You are getting far from the Android phone; calls may break up." = "YOU ARE GETTING FAR FROM THE ANDROID PHONE; CALLS MAY BREAK UP.";
+"Away from the Android phone alert" = "AWAY FROM THE ANDROID PHONE ALERT";
+"Tells you when the signal gets weak and when this iPhone is out of the Android phone's range, at any time." = "TELLS YOU WHEN THE SIGNAL GETS WEAK AND WHEN THIS IPHONE IS OUT OF THE ANDROID PHONE'S RANGE, AT ANY TIME.";
+"To:" = "TO:";
+"Name or number" = "NAME OR NUMBER";
+"Recent" = "RECENT";

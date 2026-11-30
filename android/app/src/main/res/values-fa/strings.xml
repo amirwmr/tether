@@ -340,4 +340,7 @@
         <item quantity="other">%1$d قدم مانده</item>
     </plurals>
     <string name="row_keypad">صفحه‌کلید و سابقهٔ تماس</string>
+    <string name="dialer_title">صفحه‌کلید</string>
+    <string name="dialer_back">برگشت</string>
+    <string name="dialer_call_row">تماس با %1$s</string>
 </resources>

@@ -234,6 +234,8 @@ struct LinkView: View {
 
                 BatteryAlertSection()
 
+                AwayAlertSection()
+
                 AppearanceSection()
 
                 AboutSection()
@@ -1207,6 +1209,21 @@ private struct QRScanner: UIViewControllerRepresentable {
 
 
 /// REGISTER: the Android phone's low-battery alert on this iPhone.
+/// REGISTER: Away from the Android phone: on or off.
+struct AwayAlertSection: View {
+    @ObservedObject private var alert = AwayAlert.shared
+
+    var body: some View {
+        Section {
+            Toggle(isOn: $alert.enabled) {
+                Label("Away from the Android phone alert", systemImage: "figure.walk.departure")
+            }
+        } footer: {
+            JustifiedText("Tells you when the signal gets weak and when this iPhone is out of the Android phone's range, at any time.")
+        }
+    }
+}
+
 struct BatteryAlertSection: View {
     @ObservedObject private var alert = BatteryAlert.shared
 

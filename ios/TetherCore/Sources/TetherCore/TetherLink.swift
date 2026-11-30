@@ -258,7 +258,7 @@ public final class TetherLink: NSObject {
             log("session over \(transport) ended after \(Int(Date().timeIntervalSince(since))) s: \(reason)")
             sessionSince = nil
         }
-        partialSince = nil
+        partialSince = nil; stallSuspect = nil
         keepalive?.cancel(); keepalive = nil
         setupWatchdog?.cancel(); setupWatchdog = nil
         l2capTimer?.cancel(); l2capTimer = nil
@@ -396,19 +396,23 @@ public final class TetherLink: NSObject {
     private func received(_ data: Data) {
         lastReceivedAt = Date()
         reader.append(data)
+        var completed = false
         do {
-            while let r = try reader.next() { try handle(r) }
+            while let r = try reader.next() { completed = true; try handle(r) }
         } catch {
             failAndRetry("protocol error: \(error)")
             return
         }
         // A record left half received (a lost GATT chunk) never completes: the keep-alive ends such a session.
-        partialSince = reader.pendingBytes == 0 ? nil : (partialSince ?? Date())
+        // REGISTER: a record completed here is progress, so the clock starts again for the bytes left over
+        // (with steady traffic there is nearly always a part of the next record waiting).
+        partialSince = reader.pendingBytes == 0 ? nil : (completed ? Date() : (partialSince ?? Date()))
     }
 
     /// When the current session started (link statistics) and since when a record has been half received.
     private var sessionSince: Date?
     private var partialSince: Date?
+    private var stallSuspect: Date?
 
     private func handle(_ r: Record) throws {
         if let hs = handshake, session == nil {
@@ -536,7 +540,12 @@ public final class TetherLink: NSObject {
         // a receive timestamp could look stale even though the link is fine. CoreBluetooth reports real disconnects.
         t.setEventHandler { [weak self] in
             guard let self else { return }
-            if let p = self.partialSince, Date().timeIntervalSince(p) > 10 { self.failAndRetry("stream stalled mid-record"); return }
+            // REGISTER: the same half record must look stuck on two ticks in a row. The first tick after iOS wakes
+            // the app counts the time it was suspended, and the bytes still on their way usually arrive right after.
+            if let p = self.partialSince, Date().timeIntervalSince(p) > 10 {
+                if self.stallSuspect == p { self.failAndRetry("stream stalled mid-record"); return }
+                self.stallSuspect = p
+            } else { self.stallSuspect = nil }
             self.sendNow(MsgType.ping, PingBody(ts: Int64(Date().timeIntervalSince1970 * 1000)))
         }
         t.resume()
