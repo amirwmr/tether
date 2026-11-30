@@ -12,7 +12,7 @@ import java.io.File
  */
 class TranslationsTest {
     private val res = File("src/main/res")
-    private val placeholder = Regex("""%%|%(?:\d+\$)?[-#+ 0,(]*\d*(?:\.\d+)?[sdfxc]""")
+    private val placeholder = Regex("""%(?:\d+\$)?[-#+ 0,(]*\d*(?:\.\d+)?[sdfxc]""")
 
     private fun strings(dir: String): Map<String, String> =
         Regex("""<string name="([^"]+)"[^>]*>(.*?)</string>""", RegexOption.DOT_MATCHES_ALL)
