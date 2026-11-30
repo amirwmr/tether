@@ -364,8 +364,8 @@ class Hub(private val app: TetherApp) : ConnectionListener {
                         n = app.sms.markRead(thread, upTo)
                     }
                     Log.i(TAG, "sms.read thread=$thread upTo=$upTo -> $n row(s)")
-                    if (!dry(c)) clearSmsNotices(app.sms.addressesIn(thread))
                     targets().filter { it !== c }.forEach { it.send(Message(T.SMS_READ, JSONObject().put("thread", thread).put("upTo", upTo))) }
+                    if (!dry(c)) bg { clearSmsNotices(app.sms.addressesIn(thread)) }
                 }
             }
             T.SMS_DELETE -> bg { deleteSms(c, m) }
@@ -720,16 +720,22 @@ class Hub(private val app: TetherApp) : ConnectionListener {
      * REGISTER: read or deleted on the iPhone → the default SMS app's notification for it goes too (and all of its
      * notifications when nothing is left unread). The listener is granted through adb the first time it is needed.
      */
+    @Volatile private var noticeGrantTried = false
+
     private fun clearSmsNotices(numbers: List<String>) {
         if (numbers.isEmpty()) return
         runCatching {
             val names = numbers.mapNotNull { runCatching { app.contacts.nameFor(it) }.getOrNull() }
             val noneUnread = app.sms.unreadIds(1)?.isEmpty() == true
             val n = SmsNoticeListener.clear(app, numbers, names, all = noneUnread)
-            if (n < 0) {
-                Log.i(TAG, "sms notices: listener off, granting: ${runCatching { Adb.allowNotices(app) }.getOrNull()?.trim()}")
-                runCatching { android.service.notification.NotificationListenerService.requestRebind(SmsNoticeListener.component(app)) }
-            } else Log.i(TAG, "sms notices: cleared $n")
+            if (n < 0 && !noticeGrantTried) {
+                noticeGrantTried = true
+                // On its own thread: adb may take a while to answer, and nothing else should wait for it.
+                Thread({
+                    Log.i(TAG, "sms notices: listener off, granting: ${runCatching { Adb.allowNotices(app) }.getOrNull()?.trim()}")
+                    runCatching { android.service.notification.NotificationListenerService.requestRebind(SmsNoticeListener.component(app)) }
+                }, "sms-notices-grant").apply { isDaemon = true }.start()
+            } else if (n >= 0) Log.i(TAG, "sms notices: cleared $n")
         }.onFailure { Log.w(TAG, "sms notices: ${it.message}") }
     }
 
@@ -737,15 +743,20 @@ class Hub(private val app: TetherApp) : ConnectionListener {
 
     /** Deletes messages or a whole conversation; every client (the asking one included) gets sms.deleted. */
     private fun deleteSms(c: Connection, m: Message) {
+        val ids = longs(m.b.optJSONArray("ids")); val thread = if (m.b.has("thread")) m.b.getLong("thread") else null
+        // REGISTER: the numbers, before the rows are gone (their notification is cleared afterwards).
+        val numbers = if (dry(c)) emptyList() else runCatching {
+            if (thread != null) app.sms.addressesIn(thread)
+            else ids.take(200).takeIf { it.isNotEmpty() }?.let { l -> app.sms.query("_id IN (${l.joinToString(",")})", null, "_id DESC", 200).map { it.addr }.distinct() } ?: emptyList()
+        }.getOrDefault(emptyList())
         val body = applySmsDelete(longs(m.b.optJSONArray("ids")), if (m.b.has("thread")) m.b.getLong("thread") else null, dry(c))
         c.send(Message(T.SMS_DELETED, body, re = m.id))
         if (body.optBoolean("ok")) targets().filter { it !== c }.forEach { it.send(Message(T.SMS_DELETED, body)) }
+        if (body.optBoolean("ok") && numbers.isNotEmpty()) bg { clearSmsNotices(numbers) }
     }
 
     /** The deletion itself (also used by the adb test hook); returns the sms.deleted body. */
     fun applySmsDelete(ids: List<Long>, thread: Long?, dry: Boolean = dryRun): JSONObject {
-        val numbers = if (dry) emptyList() else if (thread != null) app.sms.addressesIn(thread)
-            else ids.take(200).takeIf { it.isNotEmpty() }?.let { l -> app.sms.query("_id IN (${l.joinToString(",")})", null, "_id DESC", 200).map { it.addr }.distinct() } ?: emptyList()
         var gone = if (dry) (if (thread != null) app.sms.idsIn(thread) else ids) else app.sms.delete(ids, thread)
         if (gone == null) {
             Log.i(TAG, "sms.delete refused, granting WRITE_SMS: ${runCatching { Adb.allowSmsWrite(app) }.getOrNull()?.trim()}")
@@ -754,7 +765,6 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         Log.i(TAG, "sms.delete thread=$thread ids=${ids.size} -> ${gone?.size ?: "refused"}")
         if (gone == null) return JSONObject().put("ok", false).put("ids", JSONArray()).put("err", "Android refused the deletion")
         if (thread != null && !dry) app.lists.setMuted(thread, false)
-        if (!dry) clearSmsNotices(numbers)
         return JSONObject().put("ok", true).put("ids", JSONArray(gone)).apply { thread?.let { put("thread", it) } }
     }
 
