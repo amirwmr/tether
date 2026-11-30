@@ -40,10 +40,9 @@ class SettingsActivity : Screen() {
         val lang = card()
         header(lang, getString(R.string.ui_language))
         val current = Language.get(this)
-        for (tag in listOf("") + Language.TAGS) {
+        for (tag in Language.TAGS) {
             val r = row(lang, null, Tone.NEUTRAL, if (tag.isEmpty()) getString(R.string.ui_same_as_phone) else Language.nativeName(tag)) {
                 Language.set(this, tag)
-                if (Build.VERSION.SDK_INT < 33) recreate()
             }
             r.addView(radio(tag == current), 0, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8); gravity = Gravity.CENTER_VERTICAL })
         }

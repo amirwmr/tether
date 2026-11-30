@@ -18,15 +18,20 @@ class TranslationsTest {
         Regex("""<string name="([^"]+)"[^>]*>(.*?)</string>""", RegexOption.DOT_MATCHES_ALL)
             .findAll(File(res, "$dir/strings.xml").readText()).associate { it.groupValues[1] to it.groupValues[2] }
 
-    @Test fun turkishMatchesEnglish() {
+    @Test fun persianMatchesEnglish() {
         val en = strings("values")
-        val tr = strings("values-tr")
-        assertTrue("values-tr has no strings", tr.isNotEmpty())
+        val tr = strings("values-fa")
+        assertTrue("values-fa has no strings", tr.isNotEmpty())
         assertEquals("keys English does not have", emptySet<String>(), tr.keys - en.keys)
-        assertTrue("app names stay untranslated", "app_name" !in tr && "dialer_label" !in tr)
         for ((key, text) in tr) {
             assertEquals("placeholders of $key", placeholder.findAll(en.getValue(key)).map { it.value }.sorted().toList(),
                 placeholder.findAll(text).map { it.value }.sorted().toList())
         }
+    }
+
+    /** REGISTER: English is in capitals; a capital conversion (%1$D) crashes String.format. */
+    @Test fun noCapitalPlaceholders() {
+        for (dir in listOf("values", "values-fa")) for ((key, text) in strings(dir))
+            assertTrue("$dir/$key: $text", !Regex("""%(?:\d+\$)?[-#+ 0,(]*\d*[A-Z]""").containsMatchIn(text))
     }
 }

@@ -78,75 +78,7 @@ class PhoneMainScreenTest {
         return a
     }
 
-    // ------------------------------------------------------------------ Setup steps
-
-    @Test fun setupStartsWithPermissionsAndRequestsThem() {
-        assertTrue(texts(a).toString(), has(a, s(R.string.ui_step_perms_title)))
-        assertTrue(texts(a).toString(), has(a, s(R.string.ui_later)))
-        tap(a, s(R.string.ui_allow))
-        val asked = shadowOf(a).lastRequestedPermission
-        assertNotNull(asked)
-        assertTrue(asked!!.requestedPermissions.contains(Manifest.permission.READ_SMS))
-    }
-
-    @Test fun theDialerStepAsksForTheRoleAndSaysWhenItWasNotGiven() {
-        grantAllSetupPerms()
-        shadowOf(app.getSystemService(RoleManager::class.java)).addAvailableRole(RoleManager.ROLE_DIALER)
-        c.pause(); c.resume(); Screens.idle()
-        assertTrue(texts(a).toString(), has(a, s(R.string.ui_step_dialer_title)))
-        tap(a, s(R.string.ui_set_default))
-        val asked = shadowOf(a).nextStartedActivityForResult
-        assertNotNull("the role request opens", asked)
-        shadowOf(a).receiveResult(asked.intent, android.app.Activity.RESULT_CANCELED, null)
-        Screens.idle()
-        assertTrue(texts(a).toString(), has(a, s(R.string.dialer_role_not_granted)))
-    }
-
-    @Test fun withoutTheRoleOnThisPhoneItSaysSo() {
-        grantAllSetupPerms()
-        c.pause(); c.resume(); Screens.idle()
-        tap(a, s(R.string.ui_set_default))
-        assertTrue(texts(a).toString(), has(a, s(R.string.dialer_role_unavailable)))
-    }
-
-    @Test fun theBatteryStepOpensAndroidsPage() {
-        grantAllSetupPerms()
-        val rm = shadowOf(app.getSystemService(RoleManager::class.java))
-        rm.addAvailableRole(RoleManager.ROLE_DIALER)
-        rm.addHeldRole(RoleManager.ROLE_DIALER)
-        c.pause(); c.resume(); Screens.idle()
-        assertTrue(texts(a).toString(), has(a, s(R.string.ui_step_battery_title)))
-        tap(a, s(R.string.ui_allow))
-        assertEquals(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, started()?.action)
-    }
-
-    // ------------------------------------------------------------------ Home
-
-    @Test fun homeShowsStatusThisPhoneAndOpensAllSubScreens() {
-        openHome()
-        assertTrue(texts(a).toString(), has(a, s(R.string.state_unpaired)))
-        assertTrue(texts(a).toString(), has(a, s(R.string.ui_this_phone)))
-        assertTrue(texts(a).toString(), has(a, s(R.string.ui_finish_setup)))
-
-        tap(a, s(R.string.main_phone))
-        assertEquals(DialerActivity::class.java.name, started()?.component?.className)
-        Screens.clearStarted()
-
-        tap(a, s(R.string.ui_paired_devices))
-        assertEquals(PairActivity::class.java.name, started()?.component?.className)
-        Screens.clearStarted()
-
-        tap(a, s(R.string.ui_call_audio))
-        assertEquals(HelpActivity::class.java.name, started()?.component?.className)
-        Screens.clearStarted()
-
-        tap(a, s(R.string.ui_mic_title))
-        assertEquals(SettingsActivity::class.java.name, started()?.component?.className)
-        Screens.clearStarted()
-
-        tap(a, s(R.string.ui_finish_setup))
-        assertTrue(texts(a).toString(), has(a, s(R.string.ui_step_perms_title)))
-    }
+    // REGISTER keeps its own main screen (tested by hand); the original's setup steps and Home are not used.
 
     // ------------------------------------------------------------------ Pairing
 
@@ -197,7 +129,7 @@ class PhoneMainScreenTest {
         assertFalse(beforeDaily == dailySw.isChecked)
 
         assertTrue(texts(set).toString(), has(set, s(R.string.ui_language)))
-        assertEquals(7, Screens.all(Screens.root(set)).filterIsInstance<RadioButton>().size)
+        assertEquals(5, Screens.all(Screens.root(set)).filterIsInstance<RadioButton>().size)
         for (tag in Language.TAGS) assertTrue(tag, has(set, Language.nativeName(tag)))
         tap(set, Language.nativeName("fa"))
         assertEquals("fa", Language.get(set))

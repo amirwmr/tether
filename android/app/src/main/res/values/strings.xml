@@ -292,9 +292,9 @@
     <string name="ui_audio_blocked_title">THIS PHONE BLOCKS CALL AUDIO</string>
     <string name="ui_pair_title">PAIR A DEVICE</string>
     <string name="ui_pair_scan">SCAN WITH THE IPHONE\'S CAMERA</string>
-    <string name="ui_pair_scan_sub">THEN TAP OPEN IN CELLULAR AND ALLOW BLUETOOTH WHEN ASKED.</string>
-    <string name="ui_expires_in">EXPIRES IN %1$d:%2$02D</string>
-    <string name="ui_pair_old_app">CODE FOR CELLULAR 1.1</string>
+    <string name="ui_pair_scan_sub">THEN TAP OPEN IN REGISTER AND ALLOW BLUETOOTH WHEN ASKED.</string>
+    <string name="ui_expires_in">EXPIRES IN %1$d:%2$02d</string>
+    <string name="ui_pair_old_app">CODE FOR REGISTER 1.1</string>
     <string name="ui_code_expired">THE CODE HAS EXPIRED</string>
     <string name="ui_code_expired_sub">EACH CODE WORKS ONCE AND FOR 5 MINUTES.</string>
     <string name="ui_new_code">SHOW A NEW CODE</string>

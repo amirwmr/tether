@@ -292,9 +292,9 @@
     <string name="ui_audio_blocked_title">این گوشی جلوی صدای تماس را می‌گیرد</string>
     <string name="ui_pair_title">جفت کردن دستگاه</string>
     <string name="ui_pair_scan">با دوربین آیفون اسکن کنید</string>
-    <string name="ui_pair_scan_sub">بعد «باز کردن در CELLULAR» را بزنید و وقتی پرسید، به بلوتوث اجازه بدهید.</string>
-    <string name="ui_expires_in">%1$d:%2$02D تا انقضا</string>
-    <string name="ui_pair_old_app">کد برای CELLULAR نسخهٔ ۱.۱</string>
+    <string name="ui_pair_scan_sub">بعد «باز کردن در REGISTER» را بزنید و وقتی پرسید، به بلوتوث اجازه بدهید.</string>
+    <string name="ui_expires_in">%1$d:%2$02d تا انقضا</string>
+    <string name="ui_pair_old_app">کد برای REGISTER نسخهٔ ۱.۱</string>
     <string name="ui_code_expired">کد منقضی شد</string>
     <string name="ui_code_expired_sub">هر کد یک بار و تا ۵ دقیقه کار می‌کند.</string>
     <string name="ui_new_code">نمایش کد جدید</string>

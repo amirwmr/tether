@@ -148,6 +148,10 @@ object Screens {
     fun fresh() {
         for (p in listOf("https", "http")) { System.setProperty("$p.proxyHost", "127.0.0.1"); System.setProperty("$p.proxyPort", "9") }
         app.tether.update.Updater::class.java.getDeclaredField("instance").apply { isAccessible = true }.set(null, null)
+        // REGISTER: the app keeps its own language (Persian by default); the screens follow the test's language.
+        val a = org.robolectric.RuntimeEnvironment.getApplication()
+        val tag = a.resources.configuration.locales[0].language
+        a.getSharedPreferences("register_ui", 0).edit().putString("lang", if (tag == "fa") "fa" else "en").commit()
     }
 
     /** Forgets the screens asked for so far. */

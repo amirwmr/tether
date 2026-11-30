@@ -28,13 +28,10 @@ class EveryScreenOpensTest {
 
     @Test fun english() = openAll(rtl = false)
     @Test @Config(qualifiers = "fa") fun persian() = openAll(rtl = true)
-    @Test @Config(qualifiers = "tr") fun turkish() = openAll(rtl = false)
 
     @Test @Config(qualifiers = "fa") fun persianIsReallyPersian() =
         assertNotEquals("Persian resources are used", "Keypad and recent calls", ctx.getString(R.string.main_phone))
 
-    @Test @Config(qualifiers = "tr") fun turkishIsReallyTurkish() =
-        assertNotEquals("Turkish resources are used", "Send a problem report", ctx.getString(R.string.report_title))
 
     @Test fun theManifestListIsRead() {
         val names = activities().map { it.substringAfterLast('.') }
