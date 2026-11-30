@@ -118,6 +118,14 @@ final class Notifications: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
+    /// REGISTER: removes the missed-call notifications (Recents was opened).
+    func clearMissedCalls() {
+        center.getDeliveredNotifications { [center] list in
+            let ids = list.map(\.request.identifier).filter { $0.hasPrefix("missed-") }
+            if !ids.isEmpty { center.removeDeliveredNotifications(withIdentifiers: ids) }
+        }
+    }
+
     /// Removes delivered notifications of deleted messages.
     func clearSms(ids: [Int64]) {
         center.removeDeliveredNotifications(withIdentifiers: ids.map { "sms-\($0)" })

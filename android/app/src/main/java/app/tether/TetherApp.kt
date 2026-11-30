@@ -25,6 +25,9 @@ class TetherApp : Application() {
     override fun onCreate() {
         app.tether.ui.UiPrefs.init(this)
         super.onCreate()
+        // REGISTER: a call notification left by a process that ended mid-call goes; a call still on gets a new one as
+        // soon as Telecom binds the call service again.
+        runCatching { getSystemService(android.app.NotificationManager::class.java).cancel(app.tether.telecom.TetherInCallService.NOTIF_CALL) }
         // REGISTER: a crash leaves its cause in the link log (and so in problem reports) before Android ends the app.
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->

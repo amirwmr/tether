@@ -549,6 +549,18 @@ struct BluetoothProxyNote: View {
 /// Recent link events, newest first (drops and their reasons), with a button to share them.
 struct LinkLogView: View {
     @State private var text = LinkJournal.shared.text
+    @State private var file = LinkLogView.file(LinkJournal.shared.text)
+
+    /// The log written to a .txt file in the temporary folder (replaced on every share).
+    static func file(_ text: String) -> URL {
+        let f = DateFormatter(); f.dateFormat = "yyyyMMdd-HHmmss"; f.locale = Locale(identifier: "en_US_POSIX")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("REGISTER-link-log-\(f.string(from: Date())).txt")
+        if let old = try? FileManager.default.contentsOfDirectory(at: FileManager.default.temporaryDirectory, includingPropertiesForKeys: nil) {
+            for o in old where o.lastPathComponent.hasPrefix("REGISTER-link-log-") { try? FileManager.default.removeItem(at: o) }
+        }
+        try? text.write(to: url, atomically: true, encoding: .utf8)
+        return url
+    }
 
     var body: some View {
         ScrollView {
@@ -559,9 +571,12 @@ struct LinkLogView: View {
         }
         .navigationTitle("Link log")
         .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) { ShareLink(item: text) }
+            // REGISTER: as a .txt file (a long text shared into Telegram and the like arrived as nothing).
+            ToolbarItem(placement: .navigationBarTrailing) {
+                ShareLink(item: file, preview: SharePreview(file.lastPathComponent))
+            }
         }
-        .refreshable { text = LinkJournal.shared.text }
+        .refreshable { text = LinkJournal.shared.text; file = Self.file(text) }
     }
 }
 

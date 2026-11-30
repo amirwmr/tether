@@ -234,6 +234,15 @@ final class AppModel {
         guard !data.recents.isEmpty else { return }
         let top = data.recents.map(\.id).max() ?? 0
         if (data.recentsSeenUpTo ?? -1) < top { data.recentsSeenUpTo = top; persist(); Notifications.shared.updateBadge(unreadTotal + missedCount) }
+        // REGISTER: Recents seen: the missed-call notifications go too.
+        Notifications.shared.clearMissedCalls()
+    }
+
+    /// REGISTER: a conversation's notifications, by its thread and by each of its messages (a communication
+    /// notification can carry another thread identifier).
+    func clearNotifications(thread: Int64) {
+        Notifications.shared.clearSms(thread: thread)
+        Notifications.shared.clearSms(ids: data.sms.filter { $0.thread == thread }.map(\.id))
     }
 
     var sims: [SimInfo] { status?.sims ?? [] }
@@ -245,6 +254,8 @@ final class AppModel {
     }
 
     func markRead(thread: Int64) {
+        // REGISTER: read here, so its notifications leave Notification Centre (they stayed until opened one by one).
+        clearNotifications(thread: thread)
         let newest = data.sms.filter { $0.thread == thread }.map(\.id).max() ?? 0
         if (data.readUpTo[thread] ?? 0) < newest {
             data.readUpTo[thread] = newest
@@ -659,7 +670,7 @@ final class AppModel {
                 if (data.readUpTo[r.thread] ?? 0) < r.upTo {
                     data.readUpTo[r.thread] = r.upTo
                     persist()
-                    Notifications.shared.clearSms(thread: r.thread)
+                    clearNotifications(thread: r.thread)
                     Notifications.shared.updateBadge(unreadTotal + missedCount)
                 }
             case MsgType.smsUnread:
@@ -670,7 +681,7 @@ final class AppModel {
                     if u.isRead(data.sms[i].id) == true { data.sms[i].read = true; changed.insert(data.sms[i].thread) }
                 }
                 if !changed.isEmpty {
-                    for t in changed where !conversations.contains(where: { $0.thread == t && $0.unread > 0 }) { Notifications.shared.clearSms(thread: t) }
+                    for t in changed where !conversations.contains(where: { $0.thread == t && $0.unread > 0 }) { clearNotifications(thread: t) }
                     persist()
                     Notifications.shared.updateBadge(unreadTotal + missedCount)
                 }

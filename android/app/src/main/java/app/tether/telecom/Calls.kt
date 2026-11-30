@@ -187,6 +187,8 @@ class TetherInCallService : InCallService() {
 
     override fun onDestroy() {
         proximity.stop()
+        // REGISTER: no calls left to show (Telecom unbinds us then): never leave a call notification behind.
+        runCatching { getSystemService(NotificationManager::class.java).cancel(NOTIF_CALL) }
         if (CallRegistry.service === this) CallRegistry.service = null
         super.onDestroy()
     }
@@ -218,7 +220,7 @@ class TetherInCallService : InCallService() {
     private val uiCallback = object : Call.Callback() {
         override fun onStateChanged(call: Call, state: Int) {
             proximity.update()
-            if (state == Call.STATE_DISCONNECTED) return
+            if (state == Call.STATE_DISCONNECTED || state == Call.STATE_DISCONNECTING) return
             showCallUi(call)
         }
     }
@@ -228,7 +230,11 @@ class TetherInCallService : InCallService() {
         CallRegistry.removed(call)
         proximity.update()
         if (CallRegistry.active().isEmpty()) proximity.stop()
-        if (CallRegistry.active().isEmpty()) getSystemService(NotificationManager::class.java).cancel(NOTIF_CALL)
+        // REGISTER: by Telecom's own list (ours may still hold the ended call a moment), the notification goes with
+        // the last call; with another call still on, it shows that one.
+        val left = calls.filter { it !== call && it.stateCompat() != Call.STATE_DISCONNECTED && it.stateCompat() != Call.STATE_DISCONNECTING }
+        if (left.isEmpty() || CallRegistry.active().isEmpty()) getSystemService(NotificationManager::class.java).cancel(NOTIF_CALL)
+        else showCallUi(left.first())
     }
 
     private fun showCallUi(call: Call) {
