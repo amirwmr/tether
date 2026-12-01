@@ -32,7 +32,9 @@
 
 - **Sync**: on connect the iPhone asks for everything newer than its last completed sync; the Android phone sends
   pages of texts, calls and contacts, then the ids that still exist (rows deleted on either side disappear), the
-  block and mute lists, and which texts are unread. After that, changes are pushed live.
+  block and mute lists, and which texts are unread. The SIM phone skips deletion reconciliation when it cannot
+  read either history's IDs. It skips contact replacement when it cannot read the contact version or snapshot.
+  A later sync retries both. After the sync, changes are pushed live.
 - **Calls**: Telecom tells the app's InCallService about every call; the hub sends `call.state` to the iPhone, which
   reports it to CallKit. Answer, end, hold and keypad go back the same way. The call audio is captured and injected
   by the helper, Opus-encoded by the app and carried on the link's audio channel.

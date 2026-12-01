@@ -229,8 +229,9 @@ are kept. The Link tab shows how many days are left.
 
 ## Messages or calls are missing
 
-Pull down to refresh in Messages, Recents or Contacts (syncs again with the Android phone). Texts deleted on the
-Android phone disappear from the iPhone at the next sync.
+Pull down to refresh in Messages, Recents or Contacts to sync again with the Android phone. If the Android phone
+temporarily cannot read messages, call history or contacts, the client keeps its existing copy. Deletions on the
+Android phone are reflected after the next successful sync.
 
 ## What to include in a report
 

@@ -192,7 +192,7 @@ numbers are as stored on the Android phone.
 | `sms.send` | C→P | `{to, body, sub?}` → `sms.result` `{ok, state: "sent"\|"delivered"\|"failed", err?}` (may arrive twice: sent, then delivered) |
 | `sms.schedule` / `sms.scheduled` | C→P / P→C | `{id, to, body, at, sub?}` → `{items:[{id, to, body, at, sub?, err?}], err?}`: the Android phone keeps the text and sends it at `at` (ms since the epoch; a time already past: at once), with or without a client connected, then takes it off the list (it reaches the clients as a sent text). `id` is the client's (1–64 characters); the same `id` replaces the text (a new time or body). The answer (`re` = the request) carries the whole list, `err` when refused (empty recipient or text, text over 5000 characters, time over 400 days ahead); every other client gets the list too, and every client after each sync. An item with `err` could not be sent (it stays until it is scheduled again or removed); a text not sent within an hour of its time (the phone was off) is not sent late but gets `err` "missed: …". A test client's text is never kept (`err` "dry run: not kept"). Optional: from builds with `status.tools.schedule` |
 | `sms.unschedule` | C→P | `{id}` → `sms.scheduled` (as above): the text is no longer sent |
-| `contacts.batch` | P→C | `{items:[Contact], more, version, full}` |
+| `contacts.batch` | P→C | `{items:[Contact], more, version, full}`. A full snapshot is sent only after the contact version and list are read successfully. |
 | `contact.star` | C→P | `{id, on}`: Favourites (the contact's starred flag) → `contact.result`; the contacts version changes |
 | `contact.add` | C→P | `{name, phones:[{n, type, label?}], emails:[...]}` → `contact.result` `{ok, id?, err?}` (`label`: a custom kind such as "Satellite", stored as Android's custom type) |
 | `contact.update` | C→P | `{id, name, phones:[{n, type, label?}], emails:[...]}`: replaces the contact's name, numbers and e-mail addresses → `contact.result` `{ok, id?, err?}`; the contacts version changes. Per number: a `label` sets the custom kind, `""` clears it (the number takes `type`), no `label` keeps an existing custom kind unless `type` changed (older clients never send labels) |
@@ -217,7 +217,7 @@ numbers are as stored on the Android phone.
 | `calls.delete` | C→P | `{ids?:[id], all?}` → `calls.deleted` `{ok, ids, all?, err?}` to all clients |
 | `lists.set` | C→P | `{what: "block", num, on}` \| `{what: "mute", thread, on}` → `lists` to all clients |
 | `lists` | P→C | `{blocked:[num], muted:[thread], system, err?}` (also after every sync; `system`: Android's own block list is used) |
-| `sync.ids` | P→C | `{sms:[[first,last]…], calls:[[first,last]…], more?}` after every sync: ids that still exist (inclusive ranges); split into pages with `more: true` when very long, applied once the last page is in |
+| `sync.ids` | P→C | `{sms:[[first,last]…], calls:[[first,last]…], more?}` after the phone reads both ID lists successfully: ids that still exist (inclusive ranges). Split into pages with `more: true` when very long, applied once the last page is in. |
 | `net.get` / `net.set` | C→P | `{}` / `{what, on, sub?}` → `net.state` (see §5.3) |
 | `ussd.send` / `ussd.result` | C→P / P→C | `{code, sub?}` (code matches `^[*#][0-9*#]{1,30}#$`, else refused) → `{ok, text?, err?, session?}` (`re` = the request; on SIM `sub`; one at a time; a test client is never sent to the network). Sent through `TelephonyManager.sendUssdRequest` (30 s; needs no screen, works while the phone is locked). From builds with menu replies: once a SIM's carrier has refused that API twice in a row (an answer through it starts the count again), and Tether's adb is paired, that SIM's codes are dialed as the phone's own dialer does and the answer is read from the phone's USSD dialog (25 s; carriers that refuse the background API answer this way). Never both for one code (a code sent twice could buy a package twice). `session` true (optional, only from dialed codes): the carrier's menu stays open on the Android phone and waits for a reply (`ussd.reply`); clients without menu replies send the choice as a new code, and the phone closes the open menu before it dials |
 | `ussd.reply` / `ussd.result` | C→P / P→C | `{text}` (`^[0-9*#+]{1,40}$`) → as `ussd.send`'s: typed into the open carrier menu and sent; the next answer, `session` again while the menu goes on. Answered with `ok:false` when no menu is open (the last answer had no `session`: the phone's screen is then not read or touched). Optional: from builds with menu replies |
@@ -290,8 +290,10 @@ state of every call to all clients.
 The Android phone is the source of truth. A client asks (`sms.delete`, `calls.delete`, `lists.set`), removes the
 items or updates its lists at once, and the Android phone answers every connected client, so the other client
 follows live (and clears its delivered notifications of deleted or muted conversations). A client that
-was away learns deletions on its next sync from `sync.ids`: every local row with a positive id outside
-those ranges is gone (local placeholders of texts being sent have negative ids and are kept).
+was away learns deletions from `sync.ids`: every local row with a positive id outside those ranges is gone
+(local placeholders of texts being sent have negative ids and are kept). If either ID read fails, the phone
+omits `sync.ids` for that sync, so clients keep their cached history. An empty list from a successful read
+still means the corresponding history is empty.
 
 Blocking writes Android's block list (`BlockedNumberContract`, allowed for the default phone app) and
 mirrors it in Tether's own list. Android then refuses blocked calls and texts itself; Tether also rejects

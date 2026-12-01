@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Sync on the SIM phone preserves the clients' existing texts, recents and contacts when Android temporarily
+  fails to read them. The next successful sync applies deletions normally.
+
 ## 1.3.3 — 2026-12-01
 
 ### Calls like a SIM's
