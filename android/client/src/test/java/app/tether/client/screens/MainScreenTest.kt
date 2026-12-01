@@ -266,6 +266,27 @@ class MainScreenTest {
         assertTrue(dialogTexts(alert()!!).contains(s(R.string.link_log)))
     }
 
+    @Test fun firstCallKeepsOnlyConfirmedChecksForThisPairing() {
+        tab(R.string.tab_link)
+        tap(a, s(R.string.first_call_title))
+        assertTrue(has(a, s(R.string.first_call_disconnected)))
+        tap(a, s(R.string.first_call_ring))
+        tap(a, s(R.string.first_call_hear))
+        assertTrue(has(a, s(R.string.first_call_unconfirmed)))
+        tap(a, s(R.string.first_call_heard))
+        assertTrue(has(a, s(R.string.first_call_confirmed)))
+
+        val snapshot = app.state.toJson()
+        app.state.wipe()
+        assertEquals(0, app.state.firstCallChecks)
+        app.state.load(snapshot)
+        tap(byDesc(a, s(R.string.back)))
+        tap(a, s(R.string.first_call_title))
+        assertTrue(has(a, s(R.string.first_call_confirmed)))
+        tap(a, s(R.string.first_call_clear))
+        assertTrue(has(a, s(R.string.first_call_unconfirmed)))
+    }
+
     @Test fun theDailyUpdateCheckTurnsOnAndOff() {
         tab(R.string.tab_link)
         tap(a, s(R.string.link_diagnostics))
