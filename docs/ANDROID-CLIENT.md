@@ -57,11 +57,15 @@ and call history. The SIM phone stays in a bag; you use the other phone.
   this phone only. **Scheduled texts**: hold Send (`ui/ScheduleUi.kt`, `ui/ScheduledActivity.kt`, `model/Schedule.kt`);
   the SIM phone keeps them and sends them at their time (`sms.schedule` / `sms.unschedule` / `sms.scheduled`, only to
   SIM phones with `status.tools.schedule`); one that missed its time while the SIM phone was off shows "Not sent".
+  Incoming SMS with a recognised verification code offer **Copy code** below the message. Grouped codes and
+  codes written with Persian or Arabic-Indic digits are copied as plain digits for pasting into another app.
 - **USSD codes** (Keypad › USSD codes, or a code such as *123# sent with a call button): choose the SIM, run the code on
   the SIM phone (`ussd.send` / `ussd.result`), answer a menu (open on the SIM phone: `ussd.reply` / `ussd.cancel`;
   else a new code that carries the choice, *123# then 2 sends *123*2#), and send recent codes again
   (`ui/UssdActivity.kt`, `model/Ussd.kt`). A code dialed in the Phone app with Tether's account opens this screen.
-- **Notifications** for texts (with reply and mark-read) and missed calls.
+- **Notifications** for texts (with reply and mark-read) and missed calls. When the newest text in a notification
+  has a recognised verification code, **Copy code** copies it without opening the conversation. Unlock the phone
+  to use the action.
 - **Link screen**: the SIM phone's battery (with a low-battery alert: a notification at a chosen level and every 5 % below it, in its own notification category; `model/BatteryAlert.kt`) and signal per SIM, the connected devices, the switches (mobile data,
   data SIM, hotspot, Bluetooth tethering, airplane mode, network mode per SIM, Share VPN), the audio self-test, the
   Link log, **Send a problem report** (one `.txt` file for an issue, numbers and names removed), pairing and unpairing.
@@ -75,8 +79,8 @@ and call history. The SIM phone stays in a bag; you use the other phone.
 
 ## Not done (yet)
 
-- No one-time-code detection or rich text in messages, no contact photos larger than the synced thumbnails, no
-  contact e-mail editing (e-mails are kept as synced).
+- No rich text in messages, no contact photos larger than the synced thumbnails, no contact e-mail editing
+  (e-mails are kept as synced).
 - No video, MMS, RCS or group messages (as on the iPhone).
 - A call answered on the SIM phone itself whose audio comes to this client while it is in the background may have a
   silent microphone: Android lets a background app start a microphone service only in some cases. Calls answered on

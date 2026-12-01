@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Tether Client for Android detects one-time verification codes in incoming SMS. Tap **Copy code** in a conversation
+  or from its notification to copy just the digits, including codes written with Persian or Arabic-Indic digits.
+
 ## 1.3.3 — 2026-12-01
 
 ### Calls like a SIM's
