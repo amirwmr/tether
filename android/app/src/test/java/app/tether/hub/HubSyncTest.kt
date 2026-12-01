@@ -122,6 +122,43 @@ class HubSyncTest {
         assertEquals("[[${ids[0]},${ids[1]}],[${ids[4]},${ids[5]}]]", c.await(T.SYNC_IDS).b.getJSONArray("sms").toString())
     }
 
+    @Test fun aFailedHistoryReadSkipsDeletionReconciliationUntilTheNextSync() {
+        val sms = Phone.sms("+10000000001", "hello")
+        val call = Phone.call("+10000000002")
+        val c = FakeClient(app).connect()
+        val request = JSONObject().put("sms", sms).put("calls", call).put("contacts", app.contacts.version())
+
+        for (failure in Phone.ReadFailure.entries) {
+            Phone.smsIdsFailure = failure
+            c.send(T.SYNC, request)
+            c.await(T.SMS_UNREAD)
+            assertTrue("SMS id read failed with $failure", c.all(T.SYNC_IDS).isEmpty())
+            Phone.smsIdsFailure = null
+            c.clear()
+
+            Phone.callIdsFailure = failure
+            c.send(T.SYNC, request)
+            c.await(T.SMS_UNREAD)
+            assertTrue("Call id read failed with $failure", c.all(T.SYNC_IDS).isEmpty())
+            Phone.callIdsFailure = null
+            c.clear()
+        }
+
+        c.send(T.SYNC, request)
+        c.await(T.SMS_UNREAD)
+        val history = c.all(T.SYNC_IDS).single().b
+        assertEquals("[[$sms,$sms]]", history.getJSONArray("sms").toString())
+        assertEquals("[[$call,$call]]", history.getJSONArray("calls").toString())
+
+        c.clear()
+        Phone.db.delete("sms", null, null)
+        Phone.db.delete("calls", null, null)
+        c.send(T.SYNC, request)
+        val empty = c.await(T.SYNC_IDS).b
+        assertEquals(0, empty.getJSONArray("sms").length())
+        assertEquals(0, empty.getJSONArray("calls").length())
+    }
+
     @Test fun syncAfterAReconnectReplacesTheOldLink() {
         val first = FakeClient(app).connect(name = "Test A")
         assertEquals(1, app.hub.conns.size)

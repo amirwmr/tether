@@ -47,7 +47,11 @@ import java.util.concurrent.TimeUnit
  * per test ([reset]); test numbers and made-up names only.
  */
 object Phone {
+    enum class ReadFailure { NO_CURSOR, DENIED }
+
     lateinit var db: SQLiteDatabase
+    @Volatile var smsIdsFailure: ReadFailure? = null
+    @Volatile var callIdsFailure: ReadFailure? = null
     /** Writes to the SMS provider are refused (as without the WRITE_SMS app-op): updates change nothing. */
     @Volatile var smsWritesIgnored = false
     /** Android's block list may be used (Tether is the default phone app). */
@@ -57,6 +61,7 @@ object Phone {
 
     fun reset() {
         smsWritesIgnored = false; systemBlockList = true
+        smsIdsFailure = null; callIdsFailure = null
         db = SQLiteDatabase.create(null)
         db.execSQL("CREATE TABLE sms (_id INTEGER PRIMARY KEY AUTOINCREMENT, thread_id INTEGER, address TEXT, body TEXT, date INTEGER, type INTEGER, read INTEGER DEFAULT 0, seen INTEGER DEFAULT 0, sub_id INTEGER)")
         db.execSQL("CREATE TABLE calls (_id INTEGER PRIMARY KEY AUTOINCREMENT, number TEXT, name TEXT, date INTEGER, duration INTEGER, type INTEGER, subscription_id TEXT, new INTEGER DEFAULT 1)")
@@ -168,10 +173,18 @@ object Phone {
 
     private fun where(sel: String?) = sel?.takeIf { it.isNotBlank() }
 
+    private fun read(failure: ReadFailure?, query: () -> Cursor?): Cursor? = when (failure) {
+        ReadFailure.NO_CURSOR -> null
+        ReadFailure.DENIED -> throw SecurityException("Test provider read denied")
+        null -> query()
+    }
+
     class Sms : ContentProvider() {
         override fun onCreate() = true
-        override fun query(uri: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?): Cursor =
-            db.query("sms", p, where(s), a, null, null, o)
+        override fun query(uri: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?): Cursor? =
+            read(smsIdsFailure.takeIf { s == null && p?.singleOrNull() == "_id" }) {
+                db.query("sms", p, where(s), a, null, null, o)
+            }
         override fun getType(uri: Uri): String? = null
         override fun insert(uri: Uri, v: ContentValues?): Uri? {
             val values = ContentValues(v); if (!values.containsKey("thread_id")) values.put("thread_id", threadOf(values.getAsString("address") ?: ""))
@@ -189,8 +202,10 @@ object Phone {
 
     class Calls : ContentProvider() {
         override fun onCreate() = true
-        override fun query(uri: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?): Cursor =
-            db.query("calls", p, where(s), a, null, null, o)
+        override fun query(uri: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?): Cursor? =
+            read(callIdsFailure.takeIf { s == null && p?.singleOrNull() == "_id" }) {
+                db.query("calls", p, where(s), a, null, null, o)
+            }
         override fun query(uri: Uri, p: Array<out String>?, q: Bundle?, cancel: android.os.CancellationSignal?): Cursor =
             db.query("calls", p, where(q?.getString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION)),
                 q?.getStringArray(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS), null, null,

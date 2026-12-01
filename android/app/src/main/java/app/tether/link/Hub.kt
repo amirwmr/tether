@@ -526,10 +526,24 @@ class Hub(private val app: TetherApp) : ConnectionListener {
                     .put("more", i < pages.size - 1).put("version", version).put("full", true)))
             }
         }
-        // What still exists (rows deleted on the Android phone or by the other client disappear on this client too),
-        // and the block / mute lists.
+        sendSyncIds(c)
+        c.send(Message(T.LISTS, app.lists.json()))
+        c.send(Message(T.SMS_SCHEDULED, app.scheduled.json()))
+        app.sms.unreadIds()?.let { c.send(unreadMessage(it)) }
+        Log.i(TAG, "sync: ${sms.size} sms, ${calls.size} calls, contacts ${if (version != contactsVersion) "sent" else "unchanged"} " +
+            "in ${SystemClock.elapsedRealtime() - t0} ms")
+    }
+
+    private fun sendSyncIds(c: Connection) {
+        // Clients delete any cached row missing from these lists. Only reconcile when both reads succeeded.
+        val sms = app.sms.allIds()
+        val calls = app.callLog.allIds()
+        if (sms == null || calls == null) {
+            Log.w(TAG, "sync: skipped history reconciliation because a provider could not be read")
+            return
+        }
         // Paged so even a phone with thousands of gaps stays under the record limit (one page in the usual case).
-        val sr = idRanges(app.sms.allIds()); val cr = idRanges(app.callLog.allIds())
+        val sr = idRanges(sms); val cr = idRanges(calls)
         val per = 1400 // ≤ ~2 × 1400 × 18 bytes even with 8-digit ids: well under the 65,000-byte record cap
         val pages = maxOf(1, (maxOf(sr.length(), cr.length()) + per - 1) / per)
         for (i in 0 until pages) {
@@ -538,11 +552,6 @@ class Hub(private val app: TetherApp) : ConnectionListener {
             if (pages > 1) b.put("more", i < pages - 1)
             c.send(Message(T.SYNC_IDS, b))
         }
-        c.send(Message(T.LISTS, app.lists.json()))
-        c.send(Message(T.SMS_SCHEDULED, app.scheduled.json()))
-        app.sms.unreadIds()?.let { c.send(unreadMessage(it)) }
-        Log.i(TAG, "sync: ${sms.size} sms, ${calls.size} calls, contacts ${if (version != contactsVersion) "sent" else "unchanged"} " +
-            "in ${SystemClock.elapsedRealtime() - t0} ms")
     }
 
     private var lastCallId = -1L
