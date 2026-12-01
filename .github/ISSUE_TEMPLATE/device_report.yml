@@ -39,6 +39,7 @@ body:
       options:
         - label: Pairing and link
         - label: Incoming calls ring
+        - label: Incoming calls ring while the client is locked
         - label: Outgoing calls
         - label: Call audio, far end heard on the client
         - label: Call audio, client's microphone heard by the far end
@@ -57,4 +58,4 @@ body:
     id: notes
     attributes:
       label: Notes and problem reports
-      description: "Anything odd. Attach the problem report (Tether › Help › Send a problem report on the Android phone, and Link › Send a problem report on the iPhone), made right after a test call: drag the .txt files here."
+      description: "Include the SIM phone's firmware version or build number and any change after reboot, switching or leaving Wi-Fi, or a brief Bluetooth interruption. Attach problem reports made right after the test from Tether › Help on the SIM phone and Link › Send a problem report on the client."

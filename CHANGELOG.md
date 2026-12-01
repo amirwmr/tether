@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Link › Test your first call** on iPhone and Android Client shows the current call setup and guides you through
+  checking locked-screen ringing and audio in each direction. Confirmed checks stay on the client for the current pairing.
+
 ## 1.3.3 — 2026-12-01
 
 ### Calls like a SIM's

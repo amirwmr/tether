@@ -104,6 +104,8 @@ Same JDK, SDK, Maven mirror and optional signing key as the SIM phone's app (see
 2. Link › Pair: on the SIM phone open Tether and tap **Pair**, then point the camera at the code.
 3. Link › **Allow running in the background** (battery optimisation off), so the link survives Doze.
 4. Calls from Recents, Contacts or the Keypad go out through the SIM phone; incoming calls ring here.
+5. Open **Link › Test your first call** to check locked-screen ringing and audio in both directions on your pair.
+   The client saves the checks you confirm. See [First call](INSTALL.md#6-first-call).
 
 The SIM phone accepts the iPhone and this client at the same time (protocol §5.1). Call audio goes to the device that
 answered or dialed; the other one shows the call as "on …" with **Move here**.
