@@ -56,6 +56,11 @@ and L2CAP even when the phones are also connected over classic Bluetooth for tet
 GATT between the links and drop the session). Between sessions it only pulses an LE link now and then, which lets
 a waiting iPhone app connect (see protocol/PROTOCOL.md §1).
 
+The SIM phone finishes each GATT record before choosing the next one, so pending call events and audio can go ahead of
+queued sync pages. The sync uses smaller pages for texts, calls, contacts and history IDs on GATT. New call states
+briefly defer unsent sync records while keeping the sync in order. An individual record already being sent, such as
+one with a large contact photo, still has to finish.
+
 ## Background behaviour
 
 - Android: a foreground service with a connected-device type keeps advertising and the link alive; the phone ignores

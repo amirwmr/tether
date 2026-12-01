@@ -88,6 +88,11 @@ call log, contacts or messages. Install the builds you want to test first ([BUIL
 `tools/dbg.sh loopback_call` prints the full figures (ring latency, frames, codec times, jitter, helper statistics),
 and the iPhone's Link log has the matching line from its side.
 
+To measure call setup during sync on hardware, confirm the connected client reports **GATT**, start a full sync,
+then ring the client on the self-managed test line. Compare ring latency, time to usable audio and the link queue's
+late and overflow counts with an idle-sync run. `HubSyncTest` simulates the record ordering and pause, while
+`GattWriteTest` checks notification pacing. Neither exercises the radio.
+
 Some things need a person: hearing call audio on a real call, Bluetooth headsets and car kits, notifications and their
 look. [CONTRIBUTING.md](../CONTRIBUTING.md) lists what to report.
 

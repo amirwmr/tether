@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- On the GATT fallback link, the SIM phone sends smaller sync pages and briefly defers bulk sync at call setup.
+  Ringing and call audio can go ahead as soon as the current record finishes.
+
 ## 1.3.3 — 2026-12-01
 
 ### Calls like a SIM's
