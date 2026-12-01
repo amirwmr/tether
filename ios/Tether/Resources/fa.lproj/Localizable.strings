@@ -367,7 +367,7 @@
 "The audio helper is running. Try a call to check audio in both directions." = "ابزار کمکی صدا فعال است. با یک تماس، صدا را در هر دو جهت آزمایش کنید.";
 "Ask someone you know to call the SIM number while this device is locked. Answer here when it rings." = "این دستگاه را قفل کنید و از یکی از آشنایان بخواهید به شمارهٔ سیم‌کارت زنگ بزند. وقتی این دستگاه زنگ خورد، همین‌جا جواب بدهید.";
 "Keep the SIM phone within Bluetooth range but far enough away that its microphone cannot pick up your voice. Confirm that you can hear each other on this device." = "گوشی سیم‌کارت‌دار را در برد بلوتوث اما دور از صدای خودتان بگذارید تا میکروفن آن صدایتان را نگیرد. مطمئن شوید که هر دو از طریق همین دستگاه صدای هم را می‌شنوید.";
-"If either direction fails, use Run call-audio self-test in Link during a call to see which audio paths are available." = "اگر صدا در یک جهت برقرار نبود، حین تماس از گزینهٔ آزمون صدای تماس در تب Link استفاده کنید تا مسیرهای در دسترس را ببینید.";
+"If either direction fails, use Run call-audio self-test in Link during a call to see which audio paths are available." = "اگر صدا در یک جهت برقرار نبود، حین تماس از گزینهٔ آزمون صدای تماس در تب اتصال استفاده کنید تا مسیرهای در دسترس را ببینید.";
 "Your results" = "نتیجهٔ آزمایش شما";
 "This device rang while locked" = "این دستگاه در حالت قفل زنگ خورد";
 "I heard the caller on this device" = "صدای طرف مقابل را روی این دستگاه شنیدم";

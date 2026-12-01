@@ -319,9 +319,11 @@ private struct FirstCallView: View {
 
     var body: some View {
         WithPerceptionTracking {
+            let flags = model.firstCallChecks
+            let setup = readiness
             List {
                 Section {
-                    Text(readiness)
+                    Text(setup)
                 } header: {
                     Text("Call setup")
                 }
@@ -334,7 +336,7 @@ private struct FirstCallView: View {
                 Section("Your results") {
                     ForEach(Check.allCases, id: \.rawValue) { check in
                         Toggle(check.title, isOn: Binding(
-                            get: { model.firstCallChecks & check.rawValue != 0 },
+                            get: { flags & check.rawValue != 0 },
                             set: { on in
                                 let flags = model.firstCallChecks
                                 model.firstCallChecks = on ? flags | check.rawValue : flags & ~check.rawValue
@@ -342,11 +344,11 @@ private struct FirstCallView: View {
                         ))
                         .accessibilityIdentifier("firstCall.check.\(check.rawValue)")
                     }
-                    Text(result)
+                    Text(result(flags))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                     Button("Clear test results") { model.firstCallChecks = 0 }
-                        .disabled(model.firstCallChecks == 0)
+                        .disabled(flags == 0)
                         .accessibilityIdentifier("firstCall.clear")
                 }
             }
@@ -355,8 +357,8 @@ private struct FirstCallView: View {
         }
     }
 
-    private var result: LocalizedStringKey {
-        model.firstCallChecks == Check.all
+    private func result(_ flags: Int) -> LocalizedStringKey {
+        flags == Check.all
             ? "Locked-screen ringing and two-way audio confirmed in your test."
             : "Mark each check that worked in your call."
     }
