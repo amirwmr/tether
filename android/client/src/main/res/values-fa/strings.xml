@@ -49,6 +49,7 @@
     <string name="clear_recents_confirm">همه تماس‌های اخیر روی گوشی اندروید پاک شوند؟</string>
     <string name="clients">دستگاه‌ها: %1$s</string>
     <string name="copy">کپی</string>
+    <string name="copy_code">کپی کد</string>
     <string name="copy_number">کپی شماره</string>
     <string name="data_sim">سیم‌کارت داده</string>
     <string name="decline">رد کردن</string>

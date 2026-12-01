@@ -50,6 +50,7 @@
     <string name="clear_recents_confirm">Clear all recent calls on the Android phone?</string>
     <string name="clients">Devices: %1$s</string>
     <string name="copy">Copy</string>
+    <string name="copy_code">Copy code</string>
     <string name="copy_number">Copy number</string>
     <string name="data_sim">Mobile data SIM</string>
     <string name="decline">Decline</string>
