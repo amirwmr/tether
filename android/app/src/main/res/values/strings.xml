@@ -321,4 +321,8 @@
     <string name="ui_same_as_phone">Same as the phone</string>
     <string name="ui_language">Language</string>
     <string name="ui_main_phone_sub">Call from this phone when no client is near</string>
+    <!-- Samsung's call-forwarding mode. -->
+    <string name="ui_callfwd_title">This phone\'s own calls may have no audio</string>
+    <string name="ui_callfwd_body">Tether could not check that Samsung\'s call-forwarding mode is off, so calls on this phone may have no audio. Connect to Wi-Fi for a moment so the audio helper starts and switches it off, or restart the phone.</string>
+    <string name="mic_callfwd_note">On this phone Tether uses Samsung\'s call-forwarding mode: it always takes this phone\'s microphone and earpiece out of a bridged call, whatever you choose here.</string>
 </resources>

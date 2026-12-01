@@ -104,6 +104,15 @@ iPhone. The iPhone's voice is injected into the call's uplink by the Android pho
   `call audio path:` line lists what was tried and why the one in use was kept; the iPhone's copy of the call figures
   ends with `inject <method> (…)` or `inject NONE (…)`. A track the phone stops taking during the call is replaced by
   the next method (`injection switched during the call`).
+- **A Samsung phone without any of those ways in** (issue #34). When none of them opens, Tether
+  switches on Samsung's own call-forwarding mode, where the phone answers for it: the phone's microphone and earpiece
+  leave the call, the iPhone's voice goes in, and the other side's voice comes back through the microphone input. The
+  link log says `call forwarding on (first switch)` and, at the end, `call forwarding off (call-end), far end … dBFS,
+  both ways`; the iPhone's Link tab shows the inject method `callfwd`. Tether switches the mode off at the end of every
+  call, when a headset connects, when your voice stops going in for 5 seconds (the call then goes on as before, with
+  the phone's own microphone), and whenever the audio helper starts. If calls made on the Android phone itself ever
+  have no sound after a bridged call, connect it to Wi-Fi for a moment so the helper starts (it switches the mode off),
+  or restart the phone; the main screen says so when Tether cannot check it.
 - **The phone takes the injected voice but does not send it.** `is taken at about 14768 Hz instead of 16000 Hz` in the
   link log: the phone plays the iPhone's voice somewhere off the call's clock (seen on a Poco X3 Pro, issue #14).
   Nothing in Tether can prove where it goes from there: please send the Android phone's problem report (below).

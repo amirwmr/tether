@@ -200,6 +200,13 @@ class ContractTest {
         assertEquals(0, Message.parse("""{"t":"audio.stop"}""".toByteArray()).b.length())
     }
 
+    @Test fun callForwardingIsANewValueOfTheMethodFields() {
+        // Samsung's call-forwarding mode needs no new field; older clients show the name as they get it.
+        val h = variants("status").getValue("callfwd").getJSONObject("helper")
+        assertEquals("callfwd", h.getString("method")); assertEquals("callfwd", h.getString("capture"))
+        assertEquals("full", h.getString("silent")); assertTrue(h.getBoolean("up")); assertTrue(h.getBoolean("down"))
+    }
+
     // ------------------------------------------------------------------ extensions (§7)
 
     private class Link(override val transport: String) : app.tether.core.ext.ExtensionLink {

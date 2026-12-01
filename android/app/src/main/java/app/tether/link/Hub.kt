@@ -11,6 +11,7 @@ import app.tether.adb.HelperLife
 import app.tether.ui.NoCallAudio
 import app.tether.audio.AudioRestart
 import app.tether.audio.CallAudioReport
+import app.tether.audio.CallForwardMemory
 import app.tether.audio.DiagStore
 import app.tether.audio.HelperBridge
 import app.tether.audio.OpusCodec
@@ -158,6 +159,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         helper.listen()
         helper.onChange = { refresh(); bg { pushStatus() } }
         helper.onInfo = { audio.onHelperInfo(it) }
+        helper.onCallFwd = { audio.onHelperCallFwd(it) }
         helper.onUplink = { audio.onHelperUplink(it) }
         helper.onMic = { audio.onHelperMic(it) }
         helper.onPath = { audio.onHelperPath(it) }
@@ -910,6 +912,8 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         // Fast link from the first ring / dial, not from audio start: the switch to a 15 ms interval takes ~1.7 s, and
         // starting the call on the idle interval (45 ms, latency 5) made its first seconds bursty (gaps up to 77 ms
         // concealed on the iPhone, measured 2026-11-22). A call that ends without audio goes back to balanced here.
+        // A call is starting: never let a call-forwarding mode left on silence it.
+        if (info.state in setOf("ringing", "dialing", "connecting")) audio.restoreCallFwdIfNeeded()
         val anyCall = CallRegistry.active().isNotEmpty()
         if (info.state in setOf("ringing", "connecting", "dialing") || (info.state == "ended" && !anyCall && audio.target == null))
             for (c in to) if (c.transport.label != "memory") LinkService.running?.peripheral?.tune(c.transport.address, high = info.state != "ended")
@@ -1108,6 +1112,48 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         /** The mute is chosen (LocalMutes); kept for the old status field `micMute`. */
         val micSetting: Boolean get() = mic == MicPath.Setting.MUTE
         private val memoryKey get() = "uplink_mute:" + android.os.Build.MODEL
+        private val callFwdKey get() = CallForwardMemory.key(android.os.Build.MODEL)
+        /** What this phone model remembers of Samsung's call-forwarding mode. */
+        fun callFwdMemory(): CallForwardMemory.Value? = CallForwardMemory.Value.of(app.prefs.getString(callFwdKey, null))
+        /** The current or last bridged call ran on the test line: what the mode did there is never remembered. */
+        @Volatile private var startedTest = false
+        /** The mode may be left on and neither the helper nor adb can switch it off: the main screen says so. */
+        @Volatile var callFwdNotice = false
+
+        /** The helper's `callFwd` report: into the link log, and what a real call showed into the memory. */
+        fun onHelperCallFwd(f: JSONObject) {
+            LinkLog.add(CallAudioReport.callFwdLine(f))
+            if (f.optString("state") == "on") { callFwdNotice = false; return }
+            val v = CallForwardMemory.after(f, startedTest) ?: return
+            if (callFwdMemory() == v) return
+            app.prefs.edit().putString(callFwdKey, v.wire).apply()
+            LinkLog.add("call audio: remembered for this phone: call forwarding " + when (v) {
+                CallForwardMemory.Value.OK -> "carries calls, later calls start with it"
+                CallForwardMemory.Value.FAILED -> "failed, later calls try the usual ways first"
+            })
+        }
+
+        /**
+         * A call starts while no helper runs: on a phone that has used the mode, switch it off over adb, so a
+         * mode left on by a crashed helper cannot silence this call; without adb, tell the user on the main screen.
+         */
+        @Volatile private var callFwdRestoreAt = 0L
+        fun restoreCallFwdIfNeeded() {
+            // Telecom reports a starting call several times (ringing, dialing, connecting): one check per call is enough.
+            val now = SystemClock.elapsedRealtime()
+            if (now - callFwdRestoreAt < 30_000) return
+            callFwdRestoreAt = now
+            val adbReady = Adb.hasSecureSettings(app) && (app.prefs.getBoolean("adb_paired", false) || app.prefs.getBoolean(Adb.PREF_LEGACY, false))
+            when (CallForwardMemory.restoreAction(helper.connected, ownCall = true, usedHere = callFwdMemory() != null || helper.lastCallFwd != null, adbReady = adbReady)) {
+                CallForwardMemory.Restore.NONE -> {}
+                CallForwardMemory.Restore.NOTICE -> callFwdNotice = true
+                CallForwardMemory.Restore.ADB -> Thread({
+                    val err = helper.callFwdOffWithoutHelper()
+                    if (err == null) { callFwdNotice = false; LinkLog.add("call audio: call forwarding checked off without the helper") }
+                    else { callFwdNotice = true; LinkLog.add("call audio: call forwarding could not be checked off without the helper: $err") }
+                }, "callfwd-restore").apply { isDaemon = true; start() }
+            }
+        }
         private val redirectKey get() = "mic_redirect:" + android.os.Build.MODEL
         /** What this phone model showed of each redirect mode (in-call guard or self-test). */
         fun redirectMemory(): Map<MicPath.Redirect, MicPath.Verdict> =
@@ -1309,10 +1355,12 @@ class Hub(private val app: TetherApp) : ConnectionListener {
             sentActive = CallRegistry.hasActiveCall()
             // The test line is VoIP with no far end: its results say nothing about real calls, so they are not remembered.
             val test = onlyTestLine()
+            startedTest = test
             helper.start(rate, "auto", inject, app.prefs.getInt("inject_ms", 40), test, mic = mic.wire,
                 micMute = LocalMutes.wantMicMute(micSetting, mem), micCheck = LocalMutes.wantCheck(mem),
                 redirect = if (test) JSONObject() else MicPath.memoryJson(redirectMemory()),
-                muteMemory = if (test) null else mem?.wire, active = sentActive)
+                muteMemory = if (test) null else mem?.wire, active = sentActive,
+                callFwd = if (test) null else CallForwardMemory.startField(callFwdMemory()))
         }
 
         /** Tells the helper when the bridged call becomes active (dialing → connected, hold → unhold) or stops being so. */

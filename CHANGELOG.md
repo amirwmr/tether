@@ -40,6 +40,16 @@
   the phone's own microphone carries the call), the Android phone now tells the iPhone and Tether Client not to send
   their microphone (`audio.uplink`, protocol §5). They used to send it anyway and the phone dropped it: half the
   Bluetooth traffic of a call for nothing, and with Bluetooth tethering on the link stalled for seconds (#64).
+- On Samsung phones where none of Android's ways into a call opens (issue #34), the audio helper now
+  uses Samsung's own call-forwarding mode: the phone's microphone and earpiece leave the bridged call, the client's
+  voice goes in, and the other side's voice comes back through the microphone input, raised to speech level. The
+  mode is tried only when every usual method failed to open (or first, once it carried a call on this phone), never on
+  the test line or with a headset. It is switched off at the end of every call, when a headset connects, when the
+  client's voice stops going in for 5 seconds (the call goes on as before), whenever the helper starts, and by the
+  app over adb when a call starts without a helper; the main screen says so when nothing could check it.
+- The link log, the self-test (`inject:callfwd`), the problem report and the link status (`helper.method` and
+  `capture` `callfwd`) name the mode. No client change is needed: the iPhone and the Android client show the new
+  method name as they get it.
 
 ### Link stability
 
