@@ -139,8 +139,9 @@ object CallAudio {
             "callfwd" -> callFwdRecord(rate)
             else -> error("unknown capture method $method")
         }
-        val boost = method == "callfwd"
-        if (boost) CallFwdLevel.reset()
+        // Samsung's call-forwarding mode: the caller's level differs from call to call, so a fresh adaptive gain per call.
+        val agc = if (method == "callfwd") CallForward.Agc() else null
+        if (agc != null) CallFwdLevel.reset()
         if (rec.state != AudioRecord.STATE_INITIALIZED) {
             rec.release(); error("AudioRecord not initialized")
         }
@@ -153,7 +154,7 @@ object CallAudio {
             private var readFrames = 0L
             private val ts = android.media.AudioTimestamp()
             override fun read(buf: ShortArray) = rec.read(buf, 0, buf.size, AudioRecord.READ_BLOCKING).also {
-                if (it > 0) { readFrames += it; if (boost) { CallForward.gain(buf, it); CallFwdLevel.add(buf, it) } }
+                if (it > 0) { readFrames += it; if (agc != null) { agc.process(buf, it); CallFwdLevel.add(buf, it) } }
             }
             override fun bufferFrames() = rec.bufferSizeInFrames
             override fun capturedFrames(): Long = if (rec.getTimestamp(ts, android.media.AudioTimestamp.TIMEBASE_MONOTONIC) != AudioRecord.SUCCESS) -1

@@ -230,17 +230,59 @@ class CallForwardTest {
         return ShortArray(n) { (amp * sin(2 * PI * 440 * it / 16000)).toInt().toShort() }
     }
 
-    @Test fun quietSpeechIsBroughtToSpeechLevel() {
-        val buf = sine(-48.0)
-        CallForward.gain(buf, buf.size)
-        val db = CallForward.rmsDb(buf, buf.size)
-        assertTrue("$db dBFS", abs(db - CallForward.TARGET_DB) <= 6.0)
+    /** Runs [seconds] of 20 ms frames of a sine at [inDb] through [agc]; returns the level of the last second. */
+    private fun run(agc: CallForward.Agc, inDb: Double, seconds: Int): Double {
+        val frames = seconds * 50
+        var sum = 0.0; var k = 0
+        for (f in 0 until frames) {
+            val buf = sine(inDb, 320)
+            agc.process(buf, buf.size)
+            if (f >= frames - 50) { sum += CallForward.rmsDb(buf, buf.size); k++ }
+        }
+        return sum / k
+    }
+
+    @Test fun aQuietCallerIsBroughtToSpeechLevel() {
+        val out = run(CallForward.Agc(), -48.0, 4)
+        assertTrue("$out dBFS", abs(out - CallForward.TARGET_DB) <= 4.0)
         assertEquals(-24.0, CallForward.TARGET_DB, 0.0)
     }
 
+    @Test fun aCallerAtNormalLevelIsNotBoostedIntoTheLimiter() {
+        // Real calls arrived near −24 dBFS: a fixed +24 dB drove them to −0.5 dBFS, loud and distorted.
+        val out = run(CallForward.Agc(), -24.0, 4)
+        assertTrue("$out dBFS", abs(out - CallForward.TARGET_DB) <= 4.0)
+    }
+
+    @Test fun aLoudCallerIsTurnedDown() {
+        val out = run(CallForward.Agc(), -10.0, 4)
+        assertTrue("$out dBFS", abs(out - CallForward.TARGET_DB) <= 4.0)
+    }
+
+    @Test fun pausesDoNotPumpTheGainUp() {
+        val agc = CallForward.Agc()
+        run(agc, -20.0, 3)                    // speech: the gain settles near −4 dB
+        val before = agc.gainDb
+        run(agc, -70.0, 5)                    // a long pause with line noise: below the gate, the gain holds
+        assertEquals(before, agc.gainDb, 0.5)
+    }
+
+    @Test fun theGainStartsLowAndNeverJumps() {
+        val agc = CallForward.Agc()
+        assertTrue("starts without a boost", agc.gainDb <= 0.0)
+        var last = agc.gainDb
+        repeat(200) {
+            val buf = sine(-48.0, 320); agc.process(buf, buf.size)
+            assertTrue("a step of ${agc.gainDb - last} dB", abs(agc.gainDb - last) <= 0.5)
+            last = agc.gainDb
+        }
+    }
+
     @Test fun theLimiterNeverClipsOrWraps() {
+        val agc = CallForward.Agc()
+        run(agc, -48.0, 4)                    // the most gain it gives
         val buf = ShortArray(1000) { if (it % 2 == 0) Short.MAX_VALUE else Short.MIN_VALUE }
-        CallForward.gain(buf, buf.size)
+        agc.process(buf, buf.size)
         for (i in buf.indices) {
             if (i % 2 == 0) assertTrue("sample $i = ${buf[i]}", buf[i] > 0) else assertTrue("sample $i = ${buf[i]}", buf[i] < 0)
             assertTrue(buf[i] != Short.MAX_VALUE && buf[i] != Short.MIN_VALUE)
@@ -249,7 +291,7 @@ class CallForwardTest {
 
     @Test fun silenceStaysSilent() {
         val buf = ShortArray(320)
-        CallForward.gain(buf, buf.size)
+        CallForward.Agc().process(buf, buf.size)
         assertTrue(buf.all { it.toInt() == 0 })
         assertEquals(-99.0, CallForward.rmsDb(buf, buf.size), 0.0)
     }

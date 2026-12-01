@@ -161,19 +161,44 @@ object CallForward {
 
     /** Speech level the far end's voice is brought to (calls on working phones sit around here). */
     const val TARGET_DB = -24.0
-    /** A far end that reaches the microphone input near −48 dBFS is brought to [TARGET_DB] by +24 dB. */
-    const val GAIN_DB = 24.0
+    private const val MAX_GAIN_DB = 24.0
+    private const val MIN_GAIN_DB = -12.0
+    /** Frames under this (pauses, line noise) and more than [BELOW_SPEECH_DB] under the speech level never move the gain. */
+    private const val GATE_DB = -55.0
+    private const val BELOW_SPEECH_DB = 15.0
+    /** Per 20 ms frame: the speech level follows within about half a second; the gain rises 12.5 dB/s, falls 25 dB/s. */
+    private const val LEVEL_ALPHA = 0.05
+    private const val UP_STEP_DB = 0.25
+    private const val DOWN_STEP_DB = 0.5
     private const val KNEE = 16000.0
     private const val LIMIT = 32000.0
-    private val gainLinear = 10.0.pow(GAIN_DB / 20)
 
-    /** Applies [GAIN_DB] in place with a soft limiter above [KNEE]: never clips, never wraps. */
-    fun gain(buf: ShortArray, n: Int) {
-        for (i in 0 until n) {
-            val y = buf[i] * gainLinear
-            val a = abs(y)
-            val out = if (a <= KNEE) a else KNEE + (LIMIT - KNEE) * tanh((a - KNEE) / (LIMIT - KNEE))
-            buf[i] = (if (y < 0) -out else out).toInt().toShort()
+    /**
+     * Brings the far end's speech to [TARGET_DB], one call at a time. The level arriving on the microphone input differs
+     * a lot from call to call (about −44 dBFS on one call, −24 dBFS and louder on others): a fixed boost made the louder
+     * callers sound shouted and distorted. So the gain follows the caller's speech level (from −12 to +24 dB), starts at
+     * 0 dB, moves in small steps, holds during pauses, and a soft limiter above [KNEE] keeps peaks from clipping.
+     */
+    class Agc {
+        @Volatile var gainDb = 0.0; private set
+        private var levelDb = Double.NaN
+
+        fun process(buf: ShortArray, n: Int) {
+            if (n <= 0) return
+            val inDb = rmsDb(buf, n)
+            val speech = inDb > GATE_DB && (levelDb.isNaN() || inDb > levelDb - BELOW_SPEECH_DB)
+            if (speech) {
+                levelDb = if (levelDb.isNaN()) inDb else levelDb + (inDb - levelDb) * LEVEL_ALPHA
+                val want = (TARGET_DB - levelDb).coerceIn(MIN_GAIN_DB, MAX_GAIN_DB)
+                gainDb += (want - gainDb).coerceIn(-DOWN_STEP_DB, UP_STEP_DB)
+            }
+            val g = 10.0.pow(gainDb / 20)
+            for (i in 0 until n) {
+                val y = buf[i] * g
+                val a = abs(y)
+                val out = if (a <= KNEE) a else KNEE + (LIMIT - KNEE) * tanh((a - KNEE) / (LIMIT - KNEE))
+                buf[i] = (if (y < 0) -out else out).toInt().toShort()
+            }
         }
     }
 
