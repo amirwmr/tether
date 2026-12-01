@@ -361,8 +361,8 @@ object Phone {
  * sealed records both ways, and every control message the hub sends kept in [got]. [dry] makes it a test transport,
  * whose requests must never be done for real (TestGuards).
  */
-class FakeClient(private val app: TetherApp, dry: Boolean = false) {
-    val pipe = Pipe(dry)
+class FakeClient(private val app: TetherApp, dry: Boolean = false, transportLabel: String = "memory") {
+    val pipe = Pipe(dry, transportLabel)
     private lateinit var session: SecureSession
     val got = CopyOnWriteArrayList<Message>()
     @Volatile var audioRecords = 0
@@ -422,17 +422,21 @@ class FakeClient(private val app: TetherApp, dry: Boolean = false) {
     fun close() = pipe.close()
 
     /** In-memory transport: what the hub writes is queued for this client; what the client sends goes straight in. */
-    class Pipe(override val dry: Boolean) : Transport {
-        override val label = "memory"
+    class Pipe(override val dry: Boolean, override val label: String = "memory") : Transport {
         override val address = "test-${System.identityHashCode(this)}"
         private var onBytes: ((ByteArray, Int) -> Unit)? = null
         private var onClosed: (() -> Unit)? = null
         private val fromHub = RecordReader()
         private val written = LinkedBlockingQueue<ByteArray>()
+        @Volatile var beforeWrite: (() -> Unit)? = null
         @Volatile var closed = false; private set
 
         override fun start(onBytes: (ByteArray, Int) -> Unit, onClosed: () -> Unit) { this.onBytes = onBytes; this.onClosed = onClosed }
-        override fun write(bytes: ByteArray) { if (closed) throw IOException("closed"); written.put(bytes) }
+        override fun write(bytes: ByteArray) {
+            beforeWrite?.invoke()
+            if (closed) throw IOException("closed")
+            written.put(bytes)
+        }
         override fun close() { if (!closed) { closed = true; onClosed?.invoke() } }
         fun toPeer(r: Record) { val b = r.encoded(); onBytes!!(b, b.size) }
         fun next(timeoutSec: Long = 5): Record? {

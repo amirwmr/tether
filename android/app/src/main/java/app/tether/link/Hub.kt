@@ -506,16 +506,17 @@ class Hub(private val app: TetherApp) : ConnectionListener {
     private fun sync(c: Connection, smsSince: Long, callsSince: Long, contactsVersion: String) {
         val t0 = SystemClock.elapsedRealtime()
         val sms = app.sms.since(smsSince)
-        // During a call, small pages: a big record would hold the next audio frames up (one record goes out whole).
-        val weight = if (audio.running) 1500 else PAGE_WEIGHT
+        // Small pages on GATT even before a call: once a record starts, audio must wait for it to finish.
+        val gatt = c.transport.label == "gatt"
+        val weight = if (gatt || audio.running) 1500 else PAGE_WEIGHT
         val smsPages = paginate(sms, weight) { 120 + it.body.length * 3 }
         smsPages.forEachIndexed { i, p ->
-            c.send(Message(T.SMS_BATCH, JSONObject().put("items", JSONArray(p.map { it.json() })).put("more", i < smsPages.size - 1)))
+            c.send(Message(T.SMS_BATCH, JSONObject().put("items", JSONArray(p.map { it.json() })).put("more", i < smsPages.size - 1)), bulk = true)
         }
         val calls = app.callLog.since(callsSince)
         val callPages = paginate(calls, weight) { 110 }
         callPages.forEachIndexed { i, p ->
-            c.send(Message(T.CALLS_BATCH, JSONObject().put("items", JSONArray(p.map { it.json() })).put("more", i < callPages.size - 1)))
+            c.send(Message(T.CALLS_BATCH, JSONObject().put("items", JSONArray(p.map { it.json() })).put("more", i < callPages.size - 1)), bulk = true)
         }
         val version = app.contacts.version()
         if (version != contactsVersion) {
@@ -523,24 +524,24 @@ class Hub(private val app: TetherApp) : ConnectionListener {
             val pages = paginate(contacts, weight) { it.weight() }
             pages.forEachIndexed { i, p ->
                 c.send(Message(T.CONTACTS_BATCH, JSONObject().put("items", JSONArray(p.map { it.json() }))
-                    .put("more", i < pages.size - 1).put("version", version).put("full", true)))
+                    .put("more", i < pages.size - 1).put("version", version).put("full", true)), bulk = true)
             }
         }
         // What still exists (rows deleted on the Android phone or by the other client disappear on this client too),
         // and the block / mute lists.
         // Paged so even a phone with thousands of gaps stays under the record limit (one page in the usual case).
         val sr = idRanges(app.sms.allIds()); val cr = idRanges(app.callLog.allIds())
-        val per = 1400 // ≤ ~2 × 1400 × 18 bytes even with 8-digit ids: well under the 65,000-byte record cap
+        val per = if (gatt) 32 else 1400 // GATT yields sooner to the next urgent record.
         val pages = maxOf(1, (maxOf(sr.length(), cr.length()) + per - 1) / per)
         for (i in 0 until pages) {
             fun part(a: JSONArray) = JSONArray().apply { for (k in i * per until minOf(a.length(), (i + 1) * per)) put(a.get(k)) }
             val b = JSONObject().put("sms", part(sr)).put("calls", part(cr))
             if (pages > 1) b.put("more", i < pages - 1)
-            c.send(Message(T.SYNC_IDS, b))
+            c.send(Message(T.SYNC_IDS, b), bulk = true)
         }
-        c.send(Message(T.LISTS, app.lists.json()))
-        c.send(Message(T.SMS_SCHEDULED, app.scheduled.json()))
-        app.sms.unreadIds()?.let { c.send(unreadMessage(it)) }
+        c.send(Message(T.LISTS, app.lists.json()), bulk = true)
+        c.send(Message(T.SMS_SCHEDULED, app.scheduled.json()), bulk = true)
+        app.sms.unreadIds()?.let { c.send(unreadMessage(it), bulk = true) }
         Log.i(TAG, "sync: ${sms.size} sms, ${calls.size} calls, contacts ${if (version != contactsVersion) "sent" else "unchanged"} " +
             "in ${SystemClock.elapsedRealtime() - t0} ms")
     }
@@ -903,7 +904,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         val to = callTargets(info.cid)
         Log.i(TAG, "call ${info.cid} ${info.state} → ${to.size} client(s)")
         for (c in to) {
-            c.sendUrgent(Message(T.CALL_STATE, callJson(info, c)))
+            c.sendUrgent(Message(T.CALL_STATE, callJson(info, c)), pauseBulkAfter = info.state != "ended")
             // Every call change wakes a suspended iPhone app (answered on the Android phone or elsewhere: stop ringing now).
             wake(c)
         }
