@@ -518,8 +518,9 @@ class Hub(private val app: TetherApp) : ConnectionListener {
             c.send(Message(T.CALLS_BATCH, JSONObject().put("items", JSONArray(p.map { it.json() })).put("more", i < callPages.size - 1)))
         }
         val version = app.contacts.version()
-        if (version != contactsVersion) {
-            val contacts = app.contacts.all()
+        // A full snapshot replaces the client's contacts, including any copies made in iPhone Contacts.
+        val contacts = if (version != null && version != contactsVersion) app.contacts.readAll() else null
+        if (contacts != null) {
             val pages = paginate(contacts, weight) { it.weight() }
             pages.forEachIndexed { i, p ->
                 c.send(Message(T.CONTACTS_BATCH, JSONObject().put("items", JSONArray(p.map { it.json() }))
@@ -530,7 +531,12 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         c.send(Message(T.LISTS, app.lists.json()))
         c.send(Message(T.SMS_SCHEDULED, app.scheduled.json()))
         app.sms.unreadIds()?.let { c.send(unreadMessage(it)) }
-        Log.i(TAG, "sync: ${sms.size} sms, ${calls.size} calls, contacts ${if (version != contactsVersion) "sent" else "unchanged"} " +
+        val contactsStatus = when {
+            contacts != null -> "sent"
+            version == contactsVersion -> "unchanged"
+            else -> "unavailable"
+        }
+        Log.i(TAG, "sync: ${sms.size} sms, ${calls.size} calls, contacts $contactsStatus " +
             "in ${SystemClock.elapsedRealtime() - t0} ms")
     }
 

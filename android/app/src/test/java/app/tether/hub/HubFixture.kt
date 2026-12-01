@@ -52,6 +52,8 @@ object Phone {
     lateinit var db: SQLiteDatabase
     @Volatile var smsIdsFailure: ReadFailure? = null
     @Volatile var callIdsFailure: ReadFailure? = null
+    @Volatile var contactsVersionFailure: ReadFailure? = null
+    @Volatile var contactsDataFailure: ReadFailure? = null
     /** Writes to the SMS provider are refused (as without the WRITE_SMS app-op): updates change nothing. */
     @Volatile var smsWritesIgnored = false
     /** Android's block list may be used (Tether is the default phone app). */
@@ -62,6 +64,7 @@ object Phone {
     fun reset() {
         smsWritesIgnored = false; systemBlockList = true
         smsIdsFailure = null; callIdsFailure = null
+        contactsVersionFailure = null; contactsDataFailure = null
         db = SQLiteDatabase.create(null)
         db.execSQL("CREATE TABLE sms (_id INTEGER PRIMARY KEY AUTOINCREMENT, thread_id INTEGER, address TEXT, body TEXT, date INTEGER, type INTEGER, read INTEGER DEFAULT 0, seen INTEGER DEFAULT 0, sub_id INTEGER)")
         db.execSQL("CREATE TABLE calls (_id INTEGER PRIMARY KEY AUTOINCREMENT, number TEXT, name TEXT, date INTEGER, duration INTEGER, type INTEGER, subscription_id TEXT, new INTEGER DEFAULT 1)")
@@ -222,8 +225,10 @@ object Phone {
         override fun onCreate() = true
         private fun table(uri: Uri) = uri.pathSegments.firstOrNull()
         override fun query(uri: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?): Cursor? = when (table(uri)) {
-            "raw_contacts" -> db.query("raw_contacts", p, where(s), a, null, null, o)
-            "data" -> db.query("data_view", p, where(s), a, null, null, o?.replace("COLLATE LOCALIZED", "COLLATE NOCASE"))
+            "raw_contacts" -> read(contactsVersionFailure) { db.query("raw_contacts", p, where(s), a, null, null, o) }
+            "data" -> read(contactsDataFailure) {
+                db.query("data_view", p, where(s), a, null, null, o?.replace("COLLATE LOCALIZED", "COLLATE NOCASE"))
+            }
             "contacts" -> db.query("contacts", p, where(s), a, null, null, o)
             "phone_lookup" -> {
                 val key = numberKey(Uri.decode(uri.lastPathSegment ?: ""))
