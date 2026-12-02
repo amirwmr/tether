@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### The iPhone app's look on iOS 26 and 27
+
+- The iPhone app is built with the newest Xcode and iOS SDK (it was the iOS 18 SDK: an app linked against an older SDK
+  keeps that SDK's look on newer systems). On iOS 26 and 27 it now has the system's current look (the floating tab bar,
+  the glass buttons); iOS 16 to 25 look as before. It is still one IPA for iOS 16 and later. CI builds the app with the
+  runner's default Xcode and with the newest one, and the release fails if the IPA's SDK is older than iOS 26.
+
 ## 1.3.3 — 2026-12-01
 
 ### Calls like a SIM's
