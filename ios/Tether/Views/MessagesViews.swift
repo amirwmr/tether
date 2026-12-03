@@ -333,6 +333,10 @@ struct ThreadView: View {
         finishSelecting()
     }
 
+    /// REGISTER: how many of the newest texts the transcript shows (more with "Earlier messages").
+    private static let page = 250
+    @State private var limit = ThreadView.page
+
     var body: some View { WithPerceptionTracking { bodyContent } }
 
     @ViewBuilder private var bodyContent: some View {
@@ -342,15 +346,34 @@ struct ThreadView: View {
         let name = model.displayName(address)
         // In the transcript's order, of the bubbles shown (reaction texts folded into one are not); a message deleted
         // meanwhile is no longer selected.
-        let shown = reacted.messages
+        // REGISTER: the newest `limit` texts; "Earlier messages" shows more. A very long conversation (a bank's, with
+        // thousands) as one plain stack is slow to lay out, and as a lazy one it sometimes drew nothing at all.
+        let window = Array(reacted.messages.suffix(limit))
+        let hidden = reacted.messages.count - window.count
+        let shown = window
         let chosen = shown.filter { picked.contains($0.id) }
         let allChosen = !shown.isEmpty && chosen.count == shown.count
         ScrollViewReader { proxy in
             ScrollView {
                 // REGISTER: a plain stack for ordinary conversations. A lazy one, anchored at the bottom, sometimes drew
                 // nothing at all for long texts (a bank's) until the screen was opened again (iOS 17/18).
-                TranscriptStack(lazy: reacted.messages.count > 400) {
-                    ForEach(rows(reacted.messages)) { r in
+                TranscriptStack(lazy: false) {
+                    if hidden > 0, let first = window.first {
+                        Button {
+                            limit += Self.page
+                            // Keep the text that was at the top where it was.
+                            DispatchQueue.main.async { proxy.scrollTo(first.id, anchor: .top) }
+                        } label: {
+                            Label("Earlier messages", systemImage: "arrow.up.circle")
+                                .font(.v(.footnote).weight(.medium))
+                                .padding(.horizontal, 14).padding(.vertical, 7)
+                                .background(Color(.tertiarySystemFill), in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.vertical, 10)
+                        .accessibilityIdentifier("thread.earlier")
+                    }
+                    ForEach(rows(window)) { r in
                         if let h = r.header {
                             Text(h).font(.v(.caption2).weight(.medium)).foregroundStyle(.secondary)
                                 .padding(.top, 14).padding(.bottom, 6)

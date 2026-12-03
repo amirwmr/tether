@@ -319,6 +319,10 @@ public final class TetherLink: NSObject {
                 log("reconnecting at once")
                 connect(p)
             }
+            // REGISTER: scan now as well. When the Android app restarts it comes back under a new Bluetooth address,
+            // so the connect above waits for an identifier that is gone; the retry timer below does not run while iOS
+            // keeps this app suspended, but a scan does, and its discovery switches the connect to the new one.
+            if central.state == .poweredOn, isPaired { central.scanForPeripherals(withServices: [TetherUUID.service], options: nil) }
             scheduleRetry(after: 1)   // also scans, in case the Android phone's identifier changed
         } else {
             // Backing off: no pending connect, but a scan, which iOS keeps running while we are suspended and
@@ -589,6 +593,7 @@ extension TetherLink: CBCentralManagerDelegate {
     public func centralManager(_ central: CBCentralManager, didConnect p: CBPeripheral) {
         connectWatchdog?.cancel(); connectWatchdog = nil
         connectedThisAttempt = true
+        central.stopScan()   // REGISTER: the scan started with the reconnect is not needed any more
         log("connected \(p.identifier)")
         cancelledByUs = nil
         state = .connecting

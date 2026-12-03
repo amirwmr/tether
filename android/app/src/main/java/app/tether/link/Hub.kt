@@ -647,7 +647,8 @@ class Hub(private val app: TetherApp) : ConnectionListener {
                 bg { sendScheduled(null, null, null) }
             }
         }
-        if (results.isNotEmpty()) pollSms()
+        // REGISTER: off the main thread (this runs there): the poll queries the SMS provider and sends to the clients.
+        if (results.isNotEmpty()) bg { pollSms() }
     }
 
     // ------------------------------------------------------------------ airplane mode fail-safe

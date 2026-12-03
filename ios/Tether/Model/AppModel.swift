@@ -709,6 +709,10 @@ final class AppModel {
             lastError = nil
             requestSync()
             flushOutbox()
+            // REGISTER: also on every reconnect (often in the background, never seeing the app opened): if iOS's call
+            // service restarted meanwhile, our CallKit provider is set up again before the next call rings; with a
+            // dead provider the red Decline did nothing and the call kept ringing.
+            calls.checkCallKit()
             // Paired and linked: ask for the microphone now, not when a call is answered from the lock screen.
             Microphone.askIfNeeded(paired: isPaired, foreground: appActive)
         }

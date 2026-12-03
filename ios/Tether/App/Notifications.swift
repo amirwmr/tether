@@ -233,8 +233,8 @@ final class BatteryAlert: ObservableObject {
 }
 
 /// REGISTER: tells you when you walk away from the Android phone, at any time (not only in a call): a weak-signal
-/// warning, "out of range" when the link stays down for 15 s, and "back in range" after that. On by default; at most
-/// one warning every 5 minutes. The out-of-range one is scheduled with a 15 s trigger the moment the link drops, so it
+/// warning, "out of range" when the link stays down for 30 s, and "back in range" after that. On by default; at most
+/// one warning every 5 minutes. The out-of-range one is scheduled with a 30 s trigger the moment the link drops, so it
 /// comes even while iOS keeps the app suspended, and is withdrawn if the link comes back first.
 @MainActor
 final class AwayAlert: ObservableObject {
@@ -262,7 +262,7 @@ final class AwayAlert: ObservableObject {
             c.sound = .default
             c.threadIdentifier = "away"
             center.add(UNNotificationRequest(identifier: Self.lostId, content: c,
-                                             trigger: UNTimeIntervalNotificationTrigger(timeInterval: 15, repeats: false)))
+                                             trigger: UNTimeIntervalNotificationTrigger(timeInterval: 30, repeats: false)))
         } else {
             guard lostScheduled else { return }
             lostScheduled = false
