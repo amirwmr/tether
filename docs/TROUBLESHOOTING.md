@@ -178,6 +178,11 @@ iPhone. The iPhone's voice is injected into the call's uplink by the Android pho
   route (`telephony_tx`): there the audio system mutes just the microphone. With the other routes it would silence
   your voice too, so the microphone stays on and the Android app says so under **Muted**. Tether checks during each
   call, turns the mute off when your voice does not get through and remembers it.
+  On such a Qualcomm phone rooted with Magisk (Shell allowed under Superuser) Tether instead switches the microphones
+  off in the audio chip itself: it holds the codec's microphone inputs (the mic source muxes of the phone's call mic
+  path, e.g. `DMIC MUX7`) at `ZERO` for the call, before the audio system mixes your voice in, and gives them back when
+  the call ends. It does so with the default setting and with **Muted**; the link log says `phone mic MUTED via the
+  codec's mic inputs (root)` (verified on a Xiaomi Mi 8: the far end heard the iPhone and nothing of the room).
 - **The iPhone app lost its CallKit registration** (before 1.2.5): calls dialed on the iPhone
   end at once and incoming calls ring but stay silent both ways until Tether is force-quit. iOS had restarted its
   call service under the running app. Versions from 1.2.5 on set CallKit up again by themselves (`CallKit: … provider
@@ -210,7 +215,10 @@ phones with a Qualcomm chip (Galaxy A73, A52s, One UI 8) ignore the voice-call m
 Samsung's call keys there (they once left the phone's calls silent until a restart, 1.2.4). Tether keeps the phone's
 call volume at its lowest step for the whole bridged call (the `call audio path:` line shows `voice-call volume 1 of
 1–8`; before 1.2.8 the voice-call mute these phones ignore also hid the volume from that hold, so the earpiece
-stayed at your own level). If the echo stays, choose **Muted** in the Android app (Settings › This phone's microphone in calls): with the
+stayed at your own level). On a Qualcomm phone rooted with Magisk (Shell allowed) Tether switches the earpiece off in
+the audio chip instead: it holds the codec's earpiece input (the Rx mux of the phone's `handset` path, e.g.
+`RX INT0_1 MIX1 INP0`) at `ZERO` for the call; the call's audio reaching the iPhone is taken before it (the
+`call audio path:` line shows `codec earpiece=off`; verified on a Xiaomi Mi 8). If the echo stays, choose **Muted** in the Android app (Settings › This phone's microphone in calls): with the
 in-call music route (`telephony_tx`, which these phones use) Android's microphone mute keeps your voice in the call,
 and Tether checks that during the call. Keeping the Android phone in a bag or face down also helps.
 

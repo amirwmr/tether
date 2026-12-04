@@ -104,15 +104,16 @@ class SettingsActivity : Screen() {
                 (m[MicPath.Redirect.CALL_SCREENING]?.usable ?: false) == false })
         val blocked = mic == MicPath.Setting.MUTE && app.hub.audio.memory() == LocalMutes.Memory.BREAKS_UPLINK
         // No mic mute on this phone keeps the iPhone's voice in the call (Qualcomm: Android's mute is the whole Tx path).
-        val unsupported = mic == MicPath.Setting.MUTE && !LocalMutes.canMute(CallAudio.silence)
+        val unsupported = mic == MicPath.Setting.MUTE && !LocalMutes.canMute(CallAudio.silence, codecMic = app.hub.helper.codecMic)
         // Qualcomm: Android's mute keeps the iPhone's voice with the in-call music injection only (LocalMutes).
         val inCallMusic = unsupported && LocalMutes.canMute(CallAudio.silence, "telephony_tx")
         // Without a redirect mode the default setting's next step: the maker's own mic switch, where this phone has one that holds.
-        val vendor = autoFailed && LocalMutes.autoPlan(CallAudio.silence, app.hub.audio.memory()).vendorMic
+        val vendor = autoFailed && LocalMutes.autoPlan(CallAudio.silence, app.hub.audio.memory(), codecMic = app.hub.helper.codecMic).vendorMic
         // Samsung's call-forwarding mode takes the mic out of every bridged call, whatever the setting.
         val callFwd = app.hub.audio.callFwdAllowed && app.hub.audio.callFwdMemory() == CallForwardMemory.Value.OK
         val note = getString(when {
             callFwd -> R.string.mic_callfwd_note
+            vendor && !CallAudio.silence.vendorMicKeys -> R.string.mic_auto_codec
             vendor -> R.string.mic_auto_vendor
             autoFailed -> R.string.mic_auto_unavailable
             mic == MicPath.Setting.AUTO -> R.string.mic_auto_note
