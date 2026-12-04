@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Call audio
+
+- Qualcomm phones whose audio configuration wires no route into the call's uplink (no `afe-proxy-playback` path, and
+  in-call music not routed to Telephony Tx; seen on a Xiaomi Mi 8 with a custom Android 13) are recognised: Tether no
+  longer reports the iPhone's voice as going in via `telephony_tx` while it went nowhere. No injection is opened, the
+  link log and the self-test say why, the phone's own microphone stays on (you are heard through it), and the iPhone
+  and Tether Client stop sending their microphone over the link. Nothing changes on phones that have such a route.
+
 ## 1.3.5 — 2026-12-06
 
 ### Fixes
