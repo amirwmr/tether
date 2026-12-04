@@ -1041,6 +1041,12 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         @Volatile var owner: Connection? = null; private set
         @Volatile var uplinkMuted = false
         @Volatile var running = false; private set
+        /**
+         * Whether this call's helper has an inject path (its start INFO; null: not yet), and what the client was last told
+         * with `audio.uplink` (null: nothing, so it assumes on after `audio.start`). See [UplinkNotice].
+         */
+        @Volatile private var injectOpen: Boolean? = null
+        @Volatile private var uplinkTold: Boolean? = null
         @Volatile private var paused = false
         private var seq = 0
         private var lastUpSeq = -1
@@ -1245,6 +1251,17 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         fun onHelperInfo(o: JSONObject) {
             infoAt = SystemClock.elapsedRealtime()
             if (running) LinkLog.add(CallAudioReport.pathLine(o, micSetting, memory(), LocalMutes.canMute(CallAudio.silence, o.optString("inject"))))
+            if (running) { injectOpen = UplinkNotice.injectOpen(o); tellUplink() }
+        }
+
+        /** `audio.uplink` to the client with the audio when what it assumes differs from this call's inject path. */
+        private fun tellUplink() {
+            val on = UplinkNotice.next(injectOpen, uplinkTold) ?: return
+            val c = target ?: return
+            c.sendUrgent(Message(T.AUDIO_UPLINK, JSONObject().put("on", on)))
+            uplinkTold = on
+            LinkLog.add(if (on) "call audio: told ${c.name} to send its microphone again (an inject method opened)"
+                else "call audio: no inject method: told ${c.name} not to send its microphone (this phone's own microphone carries the call)")
         }
 
         /** A path-watch finding (the downlink delivering nothing, the injection not taken): straight into the link log. */
@@ -1490,6 +1507,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
             restarts = 0
             running = true
             uplinkMuted = false
+            injectOpen = null; uplinkTold = null
             resetStats()
             helper.onDown = { pcm ->
                 val cc = target
@@ -1544,6 +1562,8 @@ class Hub(private val app: TetherApp) : ConnectionListener {
             // The same phone back on a new link keeps its fast interval: no slow-down request in between (issue #13).
             old?.takeIf { it.transport.address != c.transport.address }?.let { LinkService.running?.peripheral?.tune(it.transport.address, high = false) }
             c.sendUrgent(startMessage(k))
+            uplinkTold = null   // the new audio.start: the client assumes on again
+            tellUplink()
             LinkService.running?.peripheral?.tune(c.transport.address, high = true)
             Log.i(TAG, "call audio moved from ${old?.name} to ${c.name}")
             refresh()

@@ -134,6 +134,18 @@ class ClientStateTest {
         assertEquals("nothing new to mark", 1, link.sent.count { it.t == T.SMS_READ })
     }
 
+    /** Read all (Messages tab): every unread conversation goes read here and on the phone, once each. */
+    @Test fun readAllMarksEveryUnreadConversationOnce() {
+        batch(sms(1), sms(2), sms(3, thread = 8, addr = "+10000000002"), sms(4, thread = 9, addr = "+10000000003", read = true))
+        assertEquals(3, s.unreadTotal)
+        s.markAllRead()
+        assertEquals(0, s.unreadTotal)
+        val sent = link.sent.filter { it.t == T.SMS_READ }.associate { it.b.getLong("thread") to it.b.getLong("upTo") }
+        assertEquals(mapOf(7L to 2L, 8L to 3L), sent)
+        s.markAllRead()
+        assertEquals("nothing left to mark", 2, link.sent.count { it.t == T.SMS_READ })
+    }
+
     // ------------------------------------------------------------------ sync.ids: deletions done elsewhere
 
     @Test fun syncIdsDeletesOnlyWhatThePhoneNoLongerHas() {

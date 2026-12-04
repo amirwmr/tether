@@ -13,6 +13,8 @@ class GattChunkTest {
         for (mtu in listOf(23, 24, 185, 247, 517, 2000)) {
             val c = GattTransport.chunk(data, mtu)
             assertTrue(c.all { it.size <= maxOf(20, mtu - 3) && it.isNotEmpty() })
+            // Never above the ATT attribute maximum: a 514-byte chunk (MTU 517) crashed the app on 2026-11-30.
+            assertTrue("mtu $mtu: ${c.maxOf { it.size }}", c.all { it.size <= GattTransport.MAX_ATTRIBUTE })
             assertArrayEquals(data, c.fold(ByteArray(0)) { a, b -> a + b })
         }
     }

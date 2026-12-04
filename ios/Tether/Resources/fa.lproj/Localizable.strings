@@ -201,6 +201,8 @@
 /* Phone tools: carrier codes, find phone, ringer */
 "Phone tools" = "ابزارهای گوشی";
 "Waiting for the carrier…" = "در انتظار پاسخ اپراتور…";
+"Carrier code" = "کد اپراتور";
+"Your choice" = "انتخاب شما";
 "No answer" = "بدون پاسخ";
 "Find phone" = "پیدا کردن گوشی";
 "Ringer" = "زنگ";
@@ -356,6 +358,10 @@
 "All Messages" = "همهٔ پیام‌ها";
 "Unread" = "خوانده‌نشده";
 "No Unread Messages" = "پیام خوانده‌نشده‌ای نیست";
+"Show earlier messages" = "نمایش پیام‌های قدیمی‌تر";
+"%lld unread" = "%lld خوانده‌نشده";
+"Mark all as read?" = "همه خوانده شوند؟";
+"%lld unread messages will be marked as read here, on your Android phone and on your other devices." = "%lld پیام خوانده‌نشده اینجا، روی گوشی اندرویدی و روی دستگاه‌های دیگرتان «خوانده‌شده» می‌شوند.";
 "Select All" = "انتخاب همه";
 "Deselect All" = "لغو انتخاب همه";
 "Read" = "خوانده‌شده";
@@ -399,3 +405,16 @@
 "Name or number" = "نام یا شماره";
 "Recent" = "اخیر";
 "Earlier messages" = "پیام‌های قبلی";
+
+/* From the original 1.3.3 */
+"Carrier code" = "کد اپراتور";
+"Your choice" = "انتخاب شما";
+"Copy contacts puts the Android phone's contacts in a \"REGISTER\" group in this iPhone's Contacts, kept up to date, so the Phone app, Siri and caller ID show their names; numbers already in your own contacts are left out. Switching it off deletes exactly those copies. Calls made here also appear in the Phone app's Recents; tapping one calls back through the Android phone. To call numbers you tap in other apps, choose this app in Settings › Apps › Default Apps › Calling (needs a paid Apple developer account), or use the \"Call with\" shortcut in the Shortcuts app." = "«کپی مخاطبین» مخاطبین اندروید را در گروه REGISTER مخاطبین آیفون می‌گذارد و به‌روز نگه می‌دارد تا نامشان هنگام تماس دیده شود؛ شماره‌هایی که خودتان دارید کپی نمی‌شوند و با خاموش کردنش همان کپی‌ها پاک می‌شوند. تماس‌های این برنامه در «اخیر» برنامهٔ تلفن آیفون هم دیده می‌شوند.";
+"Copy contacts to this iPhone" = "کپی مخاطبین به این آیفون";
+"%lld contacts from the Android phone in the REGISTER group" = "%lld مخاطب از گوشی اندرویدی در گروه REGISTER";
+"Could not copy contacts: %@" = "کپی مخاطبین نشد: %@";
+"Contacts access was refused: allow it in Settings › REGISTER › Contacts." = "دسترسی به مخاطبین داده نشد: در SETTINGS › REGISTER › CONTACTS اجازه دهید.";
+"Show earlier messages" = "نمایش پیام‌های قدیمی‌تر";
+"%lld unread" = "%lld خوانده‌نشده";
+"Mark all as read?" = "همه خوانده شوند؟";
+"%lld unread messages will be marked as read here, on your Android phone and on your other devices." = "%lld پیام خوانده‌نشده اینجا، روی گوشی اندرویدی و روی دستگاه‌های دیگرتان «خوانده‌شده» می‌شوند.";

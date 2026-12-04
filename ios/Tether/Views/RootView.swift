@@ -26,6 +26,7 @@ struct RootView: View {
         @Perception.Bindable var model = model
         let hasCall = model.callScreen != nil
         let showCall = model.showCallScreen && hasCall
+        let showUssd = model.showUssd   // read here, like showCall: the sheet follows it
         let pairReq = router.pairRequest
         let dialReq = router.dialRequest
         let pendingAlert: PendingAlert? = pairReq.map(PendingAlert.pair) ?? dialReq.map(PendingAlert.dial)
@@ -119,6 +120,9 @@ struct RootView: View {
                                               set: { model.showCallScreen = $0 })) {
             // Presented content does not always inherit environment objects: pass them explicitly.
             InCallView().environment(\.font, .v(.body)).environment(\.locale, Fa.locale).directionIfSwitched(AppLang.current.direction).environment(\.appModel, AppModel.shared).environment(\.router, Router.shared)
+        }
+        .sheet(isPresented: Binding(get: { showUssd }, set: { if !$0 { model.closeUssd() } })) {
+            UssdSheet().environment(\.appModel, AppModel.shared)
         }
         .tint(Color("AccentColor"))
         .task {

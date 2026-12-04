@@ -104,4 +104,13 @@ final class LinkStartTests: XCTestCase {
         XCTAssertTrue(WakeCheck.stale(lastReceived: woken.addingTimeInterval(-60), wokenAt: woken))
         XCTAssertFalse(WakeCheck.stale(lastReceived: woken.addingTimeInterval(0.2), wokenAt: woken))
     }
+
+    /// A GATT fallback after a failed L2CAP open tries L2CAP again (1, 2, 5 min); one for a phone without L2CAP never.
+    func testL2capUpgradeOnlyAfterAFailedOpenAndThreeTimesAtMost() {
+        XCTAssertTrue(L2capUpgrade.worthRetrying("L2CAP open failed: No such L2CAP connection"))
+        XCTAssertTrue(L2capUpgrade.worthRetrying("L2CAP timeout"))
+        XCTAssertFalse(L2capUpgrade.worthRetrying("PSM read failed: empty"), "Android 8 / 9: no L2CAP at all")
+        XCTAssertFalse(L2capUpgrade.worthRetrying("L2CAP without streams"))
+        XCTAssertEqual((0..<4).map { L2capUpgrade.delay(afterTries: $0) }, [60, 120, 300, nil])
+    }
 }

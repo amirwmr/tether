@@ -15,6 +15,8 @@ interface AudioPort {
     /** audio.stop: the call audio went to another client or the call ended. */
     fun remoteStopped()
     fun frame(f: AudioFrame)
+    /** audio.uplink: whether the SIM phone puts this phone's voice into the call (false: send no microphone). */
+    fun remoteUplink(on: Boolean) {}
 }
 
 /** How this client introduces itself in `sync` (protocol §5, §5.1). */
@@ -57,6 +59,7 @@ class ClientCore(val state: ClientState, val calls: CallTracker, private val aud
             }
             T.AUDIO_START -> audio.configure(m.b.optString("codec", "pcmu"), m.b.optInt("rate", 8000), m.b.optInt("bitrate", 32000))
             T.AUDIO_STOP -> audio.remoteStopped()
+            T.AUDIO_UPLINK -> audio.remoteUplink(m.b.optBoolean("on", true))
             else -> {
                 val l = extLink
                 if (m.t == T.STATUS && l != null) extensions.peerCaps(l, m.b.optJSONArray(Ext.CAPS))

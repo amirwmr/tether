@@ -256,7 +256,9 @@ struct KeypadView: View {
             .environment(\.layoutDirection, .leftToRight)
             HStack(spacing: 26) {
                 Color.clear.frame(width: 78, height: 78)
-                Button { model.dial(number, sub: sub) } label: {
+                // A carrier code (*100#, *140*1#…) is a USSD request, answered in the USSD sheet, not a call: dialed as a
+                // call it ran on the Android phone's own screen and nothing came back here (owner, 2026-12-01).
+                Button { if UssdCode.isValid(number) { model.startUssd(number, sub: sub) } else { model.dial(number, sub: sub) } } label: {
                     Image(systemName: "phone.fill").font(.system(size: 30)).foregroundStyle(.white).accessibilityLabel(Text("Call"))
                         .frame(width: 78, height: 78).background(.green, in: Circle())
                 }

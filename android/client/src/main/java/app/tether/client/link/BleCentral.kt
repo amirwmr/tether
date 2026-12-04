@@ -573,7 +573,9 @@ class BleCentral(private val ctx: Context, private val identity: Identity, priva
 
         override fun write(bytes: ByteArray) {
             if (closed) return
-            val step = maxOf(20, mtu - 3)
+            // MTU - 3, but never above ATT's 512-byte attribute maximum: Android refuses longer writes (the SIM phone
+            // crashed on a 514-byte notification at MTU 517, 2026-11-30).
+            val step = (mtu - 3).coerceIn(20, 512)
             synchronized(chunks) {
                 var i = 0
                 while (i < bytes.size) { val e = minOf(bytes.size, i + step); chunks.add(bytes.copyOfRange(i, e)); i = e }

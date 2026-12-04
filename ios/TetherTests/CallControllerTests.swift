@@ -108,6 +108,22 @@ final class CallControllerTests: XCTestCase {
         XCTAssertNil(m.audio.endTone)
     }
 
+    /// Calls are in the Phone app's Recents unless the owner switched that off (as a SIM's calls are; 2026-12-01).
+    func testCallsInPhoneRecentsByDefault() {
+        let d = UserDefaults.standard, key = CallController.phoneRecentsKey
+        let saved = d.object(forKey: key)
+        defer { if let saved { d.set(saved, forKey: key) } else { d.removeObject(forKey: key) } }
+        d.removeObject(forKey: key)
+        XCTAssertTrue(CallController.callsInPhoneRecents, "on when never set")
+        d.set(false, forKey: key)
+        XCTAssertFalse(CallController.callsInPhoneRecents, "an owner's off is kept")
+        m.calls.applyRecentsSetting()
+        XCTAssertFalse(m.calls.provider.configuration.includesCallsInRecents)
+        d.set(true, forKey: key)
+        m.calls.applyRecentsSetting()
+        XCTAssertTrue(m.calls.provider.configuration.includesCallsInRecents)
+    }
+
     func testANewCallStopsTheTone() {
         let c = m.calls
         c.handle(call("active"))

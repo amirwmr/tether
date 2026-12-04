@@ -698,7 +698,16 @@ class MainActivity : Activity() {
             startActivity(Intent(this, ScheduledActivity::class.java))
         }.apply { visibility = if (s.scheduled.isEmpty()) View.GONE else View.VISIBLE }
         if (!fresh) scheduledButton?.visibility = if (s.scheduled.isEmpty()) View.GONE else View.VISIBLE else scheduledButton = clock
-        val tools = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; addView(clock); addView(star); addView(compose) }
+        // Read all: only while something is unread, and asked first (the Android phone marks them read too).
+        val readAll = iconButton(R.drawable.ic_mark_read, getString(R.string.read_all), R.color.accent) {
+            val n = app.state.unreadTotal
+            if (n > 0) AlertDialog.Builder(this).setTitle(R.string.read_all_title)
+                .setMessage(resources.getQuantityString(R.plurals.read_all_message, n, n))
+                .setPositiveButton(R.string.read_all) { _, _ -> app.state.markAllRead() }
+                .setNegativeButton(android.R.string.cancel, null).show()
+        }.apply { visibility = if (s.unreadTotal == 0) View.GONE else View.VISIBLE }
+        if (!fresh) readAllButton?.visibility = if (s.unreadTotal == 0) View.GONE else View.VISIBLE else readAllButton = readAll
+        val tools = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; addView(readAll); addView(clock); addView(star); addView(compose) }
         // Conversations deleted meanwhile are no longer picked.
         pickedChats?.retainAll(s.conversations.mapTo(HashSet()) { it.thread })
         listScreen(getString(R.string.search), tools, Rows(convs) { c -> conversationRow(c, last = c === convs.lastOrNull()) }, onLong = { pos ->
@@ -716,6 +725,7 @@ class MainActivity : Activity() {
     private var chatFilter = CHIP_ALL
     private var chipRow: LinearLayout? = null
     private var scheduledButton: View? = null
+    private var readAllButton: View? = null
 
     private fun categoryName(c: ChatCategory) = when (c) {
         ChatCategory.PERSONAL -> R.string.chats_personal; ChatCategory.CODES -> R.string.chats_codes

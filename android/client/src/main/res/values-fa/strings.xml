@@ -209,6 +209,12 @@
     <string name="copied">کپی شد</string>
     <string name="delete_texts_confirm">%d پیام روی گوشی اندروید حذف شوند؟</string>
     <string name="action_read">خوانده شد</string>
+    <string name="read_all">خواندن همه</string>
+    <string name="read_all_title">همه خوانده شوند؟</string>
+    <plurals name="read_all_message">
+        <item quantity="one">%d پیام خوانده‌نشده اینجا، روی گوشی اندرویدی و روی دستگاه‌های دیگرتان «خوانده‌شده» می‌شود.</item>
+        <item quantity="other">%d پیام خوانده‌نشده اینجا، روی گوشی اندرویدی و روی دستگاه‌های دیگرتان «خوانده‌شده» می‌شوند.</item>
+    </plurals>
     <string name="delete_chats_confirm">%d گفتگو روی گوشی اندروید حذف شوند؟</string>
     <string name="recents_selected">%d انتخاب شده</string>
     <string name="select_all">انتخاب همه</string>

@@ -69,6 +69,13 @@ final class AppModel {
         #endif
     }()
     @PerceptionIgnored let link: TetherLink
+    /// The Android phone's contacts in this iPhone's Contacts (Link › Numbers in other apps; off by default).
+    @PerceptionIgnored lazy var contactsMirror: ContactsMirror = {
+        let m = ContactsMirror()
+        m.onStatus = { [weak self] in self?.contactsMirrorStatus = self?.contactsMirror.status }
+        return m
+    }()
+    var contactsMirrorStatus: String?
     @PerceptionIgnored private let store = SnapshotStore()
     /// Extensions (protocol §7, docs/EXTENDING.md): registered in `registerExtensions`; messages reach them only from
     /// the fallback of `received`, after every core type.
@@ -124,6 +131,12 @@ final class AppModel {
     /// Phone section (Link tab): the last carrier-code answer, whether the Android phone is ringing for "find my phone", errors.
     var ussdResult: UssdResult?
     var ussdPending = false
+    /// The carrier-code conversation in the USSD sheet: what was sent and each answer, oldest first.
+    var ussdLines: [UssdLine] = []
+    /// The carrier's menu is open on the Android phone and waits for a reply (`ussd.result` with `session`).
+    var ussdSessionOpen = false
+    /// The USSD sheet is shown (from the Keypad or Link › Phone tools).
+    var showUssd = false
     var finding = false
     var phoneToolError: String?
     var syncing = false
@@ -392,6 +405,7 @@ final class AppModel {
     }
 
     private func rebuildIndex() {
+        if !AppModel.runningTests { contactsMirror.contactsChanged(data.contacts) }
         var n: [String: String] = [:], p: [String: String] = [:]
         for c in data.contacts {
             for ph in c.phones {
@@ -430,6 +444,7 @@ final class AppModel {
         pendingIds = SyncIds(sms: [], calls: []); incomingContacts = []; contactsPageStart = true
         smsIndex = [:]; pendingSms = [:]; incrementalSync = false
         net = nil; netPending = nil; ussdResult = nil; ussdPending = false; finding = false; phoneToolError = nil
+        ussdLines = []; ussdSessionOpen = false; showUssd = false
         lastError = nil; selftest = nil; syncing = false; openThread = nil
         importTimeout?.cancel(); contactImport = nil
         extensions.linkDown(); extensionPort.isUp = false; extensionLine = nil
@@ -645,14 +660,79 @@ final class AppModel {
             return
         }
         ussdPending = true; ussdResult = nil
+        ussdLines.append(UssdLine(fromMe: true, text: code))
+        #if DEBUG
+        if AppModel.demoLinked { demoUssd(code); return }
+        #endif
         send(MsgType.ussdSend, UssdSend(code: code, sub: sub), expectReply: true)
+        ussdTimeout()
+    }
+
+    /// A carrier code from the Keypad or Phone tools: the USSD sheet opens with a fresh conversation, then it is sent.
+    func startUssd(_ code: String, sub: Int?) {
+        if ussdSessionOpen { cancelUssd() }
+        ussdLines = []; ussdResult = nil
+        showUssd = true
+        sendUssd(code, sub: sub)
+    }
+
+    /// A choice typed into the carrier's open menu (digits, *, #, +; at most 40).
+    func replyUssd(_ text: String) {
+        let text = text.trimmingCharacters(in: .whitespaces)
+        guard ussdSessionOpen, !ussdPending, linkState.isConnected, UssdLine.isReply(text) else { return }
+        ussdPending = true
+        ussdLines.append(UssdLine(fromMe: true, text: text))
+        #if DEBUG
+        if AppModel.demoLinked { demoUssd(text); return }
+        #endif
+        send(MsgType.ussdReply, UssdReply(text: text), expectReply: true)
+        ussdTimeout()
+    }
+
+    /// Closes the carrier's open menu on the Android phone (the sheet's Cancel, or closing the sheet).
+    func cancelUssd() {
+        if ussdSessionOpen && linkState.isConnected && !AppModel.demoLinked { send(MsgType.ussdCancel, Empty()) }
+        ussdSessionOpen = false
+    }
+
+    /// The sheet closed: an open menu is closed too, so the Android phone does not keep it waiting.
+    func closeUssd() {
+        cancelUssd()
+        showUssd = false
+    }
+
+    private func ussdTimeout() {
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(40))
             guard let self, self.ussdPending else { return }
-            self.ussdPending = false
-            self.ussdResult = UssdResult(ok: false, text: nil, err: String(localized: "The Android phone did not answer."))
+            self.receivedUssd(UssdResult(ok: false, text: nil, err: String(localized: "The Android phone did not answer.")))
         }
     }
+
+    /// An answer from the carrier (or the reason there is none): into the conversation, and whether a menu stays open.
+    func receivedUssd(_ r: UssdResult) {
+        ussdResult = r
+        ussdPending = false
+        ussdLines.append(UssdLine(fromMe: false, text: r.ok ? (r.text ?? "") : (r.err ?? String(localized: "No answer")), failed: !r.ok))
+        ussdSessionOpen = r.ok && r.session == true
+    }
+
+    #if DEBUG
+    /// Demo mode: a carrier menu without an Android phone (screenshots, UI tests): a code opens a menu, "1" ends it.
+    private func demoUssd(_ input: String) {
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(400))
+            guard let self else { return }
+            if input == "1" {
+                self.receivedUssd(UssdResult(ok: true, text: "Your balance is 12.40. Valid until 30 Dec.", session: false))
+            } else if UssdCode.isValid(input) {
+                self.receivedUssd(UssdResult(ok: true, text: "1. Balance\n2. Internet packages\n3. Offers", session: true))
+            } else {
+                self.receivedUssd(UssdResult(ok: true, text: "Unknown choice. 1. Balance", session: true))
+            }
+        }
+    }
+    #endif
 
     func setFinding(_ on: Bool) {
         guard linkState.isConnected else { return }
@@ -878,6 +958,8 @@ final class AppModel {
                 else { calls.dialAccepted() }
             case MsgType.audioStart:
                 audio.configure(try Control.body(AudioStart.self, from: payload))
+            case MsgType.audioUplink:
+                audio.setPhoneTakesUplink(try Control.body(AudioUplink.self, from: payload).on)
             case MsgType.audioStop:
                 audio.remoteStopped()
             case MsgType.audioStats:
@@ -894,8 +976,7 @@ final class AppModel {
                 // (A state pushed because the other client flipped a switch must not clear our own pending one.)
                 if h.re != nil { netPending = nil }
             case MsgType.ussdResult:
-                ussdResult = try Control.body(UssdResult.self, from: payload)
-                ussdPending = false
+                receivedUssd(try Control.body(UssdResult.self, from: payload))
             case MsgType.phoneFinding:
                 let f = try Control.body(PhoneFinding.self, from: payload)
                 finding = f.on

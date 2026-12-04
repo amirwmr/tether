@@ -17,30 +17,51 @@ class UplinkGate(private val log: (String) -> Unit) {
     enum class Admit { HOLD, OPENED, SEND }
 
     @Volatile private var wanted = false
+    /** The SIM phone puts this phone's voice into the call (`audio.uplink`; on until it says otherwise). */
+    @Volatile private var phoneTakes = true
     private var open = false
+    private var lastWanted = false
     private var heldBack = 0
 
     /** Main thread: the rule's current answer. */
     fun set(on: Boolean) { wanted = on }
 
+    /**
+     * `audio.uplink` from the SIM phone: false when no inject method opened there (its own microphone carries the call),
+     * so nothing is sent until it says true or the next `audio.start` ([phoneTakesAgain]).
+     */
+    fun phone(on: Boolean) {
+        if (on == phoneTakes) return
+        phoneTakes = on
+        log(if (on) "call audio: the SIM phone takes this phone's voice again: microphone sent"
+            else "call audio: the SIM phone cannot put this phone's voice into the call (its own microphone carries it): microphone not sent")
+    }
+
+    /** A new `audio.start`: the SIM phone takes the uplink until it says otherwise. */
+    fun phoneTakesAgain() { phoneTakes = true }
+
     /** For a problem report: whether the call wants the uplink, and whether it flows. */
     val isWanted get() = wanted
     val isOpen get() = open
+    val phoneTakesUplink get() = phoneTakes
 
     /** Recorder thread, once per captured 20 ms frame. */
     fun admit(): Admit {
-        val w = wanted
-        var opened = false
-        if (w != open) {
-            open = w
-            if (w) { log("call audio: uplink open ($heldBack frames held back before the call connected)"); heldBack = 0; opened = true }
+        val want = wanted
+        // The log follows the call (connected or not); whether frames go out also needs the SIM phone to take them.
+        if (want != lastWanted) {
+            lastWanted = want
+            if (want) { log("call audio: uplink open ($heldBack frames held back before the call connected)"); heldBack = 0 }
         }
-        if (!open) { heldBack++; return Admit.HOLD }
+        val w = want && phoneTakes
+        var opened = false
+        if (w != open) { open = w; opened = w }
+        if (!open) { if (!want) heldBack++; return Admit.HOLD }
         return if (opened) Admit.OPENED else Admit.SEND
     }
 
-    /** A new call: closed, nothing held back. */
-    fun reset() { wanted = false; open = false; heldBack = 0 }
+    /** A new call: closed, nothing held back, the SIM phone assumed to take the uplink. */
+    fun reset() { wanted = false; open = false; lastWanted = false; heldBack = 0; phoneTakes = true }
 }
 
 /** What is wrong with this phone's microphone in a call (null: nothing known). */

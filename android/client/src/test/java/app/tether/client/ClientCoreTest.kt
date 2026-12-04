@@ -28,6 +28,7 @@ class ClientCoreTest {
         override fun configure(codec: String, rate: Int, bitrate: Int) { events += "start $codec $rate $bitrate" }
         override fun remoteStopped() { events += "stop" }
         override fun frame(f: AudioFrame) { frames += f.seq }
+        override fun remoteUplink(on: Boolean) { events += "uplink $on" }
     }
 
     private val link = ClientStateTest.FakeLink()
@@ -52,6 +53,15 @@ class ClientCoreTest {
         core.audio(AudioFrame(AudioFrame.OPUS, 7, ByteArray(10)))
         assertEquals(listOf(7), audio.frames)
         assertNull("call audio is not the state's business", state.problem)
+    }
+
+    /** audio.uplink (#64): the SIM phone says whether it takes this phone's voice; a body without `on` means on. */
+    @Test fun audioUplinkReachesTheCallAudio() {
+        rx(T.AUDIO_UPLINK, JSONObject().put("on", false))
+        rx(T.AUDIO_UPLINK, JSONObject().put("on", true).put("future", 1))
+        rx(T.AUDIO_UPLINK, JSONObject())
+        assertEquals(listOf("uplink false", "uplink true", "uplink true"), audio.events)
+        assertNull(state.problem)
     }
 
     @Test fun aRefusedDialSaysWhyAndEndsTheDial() {

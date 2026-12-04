@@ -15,6 +15,8 @@ struct MessagesView: View {
     @State private var selection: Set<Int64> = []
     @State private var unreadOnly = false
     @State private var confirmDeleteSelected = false
+    /// "Read All" from the row at the top of the list: asks first (it marks the texts read on the Android phone too).
+    @State private var confirmReadAll = false
 
     private var selecting: Bool { editMode.isEditing }
     private var visibleConversations: [Conversation] {
@@ -73,6 +75,19 @@ struct MessagesView: View {
                         .accessibilityIdentifier("searchHit.\(m.id)")
                     }
                 } else {
+                    // Many unread texts (an SMS app's backlog): Read All in plain sight, not only in the Edit menu.
+                    if !selecting && model.unreadTotal > 0 {
+                        HStack {
+                            Label("\(model.unreadTotal) unread", systemImage: "envelope.badge")
+                                .font(.subheadline).foregroundStyle(.secondary)
+                                .accessibilityIdentifier("messages.unreadCount")
+                            Spacer()
+                            Button("Read All") { confirmReadAll = true }
+                                .buttonStyle(.borderless)
+                                .font(.subheadline.weight(.semibold))
+                                .accessibilityIdentifier("messages.readAllRow")
+                        }
+                    }
                     ForEach(visibleConversations) { c in
                         NavigationLink(value: c.thread) { ConversationRow(conversation: c) }
                             .accessibilityIdentifier("conversation.\(c.thread)")
@@ -102,6 +117,12 @@ struct MessagesView: View {
                 } else if unreadOnly && visibleConversations.isEmpty && search.isEmpty {
                     EmptyStateView("No Unread Messages", systemImage: "envelope.open")
                 }
+            }
+            .confirmationDialog("Mark all as read?", isPresented: $confirmReadAll, titleVisibility: .visible) {
+                Button("Read All") { model.markAllRead() }
+                    .accessibilityIdentifier("messages.readAllConfirm")
+            } message: {
+                Text("\(model.unreadTotal) unread messages will be marked as read here, on your Android phone and on your other devices.")
             }
             .confirmationDialog("\(selected.count) Selected", isPresented: $confirmDeleteSelected, titleVisibility: .visible) {
                 Button(selected.count == 1 ? LocalizedStringKey("Delete Conversation") : LocalizedStringKey("Delete \(selected.count) Conversations"),
@@ -275,6 +296,8 @@ struct ThreadView: View {
     /// Selecting messages (to delete, copy or forward several).
     @State private var selecting = false
     @State private var picked: Set<Int64> = []
+    /// How many of the newest messages are drawn ([ThreadWindow]); "Show earlier messages" adds more.
+    @State private var shownCount = ThreadWindow.page
     @State private var confirmDeletePicked = false
     @State private var selectingText: Sms?
     @State private var forwarding: ForwardDraft?
@@ -1241,4 +1264,11 @@ struct StarredView: View {
         .navigationTitle("Starred")
         .navigationBarTitleDisplayMode(.inline)
     }
+}
+
+/// Which messages of a conversation are drawn: the newest [page], and [page] more per "Show earlier messages".
+enum ThreadWindow {
+    static let page = 150
+    /// The range of rows (oldest first) to draw out of [count], given how many are [shown].
+    static func visible(_ count: Int, shown: Int) -> Range<Int> { max(0, count - max(shown, page))..<count }
 }

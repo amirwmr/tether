@@ -131,6 +131,7 @@ class CallAudio(private val send: (AudioFrame) -> Boolean, private val log: (Str
         this.codec?.release()
         this.codec = c
         lastSeq = -1
+        gate.phoneTakesAgain()
         log("audio start: ${c.name} @ ${c.rate} Hz")
         // A different rate needs a new player and recorder.
         if (running && c.rate != playRate) { stopLocked(); startLocked() }
@@ -140,6 +141,8 @@ class CallAudio(private val send: (AudioFrame) -> Boolean, private val log: (Str
     }
 
     override fun remoteStopped() = synchronized(lock) { codec?.release(); codec = null }
+
+    override fun remoteUplink(on: Boolean) = gate.phone(on)
 
     /** Call over: everything back to the start (the sequence number counts for a whole call only). */
     fun stop() = synchronized(lock) {

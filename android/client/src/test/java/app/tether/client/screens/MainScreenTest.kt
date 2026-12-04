@@ -125,6 +125,23 @@ class MainScreenTest {
         assertEquals("+10000000003", i!!.getStringExtra(ThreadActivity.EXTRA_ADDRESS))
     }
 
+    /** Read all beside the search field: only while something is unread, asked first, Cancel changes nothing. */
+    @Test fun readAllAsksThenMarksEveryConversationRead() {
+        tab(R.string.tab_messages)
+        val n = app.state.unreadTotal
+        assertTrue("the fixture has unread texts", n > 0)
+        tap(byDesc(a, s(R.string.read_all)))
+        alert()!!.getButton(AlertDialog.BUTTON_NEGATIVE).performClick(); Screens.idle()
+        assertEquals(n, app.state.unreadTotal)
+        tap(byDesc(a, s(R.string.read_all)))
+        val d = alert()!!
+        assertTrue(Screens.all(d.window!!.decorView).filterIsInstance<android.widget.TextView>().any { it.text.contains(n.toString()) })
+        d.getButton(AlertDialog.BUTTON_POSITIVE).performClick(); Screens.idle()
+        assertEquals(0, app.state.unreadTotal)
+        val button = Screens.byDesc(a.window.decorView, s(R.string.read_all))
+        assertTrue("the button goes once nothing is unread", button == null || !button.isShown)
+    }
+
     @Test fun messagesToolsOpenTheirScreens() {
         tab(R.string.tab_messages)
         tap(byDesc(a, s(R.string.starred_messages)))

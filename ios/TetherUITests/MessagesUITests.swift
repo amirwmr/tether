@@ -115,6 +115,43 @@ final class MessagesUITests: TetherUITestCase {
         wait(text("No Unread Messages"), "Read All left unread conversations")
     }
 
+    /// The unread row at the top of the list: Read All in plain sight, asked first, then nothing is unread and the row goes.
+    func testUnreadRowReadAllAsksThenMarksEverythingRead() {
+        launch()
+        openMessages()
+        // By its text: on iOS 26 the identifier also matched a row's "Mark Unread" action.
+        let unreadRow = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "^[0-9]+ unread$")).firstMatch
+        wait(unreadRow, "no unread row while conversations are unread")
+        tap(button("messages.readAllRow"))
+        // Dismissed (Cancel, or a tap outside on iOS 26+): everything stays unread.
+        dismissDialog(element("messages.readAllConfirm"))
+        XCTAssertTrue(unreadRow.exists, "Cancel marked them read")
+        tap(button("messages.readAllRow"))
+        tap(wait(element("messages.readAllConfirm"), "Read All did not ask"))
+        waitGone(unreadRow, "the unread row stayed after Read All")
+        tap(element("messages.edit"))
+        tap(button("Unread"))
+        wait(text("No Unread Messages"), "Read All left unread conversations")
+    }
+
+    /// A long conversation opens at its newest message, not on a blank screen past the end (owner, 2026-12-01).
+    func testALongConversationOpensAtItsNewestMessage() {
+        launch(["-TetherDemoLongThread"])
+        let newest = wait(text("The newest demo message"), "the long conversation did not open")
+        let transcript = element("thread.transcript")
+        XCTAssertTrue(newest.isHittable, "the newest message is not on screen")
+        // Its bubble sits in the transcript's lower half, with no empty screen below it.
+        XCTAssertGreaterThan(newest.frame.midY, transcript.frame.midY, "the newest message is not at the bottom")
+        XCTAssertLessThan(transcript.frame.maxY - newest.frame.maxY, 140, "blank space under the newest message")
+        // 300 messages: the newest are drawn, the rest behind "Show earlier messages".
+        XCTAssertTrue(element("thread.earlier").exists, "no Show earlier messages above the newest 150")
+        // Back and open it again: same.
+        goBack()
+        tap(scrollTo(conversation(7)))
+        let again = wait(text("The newest demo message"))
+        XCTAssertTrue(again.isHittable, "the newest message is not on screen the second time")
+    }
+
     func testConversationRowMenu() {
         launch()
         openMessages()
@@ -203,7 +240,7 @@ final class MessagesUITests: TetherUITestCase {
     func testOneTimeCodeCopyButton() {
         launch()
         openMessages()
-        tap(conversation(4))
+        tap(scrollTo(conversation(4)))   // below the unread row on smaller screens
         tap(button("Copy code 482913"))
         wait(text("Code 482913 copied"))
     }

@@ -324,6 +324,42 @@ final class AppModelSendTests: XCTestCase {
         sent.last(MsgType.ussdSend)!.body(is: #"{"code":"*125#"}"#)
     }
 
+    /// The carrier's menu (owner, 2026-12-01: *100# showed no options): the code, the menu, a reply into it, the
+    /// answer; Cancel / closing the sheet closes an open menu on the Android phone, never a finished one.
+    func testUssdMenuConversation() {
+        linkUp(m)
+        m.startUssd("*100#", sub: 2)
+        XCTAssertTrue(m.showUssd)
+        let u = sent.last(MsgType.ussdSend)!
+        u.body(is: #"{"code":"*100#","sub":2}"#)
+        feed(m, wireJSON(MsgType.ussdResult, #"{"ok":true,"text":"1 Balance\n2 Packages","session":true}"#, re: u.id))
+        XCTAssertTrue(m.ussdSessionOpen)
+        XCTAssertEqual(m.ussdLines.map(\.fromMe), [true, false])
+        XCTAssertEqual(m.ussdLines.last?.text, "1 Balance\n2 Packages")
+        m.replyUssd("abc")
+        XCTAssertTrue(sent.of(MsgType.ussdReply).isEmpty, "not a menu choice: never sent")
+        m.replyUssd(" 1 ")
+        let r = sent.last(MsgType.ussdReply)!
+        XCTAssertTrue(r.expectReply)
+        r.body(is: #"{"text":"1"}"#)
+        XCTAssertTrue(m.ussdPending)
+        m.replyUssd("2")
+        XCTAssertEqual(sent.of(MsgType.ussdReply).count, 1, "one reply at a time")
+        feed(m, wireJSON(MsgType.ussdResult, #"{"ok":true,"text":"Balance 12.40"}"#, re: r.id))
+        XCTAssertFalse(m.ussdSessionOpen, "the menu ended")
+        XCTAssertEqual(m.ussdLines.map(\.text), ["*100#", "1 Balance\n2 Packages", "1", "Balance 12.40"])
+        m.closeUssd()
+        XCTAssertFalse(m.showUssd)
+        XCTAssertTrue(sent.of(MsgType.ussdCancel).isEmpty, "a finished menu is not cancelled")
+        // A menu left open: closing the sheet closes it on the Android phone.
+        m.startUssd("*140#", sub: nil)
+        XCTAssertEqual(m.ussdLines.map(\.text), ["*140#"], "a new code starts a new conversation")
+        feed(m, wireJSON(MsgType.ussdResult, #"{"ok":true,"text":"1 Yes","session":true}"#, re: sent.last(MsgType.ussdSend)!.id))
+        m.closeUssd()
+        sent.last(MsgType.ussdCancel)!.body(is: "{}")
+        XCTAssertFalse(m.ussdSessionOpen)
+    }
+
     /// A refused code: the Android phone's reason is shown.
     func testUssdResultError() {
         feed(m, wireJSON(MsgType.ussdResult, #"{"ok":false,"err":"carrier refused"}"#))

@@ -190,6 +190,8 @@
 "The app was closed. Open it again to keep receiving calls and messages from your Android phone." = "THE APP WAS CLOSED. OPEN IT AGAIN TO KEEP RECEIVING CALLS AND MESSAGES FROM YOUR ANDROID PHONE.";
 "Phone tools" = "PHONE TOOLS";
 "Waiting for the carrier…" = "WAITING FOR THE CARRIER…";
+"Carrier code" = "CARRIER CODE";
+"Your choice" = "YOUR CHOICE";
 "No answer" = "NO ANSWER";
 "Find phone" = "FIND PHONE";
 "Ringer" = "RINGER";
@@ -325,6 +327,10 @@
 "All Messages" = "ALL MESSAGES";
 "Unread" = "UNREAD";
 "No Unread Messages" = "NO UNREAD MESSAGES";
+"Show earlier messages" = "SHOW EARLIER MESSAGES";
+"%lld unread" = "%lld UNREAD";
+"Mark all as read?" = "MARK ALL AS READ?";
+"%lld unread messages will be marked as read here, on your Android phone and on your other devices." = "%lld UNREAD MESSAGES WILL BE MARKED AS READ HERE, ON YOUR ANDROID PHONE AND ON YOUR OTHER DEVICES.";
 "Select All" = "SELECT ALL";
 "Deselect All" = "DESELECT ALL";
 "Read" = "READ";
@@ -366,3 +372,14 @@
 "Name or number" = "NAME OR NUMBER";
 "Recent" = "RECENT";
 "Earlier messages" = "EARLIER MESSAGES";
+"Carrier code" = "CARRIER CODE";
+"Your choice" = "YOUR CHOICE";
+"Copy contacts puts the Android phone's contacts in a \"REGISTER\" group in this iPhone's Contacts, kept up to date, so the Phone app, Siri and caller ID show their names; numbers already in your own contacts are left out. Switching it off deletes exactly those copies. Calls made here also appear in the Phone app's Recents; tapping one calls back through the Android phone. To call numbers you tap in other apps, choose this app in Settings › Apps › Default Apps › Calling (needs a paid Apple developer account), or use the \"Call with\" shortcut in the Shortcuts app." = "COPY CONTACTS PUTS THE ANDROID PHONE'S CONTACTS IN A \"REGISTER\" GROUP IN THIS IPHONE'S CONTACTS, KEPT UP TO DATE, SO THE PHONE APP, SIRI AND CALLER ID SHOW THEIR NAMES; NUMBERS ALREADY IN YOUR OWN CONTACTS ARE LEFT OUT. SWITCHING IT OFF DELETES EXACTLY THOSE COPIES. CALLS MADE HERE ALSO APPEAR IN THE PHONE APP'S RECENTS; TAPPING ONE CALLS BACK THROUGH THE ANDROID PHONE. TO CALL NUMBERS YOU TAP IN OTHER APPS, CHOOSE THIS APP IN SETTINGS › APPS › DEFAULT APPS › CALLING (NEEDS A PAID APPLE DEVELOPER ACCOUNT), OR USE THE \"CALL WITH\" SHORTCUT IN THE SHORTCUTS APP.";
+"Copy contacts to this iPhone" = "COPY CONTACTS TO THIS IPHONE";
+"%lld contacts from the Android phone in the REGISTER group" = "%lld CONTACTS FROM THE ANDROID PHONE IN THE REGISTER GROUP";
+"Could not copy contacts: %@" = "COULD NOT COPY CONTACTS: %@";
+"Contacts access was refused: allow it in Settings › REGISTER › Contacts." = "CONTACTS ACCESS WAS REFUSED: ALLOW IT IN SETTINGS › REGISTER › CONTACTS.";
+"Show earlier messages" = "SHOW EARLIER MESSAGES";
+"%lld unread" = "%lld UNREAD";
+"Mark all as read?" = "MARK ALL AS READ?";
+"%lld unread messages will be marked as read here, on your Android phone and on your other devices." = "%lld UNREAD MESSAGES WILL BE MARKED AS READ HERE, ON YOUR ANDROID PHONE AND ON YOUR OTHER DEVICES.";

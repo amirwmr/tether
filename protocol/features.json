@@ -189,6 +189,11 @@
       "client": [{"file": "android/client/src/test/java/app/tether/client/ClientCoreTest.kt", "tests": ["audioStartConfiguresTheCodecAndStopEndsIt"]}],
       "ios": [{"file": "ios/TetherTests/CallSignallingTests.swift", "tests": ["testAudioStartAndStop"]}]
     },
+    "audio.uplink": {
+      "android": [{"file": "android/app/src/test/java/app/tether/link/UplinkNoticeTest.kt", "tests": ["toldOnlyWhenItDiffersFromWhatTheClientAssumes", "readsTheInjectMethodOfTheStartInfo"]}],
+      "client": [{"file": "android/client/src/test/java/app/tether/client/ClientCoreTest.kt", "tests": ["audioUplinkReachesTheCallAudio"]}, {"file": "android/client/src/test/java/app/tether/client/MicrophoneTest.kt", "tests": ["nothingIsSentWhileTheSimPhoneDoesNotTakeTheUplink"]}],
+      "ios": [{"file": "ios/TetherTests/CallSignallingTests.swift", "tests": ["testAudioUplinkOffStopsTheMicrophoneUntilTheNextStart"]}]
+    },
     "audio.stats": {
       "client": [{"file": "android/client/src/test/java/app/tether/client/ClientMessagesTest.kt", "tests": ["phoneToolsAnswersThisClientDoesNotUseAreIgnored"]}],
       "ios": [{"file": "ios/TetherTests/AppModelReceivedTests.swift", "tests": ["testAudioStatsAndBadBodies", "testAudioStatsInTheLinkLog"]}]
@@ -247,11 +252,13 @@
     },
     "ussd.reply": {
       "android": [{"file": "android/app/src/test/java/app/tether/hub/HubToolsTest.kt", "tests": ["carrierCodesAreCheckedAndATestClientsAreNeverSent"]}],
-      "client": [{"file": "android/client/src/test/java/app/tether/client/UssdTest.kt", "tests": ["anOpenMenuIsAnsweredAndCancelledOnTheAndroidPhone"]}]
+      "client": [{"file": "android/client/src/test/java/app/tether/client/UssdTest.kt", "tests": ["anOpenMenuIsAnsweredAndCancelledOnTheAndroidPhone"]}],
+      "ios": [{"file": "ios/TetherTests/AppModelSendTests.swift", "tests": ["testUssdMenuConversation"]}]
     },
     "ussd.cancel": {
       "android": [{"file": "android/app/src/test/java/app/tether/hub/HubToolsTest.kt", "tests": ["carrierCodesAreCheckedAndATestClientsAreNeverSent"]}],
-      "client": [{"file": "android/client/src/test/java/app/tether/client/UssdTest.kt", "tests": ["anOpenMenuIsAnsweredAndCancelledOnTheAndroidPhone"]}]
+      "client": [{"file": "android/client/src/test/java/app/tether/client/UssdTest.kt", "tests": ["anOpenMenuIsAnsweredAndCancelledOnTheAndroidPhone"]}],
+      "ios": [{"file": "ios/TetherTests/AppModelSendTests.swift", "tests": ["testUssdMenuConversation"]}]
     },
     "phone.find": {
       "android": [{"file": "android/app/src/test/java/app/tether/hub/HubToolsTest.kt", "tests": ["findMyPhoneStopsAndATestClientNeverRingsIt"]}],

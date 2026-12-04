@@ -73,6 +73,45 @@ class MicrophoneTest {
         assertEquals(UplinkGate.Admit.HOLD, g.admit())
     }
 
+    /** audio.uplink false (#64): the SIM phone has no inject path, so the microphone is not sent at all. */
+    @Test fun nothingIsSentWhileTheSimPhoneDoesNotTakeTheUplink() {
+        val log = ArrayList<String>()
+        val g = UplinkGate { log += it }
+        g.set(true)
+        assertEquals(UplinkGate.Admit.OPENED, g.admit())
+        g.phone(false)
+        assertFalse(g.phoneTakesUplink)
+        repeat(4) { assertEquals(UplinkGate.Admit.HOLD, g.admit()) }
+        assertTrue(log.last(), log.last().contains("microphone not sent"))
+        // Said again: not logged again.
+        g.phone(false)
+        assertEquals(2, log.size)
+        // The phone found a method after all: afresh, without a second "uplink open" line.
+        g.phone(true)
+        assertEquals(UplinkGate.Admit.OPENED, g.admit())
+        assertEquals(UplinkGate.Admit.SEND, g.admit())
+        assertEquals(1, log.count { it.startsWith("call audio: uplink open") })
+        // A new audio.start (a relink) and a new call both assume the phone takes it.
+        g.phone(false)
+        assertEquals(UplinkGate.Admit.HOLD, g.admit())
+        g.phoneTakesAgain()
+        assertEquals(UplinkGate.Admit.OPENED, g.admit())
+        g.phone(false)
+        assertEquals(UplinkGate.Admit.HOLD, g.admit())
+        g.reset(); g.set(true)
+        assertEquals(UplinkGate.Admit.OPENED, g.admit())
+    }
+
+    @Test fun anOffPhoneDoesNotCountHeldBackFramesOfAConnectedCall() {
+        val log = ArrayList<String>()
+        val g = UplinkGate { log += it }
+        g.phone(false)
+        repeat(3) { g.admit() }          // dialing: held back
+        g.set(true)
+        repeat(5) { assertEquals(UplinkGate.Admit.HOLD, g.admit()) }   // connected, the phone takes nothing
+        assertEquals("call audio: uplink open (3 frames held back before the call connected)", log.first { it.startsWith("call audio: uplink open") })
+    }
+
     // ------------------------------------------------------------------ silent or refused microphone
 
     @Test fun silenceIsReportedOnceAfterSixSecondsAndTakenBackWhenSoundComes() {

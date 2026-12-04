@@ -66,6 +66,15 @@ public final class TetherLink: NSObject {
     private let ids = RequestIds()
     private var keepalive: DispatchSourceTimer?
     private var l2capTimer: DispatchWorkItem?
+    /// L2CAP open failed on this connection and the session runs over GATT: [L2capUpgrade] tries L2CAP again.
+    private var l2capOpenFailed = false
+    private var upgradeTries = 0
+    private var upgradeItem: DispatchWorkItem?
+    /// A call is up (ringing, dialing, active or held): the session is not restarted to try L2CAP again meanwhile.
+    private var callsUp = false
+    /// The app tells the link whether any call is up (after every call change), so it never restarts the session to
+    /// try L2CAP again during a call.
+    public func setCallsUp(_ up: Bool) { queue.async { self.callsUp = up } }
     private var audioBacklog = 0
     /// Round trip of the last keep-alive ping over the link, in ms (nil until one came back).
     public private(set) var lastRoundTripMs: Int?
@@ -262,6 +271,7 @@ public final class TetherLink: NSObject {
         keepalive?.cancel(); keepalive = nil
         setupWatchdog?.cancel(); setupWatchdog = nil
         l2capTimer?.cancel(); l2capTimer = nil
+        upgradeItem?.cancel(); upgradeItem = nil
         if let ch = channel {
             let i: InputStream? = ch.inputStream, o: OutputStream? = ch.outputStream
             i?.close(); o?.close()
@@ -301,6 +311,28 @@ public final class TetherLink: NSObject {
         restartsOnOpenConnection = 0
         disconnect(reason: reason)
         reconnectSoon()
+    }
+
+    /// Over GATT after a failed L2CAP open: restart the session on this connection later to try L2CAP again, never during
+    /// a call ([setCallsUp]); a busy moment waits for the next round without using up a try.
+    private func scheduleL2capUpgrade() {
+        guard let delay = L2capUpgrade.delay(afterTries: upgradeTries) else { return }
+        upgradeItem?.cancel()
+        let item = DispatchWorkItem { [weak self] in
+            guard let self, self.transport == "gatt", self.session != nil, let p = self.peripheral, p.state == .connected else { return }
+            guard !self.callsUp else { self.scheduleL2capUpgrade(); return }
+            self.upgradeTries += 1
+            let reason = "trying L2CAP again (this connection fell back to GATT after a failed L2CAP open; try \(self.upgradeTries))"
+            self.resetSession(reason: reason)
+            self.log("restarting the session on the open connection (\(reason))")
+            self.settingUp = true
+            self.state = .connecting
+            p.delegate = self
+            self.armSetupWatchdog()
+            p.discoverServices([TetherUUID.service])
+        }
+        upgradeItem = item
+        queue.asyncAfter(deadline: .now() + delay, execute: item)
     }
 
     /// Recent failures, to back off when setup keeps failing instead of looping.
@@ -471,6 +503,7 @@ public final class TetherLink: NSObject {
             sessionSince = Date()
             restartsOnOpenConnection = 0
             log("session up over \(transport)")
+            if transport == "l2cap" { l2capOpenFailed = false; upgradeTries = 0 } else if l2capOpenFailed { scheduleL2capUpgrade() }
             settingUp = false
             setupWatchdog?.cancel(); setupWatchdog = nil
             failures.removeAll()
@@ -594,6 +627,7 @@ extension TetherLink: CBCentralManagerDelegate {
         connectWatchdog?.cancel(); connectWatchdog = nil
         connectedThisAttempt = true
         central.stopScan()   // REGISTER: the scan started with the reconnect is not needed any more
+        l2capOpenFailed = false; upgradeTries = 0
         log("connected \(p.identifier)")
         cancelledByUs = nil
         state = .connecting
@@ -719,6 +753,7 @@ extension TetherLink: CBPeripheralDelegate {
     private func startGattFallback(_ why: String) {
         guard channel == nil, transport == "none", let p = peripheral, let tx = txChar, rxChar != nil else { return }
         log("GATT fallback: \(why)")
+        if L2capUpgrade.worthRetrying(why) { l2capOpenFailed = true }
         p.setNotifyValue(true, for: tx)
     }
 

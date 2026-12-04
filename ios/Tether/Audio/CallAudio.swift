@@ -192,6 +192,10 @@ final class CallAudio: @unchecked Sendable {
     private var uplinkOpen = false
     /// Frames not sent while the call was not connected yet (for the Link log).
     private var heldBack = 0
+    /// The Android phone puts this iPhone's voice into the call (`audio.uplink`; true after every `audio.start`). False:
+    /// no inject method opened there, its own microphone carries the call, so nothing is sent (#64: the frames only
+    /// took Bluetooth airtime from the downlink).
+    private var phoneTakesUplink = true
     /// Microphone check while connected (#14): samples captured, whether any was not digital silence, and whether the
     /// silence was reported. A refused microphone captures exact zeros without any error.
     private var micSamples = 0
@@ -208,6 +212,18 @@ final class CallAudio: @unchecked Sendable {
             if open { LinkJournal.shared.add("call audio: uplink open (\(self.heldBack) frames held back before the call connected)") }
         }
     }
+
+    /// `audio.uplink` from the Android phone: whether it takes this iPhone's voice into the call.
+    func setPhoneTakesUplink(_ on: Bool) {
+        q.async {
+            guard on != self.phoneTakesUplink else { return }
+            self.phoneTakesUplink = on
+            self.captureAcc.removeAll()
+            LinkJournal.shared.add(on ? "call audio: the Android phone takes this iPhone's voice again: microphone sent"
+                : "call audio: the Android phone cannot put this iPhone's voice into the call (its own microphone carries it): microphone not sent")
+        }
+    }
+    var phoneTakesUplinkForTests: Bool { q.sync { phoneTakesUplink } }
 
     /// The tone of a call that ended busy or failed (CallController keeps the call for CallEndTone.seconds meanwhile);
     /// nil stops it at once.
@@ -253,6 +269,7 @@ final class CallAudio: @unchecked Sendable {
     @MainActor func configure(_ start: AudioStart) {
         q.async {
             self.remote = start
+            self.phoneTakesUplink = true   // until the Android phone says otherwise for this stream
             self.coder = start.codec == "opus" ? (OpusCoder(rate: Double(start.rate), bitrate: start.bitrate ?? 32000) ?? PcmuCoder()) : PcmuCoder()
             self.lastSeq = nil
             if self.sessionActive {
@@ -292,7 +309,7 @@ final class CallAudio: @unchecked Sendable {
         q.async {
             self.unobserveSessionRoute(); self.stopLocked(); self.coder = nil; self.remote = nil; self.ringback = false; self.muted = false; self.seq = 0
             self.endTone = nil
-            self.uplinkOpen = false; self.heldBack = 0
+            self.uplinkOpen = false; self.heldBack = 0; self.phoneTakesUplink = true
             self.micSamples = 0; self.micHeard = false; self.micSilentReported = false
         }
     }
@@ -605,8 +622,8 @@ final class CallAudio: @unchecked Sendable {
         captureAcc.append(contentsOf: UnsafeBufferPointer(start: out.int16ChannelData![0], count: Int(out.frameLength)))
         let frame = Int(coder.rate / 50)
         if Self.echoTest { captureAcc.removeAll(); return }
-        if !uplinkOpen {
-            heldBack += captureAcc.count / frame
+        if !uplinkOpen || !phoneTakesUplink {
+            if !uplinkOpen { heldBack += captureAcc.count / frame }
             captureAcc.removeAll()
             return
         }

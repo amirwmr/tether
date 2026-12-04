@@ -18,6 +18,17 @@ enum ReconnectPolicy {
     }
 }
 
+/// A session that fell back to GATT because *opening* L2CAP failed (not because the phone has no L2CAP) tries L2CAP
+/// again on the same connection while no call is up (pure, for tests). On 2026-11-30 an open right after the Android
+/// app restarted failed ("No such L2CAP connection"); the link then stayed on GATT for 50 minutes and a call over it
+/// broke twice (`authFailed`), while L2CAP worked again on the next connection.
+enum L2capUpgrade {
+    /// Fallback reasons after which L2CAP may work later (the phone listens, the open just failed).
+    static func worthRetrying(_ why: String) -> Bool { why.hasPrefix("L2CAP open failed") || why.hasPrefix("L2CAP timeout") }
+    /// Wait before try [tries] (0-based) on this connection: 1, 2, 5 minutes, then no more.
+    static func delay(afterTries tries: Int) -> TimeInterval? { [60, 120, 300].indices.contains(tries) ? [60, 120, 300][tries] : nil }
+}
+
 /// What `TetherLink.startIfReady` does with the peripheral it holds (pure, without CoreBluetooth, for tests).
 enum LinkStart {
     /// The held peripheral's connection state (`none`: the link holds no peripheral).

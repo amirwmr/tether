@@ -119,6 +119,20 @@ object UssdScreen {
     private fun unescape(s: String) = s.replace("&#10;", "\n").replace("&quot;", "\"").replace("&apos;", "'")
         .replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
 
+    /**
+     * Dialogs of the phone service (USSD answers and menus) that are open, from `dumpsys window windows`: 0.1 s, where a
+     * screen dump takes about 3 s. Open is `mViewVisibility=0x0`; a dialog stays open, hidden, while the screen is off.
+     */
+    fun openPhoneDialogs(dumpsys: String): Int {
+        var count = 0
+        var inPhone = false
+        for (line in dumpsys.lineSequence()) {
+            if (line.trimStart().startsWith("Window #")) inPhone = line.contains(" u0 com.android.phone}")
+            else if (inPhone && line.contains("mViewVisibility=0x0")) { count++; inPhone = false }
+        }
+        return count
+    }
+
     /** A reply typed into a menu: digits, * # + only (it goes through `input text`). */
     fun validReply(t: String) = Regex("^[0-9*#+]{1,40}$").matches(t)
 }
@@ -132,6 +146,23 @@ object UssdScreen {
  */
 class UssdDialer(private val app: TetherApp) {
     private val tmp = "/data/local/tmp/tether_ussd.xml"
+
+    /**
+     * Keeps the screen on while the carrier's menu waits for the client's reply: on a locked Samsung the screen went off
+     * 10 s after the menu showed, and Android cancelled the menu with it (owner's A54, 2026-12-01, `*1#`). At most
+     * [MENU_SCREEN_MS]; released as soon as the menu ends or is cancelled.
+     */
+    private var screen: android.os.PowerManager.WakeLock? = null
+
+    @Suppress("DEPRECATION")   // the only way to keep the display (not just the CPU) on from a service
+    @Synchronized private fun holdScreen(on: Boolean) {
+        screen?.let { if (it.isHeld) it.release() }
+        screen = null
+        if (!on) return
+        val pm = app.getSystemService(android.os.PowerManager::class.java)
+        screen = pm.newWakeLock(android.os.PowerManager.SCREEN_DIM_WAKE_LOCK or android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP,
+            "tether:ussd-menu").apply { setReferenceCounted(false); acquire(MENU_SCREEN_MS) }
+    }
 
     /** Whether Tether's adb can drive the phone's USSD dialog now. */
     fun available(): Boolean = runCatching { Adb.get(app).ensureConnected() }.getOrDefault(false)
@@ -161,7 +192,9 @@ class UssdDialer(private val app: TetherApp) {
     fun dial(code: String, sub: Int?): JSONObject {
         if (!UssdCode.valid(code)) return JSONObject().put("ok", false).put("err", "Not a carrier code (like *123#)")
         return try {
-            closeOpenDialog()   // a dialog left from before (an answer nobody closed) would be read as this answer
+            // Dialogs left from before (an answer nobody closed, a menu that timed out) would be read as this answer:
+            // closed first, all of them, but only when the window list says one is open (it costs no screen dump).
+            repeat(3) { if (UssdScreen.openPhoneDialogs(sh("dumpsys window windows")) > 0) closeOpenDialog() }
             val extras = android.os.Bundle()
             app.sims.accountFor(sub)?.let { extras.putParcelable(android.telecom.TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, it) }
             app.getSystemService(android.telecom.TelecomManager::class.java)
@@ -190,7 +223,10 @@ class UssdDialer(private val app: TetherApp) {
     }
 
     /** Closes an open menu (Cancel, else Back). */
-    fun cancel() { runCatching { UssdScreen.centre(dumpUntil(4) { UssdScreen.centre(it, "button2") != null }, "button2")?.let(::tap) ?: sh("input keyevent KEYCODE_BACK") } }
+    fun cancel() {
+        holdScreen(false)
+        runCatching { UssdScreen.centre(dumpUntil(4) { UssdScreen.centre(it, "button2") != null }, "button2")?.let(::tap) ?: sh("input keyevent KEYCODE_BACK") }
+    }
 
     /** A USSD dialog still on the screen (a final answer, an error): closed with OK, else Back. */
     private fun closeOpenDialog() {
@@ -211,13 +247,20 @@ class UssdDialer(private val app: TetherApp) {
             Thread.sleep(300)
             val xml = dump()
             val text = watch.see(xml) ?: continue
-            if (UssdScreen.waitsForReply(xml)) return JSONObject().put("ok", true).put("text", text).put("session", true)
+            if (UssdScreen.waitsForReply(xml)) { holdScreen(true); return JSONObject().put("ok", true).put("text", text).put("session", true) }
+            holdScreen(false)
             UssdScreen.centre(xml, "button1")?.let(::tap) ?: sh("input keyevent KEYCODE_BACK")
             return JSONObject().put("ok", true).put("text", text)
         }
+        holdScreen(false)
         if (watch.last.isNotEmpty()) return JSONObject().put("ok", true).put("text", watch.last)
         runCatching { closeOpenDialog() }
         return JSONObject().put("ok", false).put("err", "The carrier did not answer in 25 seconds")
+    }
+
+    companion object {
+        /** How long the screen is held on for one open menu (carrier menus time out sooner). */
+        const val MENU_SCREEN_MS = 120_000L
     }
 }
 
@@ -240,6 +283,9 @@ class AnswerWatch(private val previous: String?, private val typed: String?) {
             redrawn = true
         }
         if (text == null) return null
+        // A dialog with its OK / Send button is drawn in full (the "running…" progress dialog has none): no second read,
+        // which took another ~3 s every time (owner, 2026-12-01: "very slow").
+        if (UssdScreen.centre(xml, "button1") != null) return text
         if (text == last) return text
         last = text
         return null

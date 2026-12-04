@@ -50,28 +50,53 @@ class UssdScreenTest {
         assertNull("the reply still in its field: the old dialog", w.see(menu("1. Balance&#10;2. Packages", "9")))
         assertNull(w.see(menu("1. Balance&#10;2. Packages", "9")))
         assertNull("gone while the carrier answers", w.see("<hierarchy>$launcher</hierarchy>"))
-        assertNull(w.see(menu("1. Balance&#10;2. Packages")))
-        assertEquals("1. Balance\n2. Packages", w.see(menu("1. Balance&#10;2. Packages")))
+        assertEquals("drawn with its Send button: the answer at once", "1. Balance\n2. Packages", w.see(menu("1. Balance&#10;2. Packages")))
         assertEquals("9", UssdScreen.field(menu("1. Balance&#10;2. Packages", "9")))
     }
 
     @Test fun theSameMenuRedrawnInPlaceWithAnEmptyFieldIsTheAnswer() {
         val w = AnswerWatch("1. Balance", "9")
         assertNull(w.see(menu("1. Balance", "9")))
-        assertNull(w.see(menu("1. Balance")))
         assertEquals("1. Balance", w.see(menu("1. Balance")))
     }
 
     @Test fun aNewMenuAfterAReplyIsTheAnswer() {
         val w = AnswerWatch("1. Balance", "2")
-        assertNull(w.see(menu("1. Daily&#10;2. Weekly")))
         assertEquals("1. Daily\n2. Weekly", w.see(menu("1. Daily&#10;2. Weekly")))
     }
 
     @Test fun afterACodeAnyStableTextIsTheAnswer() {
         val w = AnswerWatch(null, null)
         assertNull(w.see("<hierarchy>$launcher</hierarchy>"))
-        assertNull(w.see(menu("Your balance: 5")))
         assertEquals("Your balance: 5", w.see(menu("Your balance: 5")))
+    }
+
+    /** Without its button (still drawing, or the "running…" progress dialog) a text must read the same twice. */
+    @Test fun aDialogWithoutItsButtonNeedsTwoSameReads() {
+        val running = "<hierarchy>" + n("android.widget.TextView", "USSD code running…", "android:id/message") + "</hierarchy>"
+        val w = AnswerWatch(null, null)
+        assertNull(w.see(running))
+        assertEquals("USSD code running…", w.see(running))
+        val v = AnswerWatch(null, null)
+        assertNull(v.see(running))
+        assertEquals("the real answer, once drawn with OK", "Balance 3", v.see(menu("Balance 3")))
+    }
+
+    /** The phone service's open dialogs from `dumpsys window windows`, hidden or not (0.1 s instead of a 3 s dump). */
+    @Test fun openPhoneDialogsAreCountedFromTheWindowList() {
+        val dumpsys = """
+          Window #5 Window{1a u0 com.android.systemui}:
+            mViewVisibility=0x0 mHaveFrame=true
+          Window #6 Window{41e6c8d u0 com.android.phone}:
+            mAttrs={(0,0)(wrapxwrap) ty=KEYGUARD_DIALOG}
+            mViewVisibility=0x0 mHaveFrame=true mObscured=false
+            mPolicyVisibility=false
+          Window #9 Window{77 u0 com.android.phone}:
+            mViewVisibility=0x8 mHaveFrame=true
+          Window #12 Window{fb1bfb0 u0 com.android.phone}:
+            mViewVisibility=0x0 mHaveFrame=true
+        """.trimIndent()
+        assertEquals(2, UssdScreen.openPhoneDialogs(dumpsys))
+        assertEquals(0, UssdScreen.openPhoneDialogs("  Window #5 Window{1a u0 com.android.systemui}:\n    mViewVisibility=0x0"))
     }
 }

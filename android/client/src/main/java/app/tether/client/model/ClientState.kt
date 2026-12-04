@@ -161,9 +161,19 @@ class ClientState(private val link: LinkPort, private val fx: Effects) {
 
     // ------------------------------------------------------------------ read state
 
-    fun markRead(thread: Long) {
+    fun markRead(thread: Long) { if (markReadNoSave(thread)) persist() }
+
+    /** Every unread conversation, as if each had been opened; saved once (an SMS app's backlog can be hundreds). */
+    fun markAllRead() {
+        var any = false
+        for (c in conversations.filter { it.unread > 0 }) any = markReadNoSave(c.thread) || any
+        if (any) persist()
+    }
+
+    /** True when something changed (to be saved). */
+    private fun markReadNoSave(thread: Long): Boolean {
         val newest = sms.filter { it.thread == thread }.maxOfOrNull { it.id } ?: 0
-        if ((readUpTo[thread] ?: 0) >= newest) return
+        if ((readUpTo[thread] ?: 0) >= newest) return false
         readUpTo[thread] = newest
         // Read here means read everywhere: the Android phone and the other devices follow.
         if (newest > 0) {
@@ -171,7 +181,7 @@ class ClientState(private val link: LinkPort, private val fx: Effects) {
             else pendingRead[thread] = newest
         }
         fx.clearSms(thread)
-        persist()
+        return true
     }
 
     // ------------------------------------------------------------------ delete, mute, block

@@ -44,6 +44,7 @@ public enum MsgType {
     public static let callHold = "call.hold", callMute = "call.mute", callDtmf = "call.dtmf"
     public static let callDial = "call.dial", callDialed = "call.dialed", callTake = "call.take"
     public static let audioStart = "audio.start", audioStop = "audio.stop", audioStats = "audio.stats", audioSet = "audio.set"
+    public static let audioUplink = "audio.uplink"
     public static let selftest = "selftest", selftestResult = "selftest.result"
     public static let netGet = "net.get", netSet = "net.set", netState = "net.state"
     public static let smsDelete = "sms.delete", smsDeleted = "sms.deleted", callsDelete = "calls.delete", callsDeleted = "calls.deleted"
@@ -382,6 +383,14 @@ public struct AudioStart: Codable, Equatable, Sendable {
     public init(codec: String, rate: Int, ms: Int, up: Bool, bitrate: Int? = nil) {
         self.codec = codec; self.rate = rate; self.ms = ms; self.up = up; self.bitrate = bitrate
     }
+}
+
+/// Whether the Android phone puts the client's voice into the current call (`audio.uplink`). `false`: no inject
+/// method opened there, its own microphone carries the call, so the client sends no audio frames (they would only use
+/// Bluetooth airtime the downlink needs) until `on: true` or the next `audio.start`.
+public struct AudioUplink: Codable, Equatable, Sendable {
+    public var on: Bool
+    public init(on: Bool) { self.on = on }
 }
 
 /// The Android phone's half of a call's audio statistics, sent after `audio.stop` (shown in the Link log).

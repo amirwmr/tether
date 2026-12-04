@@ -59,6 +59,19 @@ extension AppModel {
             + unknown.enumerated().map { CallEntry(id: Int64(10 + $0.offset), num: $0.element, date: now - Int64(5 + $0.offset) * 3_600_000, dur: 30, type: 2, sub: 3) }
         sms.append(Sms(id: id, thread: 6, addr: "+10000000003", body: "Demo message from an unknown number", date: now - 30 * 60_000, box: 1, read: true, sub: 3))
         id += 1
+        // -TetherDemoLongThread: a long conversation with bubbles of very different heights (thread 7), opened at once.
+        // Opening such a thread showed a blank screen until scrolled up (the bottom came from estimated row heights).
+        if args.contains("-TetherDemoLongThread") {
+            for k in 0..<300 {
+                // The last ones are very long (bank statements, forwarded texts): each taller than the screen.
+                let body = k >= 288 ? String(repeating: "A very long demo text with many lines.\n\n", count: 25)
+                    : k % 7 == 0 ? String(repeating: "A long demo line that wraps over several rows. ", count: 1 + k % 9)
+                    : k % 3 == 0 ? "OK" : "Demo message \(k + 1)"
+                sms.append(Sms(id: id, thread: 7, addr: "+10000000004", body: k == 299 ? "The newest demo message" : body,
+                               date: now - Int64(300 - k) * 3_600_000, box: k % 2 == 0 ? 1 : 2, read: true, sub: 3))
+                id += 1
+            }
+        }
         injectDemo(sms: sms, contacts: contacts, recents: recents,
                    status: StatusBody(device: "Android phone", battery: 82, charging: false,
                                       sims: [SimInfo(slot: 0, sub: 3, name: "Personal", carrier: "Carrier A", signal: 4, net: "LTE", service: "in"),
@@ -74,7 +87,8 @@ extension AppModel {
         // -TetherDemoMessages opens the Messages tab, -TetherDemoThread the first conversation,
         // -TetherDemoNotify posts a sample SMS notification.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) {   // after the root view has picked its first tab
-            if args.contains("-TetherDemoRich") { Router.shared.open(thread: 5) }
+            if args.contains("-TetherDemoLongThread") { Router.shared.open(thread: 7) }
+            else if args.contains("-TetherDemoRich") { Router.shared.open(thread: 5) }
             else if args.contains("-TetherDemoThread") { Router.shared.open(thread: 1) }
             else if args.contains("-TetherDemoMessages") { Router.shared.tab = .messages }
             else if args.contains("-TetherDemoContacts") { Router.shared.tab = .contacts }

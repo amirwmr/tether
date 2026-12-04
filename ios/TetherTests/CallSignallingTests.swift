@@ -224,4 +224,22 @@ final class CallSignallingTests: XCTestCase {
         XCTAssertNil(a.start)
         XCTAssertNil(a.codec)
     }
+
+    /// audio.uplink (#64): the Android phone has no inject path, so the iPhone stops sending its microphone; the next
+    /// audio.start (a relink, a new call) assumes it takes the voice again.
+    func testAudioUplinkOffStopsTheMicrophoneUntilTheNextStart() {
+        feed(m, wireJSON(MsgType.audioStart, #"{"codec":"opus","rate":16000,"ms":20,"up":true,"bitrate":24000}"#))
+        XCTAssertTrue(m.audio.phoneTakesUplinkForTests)
+        feed(m, wireJSON(MsgType.audioUplink, #"{"on":false}"#))
+        XCTAssertFalse(m.audio.phoneTakesUplinkForTests)
+        feed(m, wireJSON(MsgType.audioUplink, #"{"on":true,"future":1}"#))
+        XCTAssertTrue(m.audio.phoneTakesUplinkForTests)
+        feed(m, wireJSON(MsgType.audioUplink, #"{"on":false}"#))
+        feed(m, wireJSON(MsgType.audioStart, #"{"codec":"opus","rate":16000,"ms":20,"up":true}"#))
+        XCTAssertTrue(m.audio.phoneTakesUplinkForTests)
+        // A body without `on` is refused, nothing changes.
+        feed(m, wireJSON(MsgType.audioUplink, "{}"))
+        XCTAssertTrue(m.audio.phoneTakesUplinkForTests)
+        feed(m, wireJSON(MsgType.audioStop, "{}"))
+    }
 }

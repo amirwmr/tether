@@ -53,6 +53,9 @@ class TelecomBridge(private val app: ClientApp) : CallSink {
             tm.registerPhoneAccount(PhoneAccount.builder(account, app.getString(R.string.app_name))
                 .setCapabilities(PhoneAccount.CAPABILITY_SELF_MANAGED)
                 .setSupportedUriSchemes(listOf(PhoneAccount.SCHEME_TEL))
+                // Android 11+: the calls go into the phone's call log like a SIM's (the iPhone's do into its Recents).
+                .apply { if (android.os.Build.VERSION.SDK_INT >= 30) setExtras(android.os.Bundle().apply {
+                    putBoolean(PhoneAccount.EXTRA_LOG_SELF_MANAGED_CALLS, true) }) }
                 .build())
         }.onFailure { app.journal.add("phone account not registered: ${it.message}") }
         syncPhoneAccounts()

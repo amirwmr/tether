@@ -97,4 +97,24 @@ final class PhoneUITests: TetherUITestCase {
         tap(element("key.1"))
         XCTAssertFalse(element("keypad.call").isEnabled, "the call button is on without the Android phone")
     }
+
+    /// A carrier code on the Keypad opens the USSD sheet, not a call: the carrier's menu, a reply, the answer (demo).
+    func testKeypadCarrierCodeOpensTheMenuAndARepliesGoIn() {
+        launch()
+        openTab("Keypad")
+        for k in ["*", "1", "0", "0", "#"] { tap(element("key.\(k)")) }
+        tap(element("keypad.call"))
+        wait(app.navigationBars["Carrier code"], "a carrier code did not open the USSD sheet")
+        XCTAssertFalse(element("incall.end").exists, "a carrier code started a call")
+        let menu = wait(element("ussd.answer"), "no answer from the carrier")
+        XCTAssertTrue(menu.label.contains("Balance"), menu.label)
+        let field = wait(element("ussd.reply"), "no reply field while the menu is open")
+        tap(field)
+        field.typeText("1")
+        tap(element("ussd.send"))
+        wait(text("Your balance is 12.40. Valid until 30 Dec."), "the reply's answer did not show")
+        waitGone(element("ussd.reply"), "the reply field stayed after the menu ended")
+        tap(element("ussd.done"))
+        waitGone(app.navigationBars["Carrier code"])
+    }
 }

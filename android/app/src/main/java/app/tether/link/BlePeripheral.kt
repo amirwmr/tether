@@ -60,6 +60,8 @@ class BlePeripheral(private val ctx: Context, private val onTransport: (Transpor
     val linkPhy = ConcurrentHashMap<String, String>()
     @Volatile var psm = 0; private set
     @Volatile var running = false; private set
+    /** One more on every stop(): an L2CAP reopen still waiting from before a Bluetooth off / on gives up. */
+    @Volatile private var generation = 0
     @Volatile var advertising = false; private set
 
     val enabled get() = adapter?.isEnabled == true
@@ -81,6 +83,7 @@ class BlePeripheral(private val ctx: Context, private val onTransport: (Transpor
 
     @Synchronized fun stop() {
         running = false
+        generation++
         advertising = false
         runCatching { adapter?.bluetoothLeAdvertiser?.stopAdvertisingSet(advCallback) }   // also a pending start's set
         startPending = false
@@ -112,13 +115,36 @@ class BlePeripheral(private val ctx: Context, private val onTransport: (Transpor
                         // link would wait for the L2CAP timeout and fall back to GATT.
                         Log.w(TAG, "l2cap accept failed: ${e.message}; reopening the listener")
                         LinkLog.add("L2CAP listener failed; reopening")
-                        Thread.sleep(1000)
-                        if (running) runCatching { startL2cap() }.onFailure { LinkLog.add("L2CAP reopen failed: ${it.message}") }
+                        runCatching { ss.close() }
+                        reopenL2cap()
                     }
                     break
                 }
             }
         }, "l2cap-accept").start()
+    }
+
+    /**
+     * Opens a new L2CAP listener after the old one died, retrying ([L2capReopen.delayMs]) while the peripheral runs: one
+     * try used to leave L2CAP closed until the service restarted when it failed (SM-A720F, LineageOS 14, #61). Until it
+     * is back the PSM reads empty, so clients link over GATT at once instead of waiting for the L2CAP timeout.
+     */
+    @android.annotation.TargetApi(29)
+    private fun reopenL2cap() {
+        psm = 0
+        val gen = generation
+        var attempt = 0
+        while (running && gen == generation) {
+            Thread.sleep(L2capReopen.delayMs(attempt))
+            val error = runCatching {
+                synchronized(this) { if (!running || gen != generation) return; startL2cap() }
+            }.exceptionOrNull() ?: run {
+                if (attempt > 0) LinkLog.add("L2CAP listener open again after ${attempt + 1} tries")
+                return
+            }
+            if (L2capReopen.logs(attempt)) LinkLog.add("L2CAP reopen failed (try ${attempt + 1}): ${error.message}; trying again")
+            attempt++
+        }
     }
 
     private fun startGatt() {
@@ -514,4 +540,15 @@ class BlePeripheral(private val ctx: Context, private val onTransport: (Transpor
             gattPipes[device.address]?.notificationSent()
         }
     }
+}
+
+/** When to try again after the L2CAP listener could not be reopened, and which failures go to the link log. */
+internal object L2capReopen {
+    private val steps = longArrayOf(1_000, 2_000, 5_000, 10_000, 30_000)
+
+    /** Wait before try [attempt] (0-based): 1, 2, 5, 10, 30 s, then every 60 s. */
+    fun delayMs(attempt: Int): Long = steps.getOrElse(attempt) { 60_000 }
+
+    /** The first five failures, then every tenth: a phone whose listener never comes back logs ~1 line per 10 min. */
+    fun logs(attempt: Int): Boolean = attempt < 5 || attempt % 10 == 0
 }

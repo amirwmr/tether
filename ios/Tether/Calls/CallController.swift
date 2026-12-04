@@ -92,9 +92,9 @@ final class CallController: NSObject {
         config.maximumCallGroups = 2
         config.maximumCallsPerCallGroup = 1
         config.supportedHandleTypes = [.phoneNumber]
-        // The app has its own Recents synced from the Android phone; the Phone app's Recents are optional (a tap there
-        // comes back as an INStartCallIntent activity, see Router.continueActivity).
-        config.includesCallsInRecents = UserDefaults.standard.bool(forKey: Self.phoneRecentsKey)
+        // Calls show in the Phone app's Recents as a SIM's calls do (on unless switched off in Link; a tap there comes
+        // back as an INStartCallIntent activity, see Router.continueActivity).
+        config.includesCallsInRecents = Self.callsInPhoneRecents
         // Template glyph CallKit shows on the incoming screen / in the call banner (our own handset artwork).
         if let icon = UIImage(named: "CallKitIcon")?.pngData() { config.iconTemplateImageData = icon }
         // Note: CallKit labels the call "<CFBundleDisplayName> Audio". Since iOS 14 there is no API to change or
@@ -413,6 +413,7 @@ final class CallController: NSObject {
     /// The microphone goes out only while a call here is connected (CallUplink).
     private func updateUplink() {
         model.audio.setUplink(open: CallUplink.open(callStates: info.values.map(\.state)))
+        model.link.setCallsUp(!info.isEmpty)
     }
 
     /// The far end was busy or the network failed the call: the tone plays through the call's audio, the call screen
@@ -577,11 +578,13 @@ final class CallController: NSObject {
     // MARK: from the iPhone UI
 
     static let phoneRecentsKey = "callsInPhoneRecents"
+    /// On by default since 2026-12-01 (calls in the Phone app as with the SIM in the iPhone); a stored "off" is kept.
+    static var callsInPhoneRecents: Bool { UserDefaults.standard.bool(forKey: phoneRecentsKey) }   // REGISTER: off unless switched on
 
     /// The "Show calls in the Phone app" switch: CallKit reads the configuration again when it is replaced.
     func applyRecentsSetting() {
         let config = provider.configuration
-        config.includesCallsInRecents = UserDefaults.standard.bool(forKey: Self.phoneRecentsKey)
+        config.includesCallsInRecents = Self.callsInPhoneRecents
         provider.configuration = config
     }
 

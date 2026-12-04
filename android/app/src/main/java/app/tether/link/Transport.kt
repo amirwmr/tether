@@ -103,7 +103,14 @@ class GattTransport(
                     val acquired = sent.tryAcquire(2, TimeUnit.SECONDS)
                     if (!acquired) Log.w(TAG, "gatt notify ack timeout")
                     awaitingAck = true
-                    val rc = GattCompat.notify(server, device, tx, c)
+                    // A notification Android refuses outright (it throws) ends this link, never the app: on 2026-11-30
+                    // a 514-byte chunk (MTU 517) threw "longer than max length of an attribute value" on this thread
+                    // and the uncaught exception took the whole app down mid-call. [chunk] now caps at 512.
+                    val rc = try { GattCompat.notify(server, device, tx, c) } catch (e: RuntimeException) {
+                        Log.w(TAG, "gatt notify refused (${c.size} bytes): ${e.message}; closing this link")
+                        LinkLog.add("GATT link closed: Android refused a ${c.size}-byte notification (${e.message})")
+                        close(); break
+                    }
                     if (rc != GattCompat.SUCCESS) {
                         awaitingAck = false
                         if (acquired) sent.release()
@@ -144,9 +151,11 @@ class GattTransport(
 
     companion object {
         const val TAG = "Tether"; const val MAX_QUEUED = 32 * 1024
-        /** [bytes] cut into notification-sized pieces (MTU - 3, at least 20), in order. */
+        /** The longest attribute value ATT allows (Core spec Vol 3 Part F 3.2.9); Android throws above it. */
+        const val MAX_ATTRIBUTE = 512
+        /** [bytes] cut into notification-sized pieces (MTU - 3, at least 20, at most [MAX_ATTRIBUTE]), in order. */
         fun chunk(bytes: ByteArray, mtu: Int): List<ByteArray> {
-            val step = (mtu - 3).coerceAtLeast(20)
+            val step = (mtu - 3).coerceIn(20, MAX_ATTRIBUTE)
             return (bytes.indices step step).map { bytes.copyOfRange(it, minOf(bytes.size, it + step)) }
         }
     }
