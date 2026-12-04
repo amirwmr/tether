@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Call audio
+
+- The audio helper no longer stops restoring the phone's own call audio at a call's end when the call's capture or
+  playback is already torn down (reading them threw; seen on a Xiaomi Mi 8): it crashed, or left the call's local
+  changes in place until it started again.
+
 ## 1.3.6 — 2026-12-07
 
 ### iPhone
