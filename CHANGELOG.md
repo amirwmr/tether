@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Android client
+
+- Opening conversations or receiving text notifications no longer crashes during verification-code detection (#79).
+  The fix uses character classes supported by Android's regex engine. The iPhone uses its own extractor.
+
 ## 1.3.4 — 2026-12-05
 
 ### Android phone
