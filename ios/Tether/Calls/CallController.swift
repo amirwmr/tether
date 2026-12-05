@@ -112,8 +112,8 @@ final class CallController: NSObject {
     /// app keeps running; the old provider is then unknown to it: every request fails with "unknown call provider" and
     /// an incoming call is shown but its audio session is never activated (no microphone, no sound), until the app is
     /// force-quit (2026-11-25, iPhone 17 Pro). Done only with no call up; otherwise once the last call is gone.
-    func rebuildCallKit(_ why: String) {
-        guard uuids.isEmpty, pendingOutgoing == nil, info.isEmpty else {
+    func rebuildCallKit(_ why: String, force: Bool = false) {
+        guard force || (uuids.isEmpty && pendingOutgoing == nil && info.isEmpty) else {
             callKitRebuildPending = true
             LinkJournal.shared.add("CallKit: \(why); set up again after this call")
             return
@@ -244,7 +244,25 @@ final class CallController: NSObject {
 
     // MARK: CallKit
 
+    /// The CallKit details of each ringing call, kept to report it again on a new provider (see [request]).
+    private var incomingUpdates: [UUID: CXCallUpdate] = [:]
+
+    /// REGISTER: before a call rings, an empty request checks that CallKit still knows our provider. When iOS's call
+    /// service restarted since (hours earlier, in the background), the call was shown but Answer and Decline never
+    /// reached this app and it kept ringing (2026-12-05); the provider is set up again first, then the call reported.
     private func reportIncoming(_ uuid: UUID, _ update: CXCallUpdate, then: @escaping @MainActor () -> Void) {
+        incomingUpdates[uuid] = update
+        controller.request(CXTransaction(actions: [])) { error in
+            Task { @MainActor in
+                if let error, Self.lostProvider(error), self.uuids.count <= 1, self.pendingOutgoing == nil {
+                    self.rebuildCallKit("CallKit no longer knew this app's provider (before the call rang)", force: true)
+                }
+                self.reportIncomingNow(uuid, update, then: then)
+            }
+        }
+    }
+
+    private func reportIncomingNow(_ uuid: UUID, _ update: CXCallUpdate, then: @escaping @MainActor () -> Void) {
         provider.reportNewIncomingCall(with: uuid, update: update) { error in
             LinkJournal.shared.add("CallKit incoming report: \(error.map { "\($0)" } ?? "ok")")
             Task { @MainActor in
@@ -476,6 +494,7 @@ final class CallController: NSObject {
     }
 
     private func cleanup(_ uuid: UUID, flash: Bool = true) {
+        incomingUpdates[uuid] = nil
         defer {
             updateUplink()
             if callKitRebuildPending { rebuildCallKit("after the call") }
@@ -622,6 +641,13 @@ final class CallController: NSObject {
             guard let error else { return }
             Task { @MainActor in
                 if !retried, Self.lostProvider(error), let again = action.copy() as? CXCallAction {
+                    // REGISTER: answering a call that rings on a lost provider: set CallKit up again now (the old
+                    // provider's ringing screen goes with it), report the call again on the new one, then answer.
+                    if action is CXAnswerCallAction, let update = self.incomingUpdates[action.callUUID], self.uuids.count <= 1 {
+                        self.rebuildCallKit("CallKit no longer knew this app's provider (answering)", force: true)
+                        self.reportIncomingNow(action.callUUID, update) { self.request(again, retried: true, failed: failed) }
+                        return
+                    }
                     self.rebuildCallKit("CallKit no longer knew this app's provider (\(type(of: action)))")
                     if !self.callKitRebuildPending { self.request(again, retried: true, failed: failed); return }
                 }
@@ -647,7 +673,9 @@ final class CallController: NSObject {
             Task { @MainActor in
                 self?.endedHere.remove(uuid)
                 if Self.lostProvider(error) {
-                    self?.rebuildCallKit("CallKit no longer knew this app's provider (CXEndCallAction)")
+                    // REGISTER: the call is already ended here and on the Android phone; a new provider takes the
+                    // old one's call screen (and the call icon at the top) away at once.
+                    self?.rebuildCallKit("CallKit no longer knew this app's provider (CXEndCallAction)", force: (self?.uuids.count ?? 0) <= 1)
                 } else {
                     self?.provider.reportCall(with: uuid, endedAt: Date(), reason: .remoteEnded)
                 }

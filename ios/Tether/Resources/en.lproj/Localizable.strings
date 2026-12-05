@@ -383,3 +383,17 @@
 "%lld unread" = "%lld UNREAD";
 "Mark all as read?" = "MARK ALL AS READ?";
 "%lld unread messages will be marked as read here, on your Android phone and on your other devices." = "%lld UNREAD MESSAGES WILL BE MARKED AS READ HERE, ON YOUR ANDROID PHONE AND ON YOUR OTHER DEVICES.";
+"Another code is still waiting for its answer" = "ANOTHER CODE IS STILL WAITING FOR ITS ANSWER";
+"No answer from the carrier" = "NO ANSWER FROM THE CARRIER";
+"The carrier refused the code" = "THE CARRIER REFUSED THE CODE";
+"The network has no service for this code" = "THE NETWORK HAS NO SERVICE FOR THIS CODE";
+"The carrier did not answer in 25 seconds" = "THE CARRIER DID NOT ANSWER IN 25 SECONDS";
+"The carrier did not answer in 30 seconds" = "THE CARRIER DID NOT ANSWER IN 30 SECONDS";
+"No carrier menu is open (it may have timed out)" = "NO CARRIER MENU IS OPEN (IT MAY HAVE TIMED OUT)";
+"Not a carrier code (like *123#)" = "NOT A CARRIER CODE (LIKE *123#)";
+"Android denied the request (phone permission)" = "ANDROID DENIED THE REQUEST (PHONE PERMISSION)";
+"A reply is digits, * or #" = "A REPLY IS DIGITS, * OR #";
+"The carrier refused the code. Some carriers answer only codes dialed on the phone: with Wireless debugging paired in REGISTER, REGISTER dials them after 2 refusals" = "THE CARRIER REFUSED THE CODE. SOME CARRIERS ANSWER ONLY CODES DIALED ON THE PHONE: WITH WIRELESS DEBUGGING PAIRED IN REGISTER, REGISTER DIALS THEM AFTER 2 REFUSALS";
+"The carrier refused the code. Send it again: from now on REGISTER dials codes on this SIM as the phone's own dialer does and reads the answer from its screen" = "THE CARRIER REFUSED THE CODE. SEND IT AGAIN: FROM NOW ON REGISTER DIALS CODES ON THIS SIM AS THE PHONE'S OWN DIALER DOES AND READS THE ANSWER FROM ITS SCREEN";
+"The carrier refused the code. If it refuses once more, REGISTER dials codes on this SIM as the phone's own dialer does" = "THE CARRIER REFUSED THE CODE. IF IT REFUSES ONCE MORE, REGISTER DIALS CODES ON THIS SIM AS THE PHONE'S OWN DIALER DOES";
+"Tap one to add it to your message. It goes as part of a normal text message." = "TAP ONE TO ADD IT TO YOUR MESSAGE. IT GOES AS PART OF A NORMAL TEXT MESSAGE.";

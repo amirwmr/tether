@@ -51,6 +51,8 @@ import app.tether.core.Phone as PhoneEntry
 /** Routes everything between the iPhone link, the phone's data, calls and call audio. */
 class Hub(private val app: TetherApp) : ConnectionListener {
     companion object {
+        /** REGISTER: the longest a carrier code (or a menu reply) may take before it is given up. */
+        const val USSD_LIMIT_MS = 40_000L
         const val TAG = "Tether"
         const val PAGE_WEIGHT = 12_000
         /** Before the phone-mic setting: "mute this phone's microphone during bridged calls" (true reads as "mute"). */
@@ -76,6 +78,43 @@ class Hub(private val app: TetherApp) : ConnectionListener {
      *  USSD API answer this way, and menus can be answered ([T.USSD_REPLY]). */
     private val ussdDialer = UssdDialer(app)
     private val ussdBusy = java.util.concurrent.atomic.AtomicBoolean(false)
+    @Volatile private var ussdSince = 0L
+
+    /**
+     * REGISTER: takes the one USSD slot. A code whose answer never came (the dialer or adb stuck) used to keep it
+     * forever, so every later code got "Another code is still waiting" until the app restarted (2026-12-04).
+     */
+    private fun ussdTake(): Boolean {
+        if (ussdBusy.compareAndSet(false, true)) { ussdSince = android.os.SystemClock.elapsedRealtime(); return true }
+        if (android.os.SystemClock.elapsedRealtime() - ussdSince > USSD_LIMIT_MS + 5_000) {
+            LinkLog.add("carrier code: the last one never finished; its slot is freed")
+            ussdSince = android.os.SystemClock.elapsedRealtime(); return true
+        }
+        return false
+    }
+
+    /** Runs a USSD step on its own thread and answers once: with its result, or after [USSD_LIMIT_MS] with an error. */
+    private fun ussdRun(c: Connection, m: Message, work: () -> JSONObject) {
+        val answered = java.util.concurrent.atomic.AtomicBoolean(false)
+        fun answer(r: JSONObject) {
+            if (!answered.compareAndSet(false, true)) return
+            ussdBusy.set(false)
+            ussdMenu = r.optBoolean("session")
+            Log.i(TAG, "ussd -> ok=${r.optBoolean("ok")} session=${r.optBoolean("session")}")
+            c.send(Message(T.USSD_RESULT, r, re = m.id))
+        }
+        Thread({
+            val r = try { work() } catch (t: Throwable) { JSONObject().put("ok", false).put("err", t.message ?: "failed") }
+            answer(r)
+        }, "ussd").start()
+        Thread({
+            Thread.sleep(USSD_LIMIT_MS)
+            if (!answered.get()) {
+                LinkLog.add("carrier code: no answer in ${USSD_LIMIT_MS / 1000} s")
+                answer(JSONObject().put("ok", false).put("err", "No answer from the carrier"))
+            }
+        }, "ussd-limit").apply { isDaemon = true }.start()
+    }
     /** One run of [sendDueScheduled] at a time (the alarm and a client's request may come together). */
     private val scheduleLock = Any()
     /** The last answer left a carrier menu open on this phone's screen (`session`): only then a reply or cancel touches it. */
@@ -426,12 +465,12 @@ class Hub(private val app: TetherApp) : ConnectionListener {
             }
             T.USSD_SEND -> {
                 val code = m.b.optString("code"); val sub = if (m.b.has("sub")) m.b.optInt("sub") else null
-                if (dry(c) || !UssdCode.valid(code) || !ussdBusy.compareAndSet(false, true)) {
+                if (dry(c) || !UssdCode.valid(code) || !ussdTake()) {
                     // Test clients and invalid codes never reach the network.
                     val err = if (!UssdCode.valid(code)) "Not a carrier code (like *123#)" else if (dry(c)) "dry run: not sent" else "Another code is still waiting for its answer"
                     c.send(Message(T.USSD_RESULT, JSONObject().put("ok", false).put("err", err), re = m.id))
-                } else Thread({
-                    val r = try {
+                } else ussdRun(c, m) {
+                    run {
                         // Android's background USSD API (no screen; works while the phone is locked), unless this SIM's
                         // carrier refused it UssdRoute.REFUSALS times in a row: then dialed as the phone's own dialer runs
                         // it, the answer read from its dialog through Tether's adb. Never both for one code: a code sent
@@ -439,7 +478,10 @@ class Hub(private val app: TetherApp) : ConnectionListener {
                         val key = UssdRoute.key(sub)
                         val refused = app.prefs.getInt(key, 0)
                         val adb = app.prefs.getBoolean("adb_paired", false)
-                        if (UssdRoute.dial(refused, adb) && ussdDialer.available()) ussdDialer.dial(code, sub)
+                        if (UssdRoute.dial(refused, adb) && ussdDialer.available()) ussdDialer.dial(code, sub).also { res ->
+                            // REGISTER: dialing did not work either: the next code tries Android's API again.
+                            if (!res.optBoolean("ok")) app.prefs.edit().putInt(key, 0).apply()
+                        }
                         else ussd.send(code, sub).also { res ->
                             val n = UssdRoute.after(refused, res)
                             if (n != refused) app.prefs.edit().putInt(key, n).apply()
@@ -449,25 +491,17 @@ class Hub(private val app: TetherApp) : ConnectionListener {
                                     if (UssdRoute.dial(n, adb)) ": codes on this SIM are dialed from now on" else "")
                             }
                         }
-                    } finally { ussdBusy.set(false) }
-                    ussdMenu = r.optBoolean("session")
-                    Log.i(TAG, "ussd -> ok=${r.optBoolean("ok")} session=${r.optBoolean("session")}")
-                    c.send(Message(T.USSD_RESULT, r, re = m.id))
-                }, "ussd").start()
+                    }
+                }
             }
             // Only into a menu the last answer left open (`session`): the screen is not read or touched otherwise.
             T.USSD_REPLY -> {
                 val text = m.b.optString("text")
-                if (dry(c) || !ussdMenu || !ussdBusy.compareAndSet(false, true)) {
+                if (dry(c) || !ussdMenu || !ussdTake()) {
                     val err = if (dry(c)) "dry run: not sent" else if (!ussdMenu) "No carrier menu is open (it may have timed out)"
                         else "Another code is still waiting for its answer"
                     c.send(Message(T.USSD_RESULT, JSONObject().put("ok", false).put("err", err), re = m.id))
-                } else Thread({
-                    val r = try { ussdDialer.reply(text) } finally { ussdBusy.set(false) }
-                    ussdMenu = r.optBoolean("session")
-                    Log.i(TAG, "ussd reply -> ok=${r.optBoolean("ok")} session=${r.optBoolean("session")}")
-                    c.send(Message(T.USSD_RESULT, r, re = m.id))
-                }, "ussd").start()
+                } else ussdRun(c, m) { ussdDialer.reply(text) }
             }
             T.USSD_CANCEL -> if (!dry(c) && ussdMenu) { ussdMenu = false; bg { ussdDialer.cancel() } }
             T.PHONE_FIND -> bg {

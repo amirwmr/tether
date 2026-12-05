@@ -258,7 +258,11 @@ struct KeypadView: View {
                 Color.clear.frame(width: 78, height: 78)
                 // A carrier code (*100#, *140*1#…) is a USSD request, answered in the USSD sheet, not a call: dialed as a
                 // call it ran on the Android phone's own screen and nothing came back here (owner, 2026-12-01).
-                Button { if UssdCode.isValid(number) { model.startUssd(number, sub: sub) } else { model.dial(number, sub: sub) } } label: {
+                Button {
+                    if UssdCode.isValid(number) { model.startUssd(number, sub: sub) } else { model.dial(number, sub: sub) }
+                    // REGISTER: the number goes once it is dialed (the call screen or the code's sheet has it now).
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { number = ""; longPressedZero = false }
+                } label: {
                     Image(systemName: "phone.fill").font(.system(size: 30)).foregroundStyle(.white).accessibilityLabel(Text("Call"))
                         .frame(width: 78, height: 78).background(.green, in: Circle())
                 }

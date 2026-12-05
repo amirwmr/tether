@@ -591,9 +591,10 @@ struct ThreadView: View {
             .padding(.bottom, 6)
             .accessibilityLabel(Text("Stickers"))
             .sheet(isPresented: $stickers) {
+                // REGISTER: a sticker goes into the text where it is being written, sent with it (not as a text of its own).
                 StickerPicker { e in
                     stickers = false
-                    model.sendSms(to: address, body: e, sub: sub)
+                    text += e
                 }
                 .presentationDetentsCompat()
             }
@@ -1031,7 +1032,7 @@ struct ComposeView: View {
                 }
             }
             .sheet(isPresented: $stickers) {
-                StickerPicker { e in stickers = false; send(e) }
+                StickerPicker { e in stickers = false; text += e; field = .message }
                     .presentationDetentsCompat()
             }
             .onAppear {
@@ -1090,7 +1091,6 @@ struct ComposeView: View {
                 Image(systemName: "face.smiling").font(.system(size: 22)).foregroundStyle(.secondary)
             }
             .padding(.bottom, 6)
-            .disabled(to.trimmingCharacters(in: .whitespaces).isEmpty)
             .accessibilityLabel(Text("Stickers"))
             HStack(alignment: .bottom, spacing: 4) {
                 TextField("Text Message · SMS", text: $text, axis: .vertical)
@@ -1193,7 +1193,7 @@ private struct StickerPicker: View {
                     }
                 }
                 .padding(16)
-                JustifiedText("Tap one to send it. It goes as a normal text message.")
+                JustifiedText("Tap one to add it to your message. It goes as part of a normal text message.")
                     .padding(.horizontal, 20).padding(.bottom, 20)
             }
             .navigationTitle("Stickers")

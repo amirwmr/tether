@@ -713,7 +713,7 @@ final class AppModel {
     func receivedUssd(_ r: UssdResult) {
         ussdResult = r
         ussdPending = false
-        ussdLines.append(UssdLine(fromMe: false, text: r.ok ? (r.text ?? "") : (r.err ?? String(localized: "No answer")), failed: !r.ok))
+        ussdLines.append(UssdLine(fromMe: false, text: r.ok ? (r.text ?? "") : (r.err.map { String(localized: String.LocalizationValue($0)) } ?? String(localized: "No answer")), failed: !r.ok))
         ussdSessionOpen = r.ok && r.session == true
     }
 
