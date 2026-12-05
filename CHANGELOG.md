@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Call audio
+
+- On Samsung phones with call forwarding enabled in Tether, the self-test and Android phone's link log report when
+  neither forwarding switch answers (#64). The clients display the result reported by the Android phone.
+
 ## 1.3.4 — 2026-12-05
 
 ### Android phone
