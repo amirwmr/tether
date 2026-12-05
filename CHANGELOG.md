@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### iPhone
+
+- While Bluetooth is still searching after scanning a pairing code, Link shows what to check on the Android phone
+  (#77). The Android app's advertising and pairing behavior stays the same.
+
 ## 1.3.4 — 2026-12-05
 
 ### Android phone
