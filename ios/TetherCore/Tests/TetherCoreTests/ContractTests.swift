@@ -131,6 +131,10 @@ final class ContractTests: XCTestCase {
         XCTAssertTrue(w.helper.stoppedWithoutWifi); XCTAssertFalse(w.helper.stopsWithoutWifi)
         // An A54 newer than this iPhone may add fields: they are ignored, not fatal.
         XCTAssertEqual(try body("status", "unknown", as: StatusBody.self), s)
+        // Samsung's call-forwarding mode is a new value of the method fields, shown as working call audio.
+        let f = try body("status", "callfwd", as: StatusBody.self)
+        XCTAssertEqual(f.helper.method, "callfwd"); XCTAssertEqual(f.helper.capture, "callfwd")
+        XCTAssertEqual(f.helper.silent, "full"); XCTAssertTrue(f.helper.up); XCTAssertTrue(f.helper.down)
     }
 
     func testCallStateOptionalFields() throws {

@@ -289,7 +289,6 @@ struct ConversationRow: View {
 struct ThreadView: View {
     @Environment(\.appModel) private var model
     let thread: Int64
-    @State private var text = ""
     @State private var sub: Int?
     @State private var confirmDelete = false
     @State private var confirmBlock = false
@@ -438,7 +437,10 @@ struct ThreadView: View {
             }
         }
         .safeAreaInset(edge: .bottom) {
-            if selecting { selectionBar(chosen) } else { composer }
+            if selecting { selectionBar(chosen) } else {
+                ThreadComposer(address: address, focused: $focused,
+                               sub: Binding(get: { sub }, set: { sub = $0; model.setPreferredSim($0, for: address) }))
+            }
         }
         .navigationBarBackButtonHidden(selecting)
         // Like Messages: no tab bar inside a conversation (it sat under the composer and the keyboard).
@@ -542,18 +544,12 @@ struct ThreadView: View {
             #endif
             model.openThread = thread
             model.markRead(thread: thread)
-            text = model.draft(for: address)
             sub = model.preferredSim(for: address)
         }
         .onDisappear {
             // The view that replaced this one (the real thread after a first text) may already have set its own.
             if model.openThread == thread { model.openThread = nil }
-            model.setDraft(text, for: address)
         }
-    }
-
-    private var canSend: Bool {
-        !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && model.linkState.isConnected && !address.isEmpty
     }
 
     private func selectionBar(_ chosen: [Sms]) -> some View {
@@ -581,47 +577,6 @@ struct ThreadView: View {
         .background(.bar)
     }
 
-    private var composer: some View {
-        HStack(alignment: .bottom, spacing: 8) {
-            SimPicker(sub: Binding(get: { sub }, set: { sub = $0; model.setPreferredSim($0, for: address) }))
-                .padding(.bottom, 3)
-            Button { focused = false; stickers = true } label: {
-                Image(systemName: "face.smiling").font(.system(size: 22)).foregroundStyle(.secondary)
-            }
-            .padding(.bottom, 6)
-            .accessibilityLabel(Text("Stickers"))
-            .sheet(isPresented: $stickers) {
-                // REGISTER: a sticker goes into the text where it is being written, sent with it (not as a text of its own).
-                StickerPicker { e in
-                    stickers = false
-                    text += e
-                }
-                .presentationDetentsCompat()
-            }
-            HStack(alignment: .bottom, spacing: 4) {
-                TextField("Text Message · SMS", text: $text, axis: .vertical)
-                    .lineLimit(1...6)
-                    .focused($focused)
-                    .accessibilityIdentifier("thread.composer")
-                    .padding(.leading, 12).padding(.vertical, 7)
-                Button {
-                    model.sendSms(to: address, body: text, sub: sub)
-                    text = ""
-                } label: {
-                    Image(systemName: "arrow.up.circle.fill").font(.system(size: 28))
-                        .symbolRenderingMode(.palette)
-                        .foregroundStyle(.white, canSend ? Color.green : Color(.systemGray3))
-                }
-                .disabled(!canSend)
-                .padding(.trailing, 3).padding(.bottom, 3)
-                .accessibilityLabel(Text("Send"))
-                .accessibilityIdentifier("thread.send")
-            }
-            .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color(.separator), lineWidth: 1))
-        }
-        .padding(.horizontal, 10).padding(.vertical, 6)
-        .background(.bar)
-    }
 }
 
 /// "Today 13:20" / "Yesterday 09:05" / "Mon 13:20" / "12 Nov 2026 at 13:20", as Messages writes it.
@@ -1271,4 +1226,63 @@ enum ThreadWindow {
     static let page = 150
     /// The range of rows (oldest first) to draw out of [count], given how many are [shown].
     static func visible(_ count: Int, shown: Int) -> Range<Int> { max(0, count - max(shown, page))..<count }
+}
+
+/// The conversation's text field and Send button, with the typed text as its own state: typed into the conversation
+/// view itself, every keystroke rebuilt and measured up to 150 bubbles, and the transcript jittered while typing (#78).
+/// The draft is kept per address while the field is away (another screen, selecting) and restored when it comes back.
+struct ThreadComposer: View {
+    @Environment(\.appModel) private var model
+    let address: String
+    var focused: FocusState<Bool>.Binding
+    @Binding var sub: Int?
+    @State private var text = ""
+    @State private var stickers = false
+
+    private var canSend: Bool {
+        !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && model.linkState.isConnected && !address.isEmpty
+    }
+
+    var body: some View { WithPerceptionTracking { bodyContent } }
+
+    private var bodyContent: some View {
+        HStack(alignment: .bottom, spacing: 8) {
+            SimPicker(sub: $sub)
+                .padding(.bottom, 3)
+            Button { focused.wrappedValue = false; stickers = true } label: {
+                Image(systemName: "face.smiling").font(.system(size: 22)).foregroundStyle(.secondary)
+            }
+            .padding(.bottom, 6)
+            .accessibilityLabel(Text("Stickers"))
+            .sheet(isPresented: $stickers) {
+                // REGISTER: a sticker goes into the text being written and is sent with it (not as a text of its own).
+                StickerPicker { e in stickers = false; text += e }
+                    .presentationDetentsCompat()
+            }
+            HStack(alignment: .bottom, spacing: 4) {
+                TextField("Text Message · SMS", text: $text, axis: .vertical)
+                    .lineLimit(1...6)
+                    .focused(focused)
+                    .accessibilityIdentifier("thread.composer")
+                    .padding(.leading, 12).padding(.vertical, 7)
+                Button {
+                    model.sendSms(to: address, body: text, sub: sub)
+                    text = ""
+                } label: {
+                    Image(systemName: "arrow.up.circle.fill").font(.system(size: 28))
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(.white, canSend ? Color.green : Color(.systemGray3))
+                }
+                .disabled(!canSend)
+                .padding(.trailing, 3).padding(.bottom, 3)
+                .accessibilityLabel(Text("Send"))
+                .accessibilityIdentifier("thread.send")
+            }
+            .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color(.separator), lineWidth: 1))
+        }
+        .padding(.horizontal, 10).padding(.vertical, 6)
+        .background(.bar)
+        .onAppear { text = model.draft(for: address) }
+        .onDisappear { model.setDraft(text, for: address) }
+    }
 }

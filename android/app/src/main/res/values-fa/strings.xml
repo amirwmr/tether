@@ -308,7 +308,7 @@
     <string name="ui_end_to_end">سرتاسری</string>
     <string name="ui_settings">تنظیمات</string>
     <string name="ui_call_screen">نمایش صفحهٔ تماس روی این گوشی</string>
-    <string name="ui_call_screen_sub">وقتی تماس روی آیفون است. اعلان تماس در هر حال می‌ماند.</string>
+    <string name="ui_call_screen_sub">وقتی تماس زنگ می‌خورد یا روی آیفون است. اعلان تماس، با «پاسخ» و «رد»، در هر حال می‌ماند.</string>
     <string name="ui_updates">به‌روزرسانی</string>
     <string name="ui_daily_check">بررسی روزانهٔ به‌روزرسانی</string>
     <string name="ui_help">راهنما و عیب‌یابی</string>
@@ -343,4 +343,11 @@
     <string name="dialer_title">صفحه‌کلید</string>
     <string name="dialer_back">برگشت</string>
     <string name="dialer_call_row">تماس با %1$s</string>
+
+    <!-- From the original 1.3.4 -->
+    <string name="ui_callfwd_title">تماس‌های خود این گوشی ممکن است صدا نداشته باشند</string>
+    <string name="ui_callfwd_body">REGISTER نتوانست بررسی کند که حالت هدایت تماس سامسونگ خاموش است، پس تماس‌های این گوشی ممکن است صدا نداشته باشند. چند لحظه به وای‌فای وصل شوید تا دستیار صدا روشن شود و آن را خاموش کند، یا گوشی را دوباره راه‌اندازی کنید.</string>
+    <string name="ui_callfwd_switch">هدایت تماس سامسونگ (آخرین راه)</string>
+    <string name="ui_callfwd_switch_sub">به‌طور پیش‌فرض خاموش. برای گوشی‌های سامسونگی که هیچ راه دیگری برای رساندن صدا به تماس واسطه‌شده ندارند: REGISTER حالت هدایت تماس سامسونگ را برای همان تماس روشن می‌کند و پس از آن همیشه خاموشش می‌کند. اگر تماس‌های این گوشی روزی بی‌صدا شدند، گوشی را دوباره راه‌اندازی کنید.</string>
+    <string name="mic_callfwd_note">در این گوشی REGISTER از حالت هدایت تماس سامسونگ استفاده می‌کند: این حالت همیشه میکروفون و گوشی این تلفن را از تماس واسطه‌شده بیرون می‌برد، هر گزینه‌ای که اینجا انتخاب کنید.</string>
 </resources>

@@ -135,6 +135,25 @@ class PhoneMainScreenTest {
         assertEquals("fa", Language.get(set))
     }
 
+    @Test fun samsungCallForwardingIsOffByDefaultAndOnlyOnSamsung() {
+        // Other makers never see it (the mode is Samsung's own audio key).
+        val other = PhoneFixture.open(SettingsActivity::class.java).get()
+        assertFalse(texts(other).toString(), has(other, s(R.string.ui_callfwd_switch)))
+
+        org.robolectric.shadows.ShadowBuild.setManufacturer("samsung")
+        val set = PhoneFixture.open(SettingsActivity::class.java).get()
+        val sw = byDesc(set, s(R.string.ui_callfwd_switch)) as Switch
+        assertFalse("off by default", sw.isChecked)
+        assertFalse(app.hub.audio.callFwdAllowed)
+        app.prefs.edit().putString("call_fwd:" + android.os.Build.MODEL, "failed").apply()
+        sw.performClick(); Screens.idle()
+        assertTrue(app.prefs.getBoolean(Hub.PREF_CALL_FWD, false))
+        assertTrue(app.hub.audio.callFwdAllowed)
+        assertEquals("turning it on tries it anew", null, app.hub.audio.callFwdMemory())
+        sw.performClick(); Screens.idle()
+        assertFalse(app.hub.audio.callFwdAllowed)
+    }
+
     // ------------------------------------------------------------------ Help and diagnostics
 
     private fun report(help: HelpActivity): AlertDialog {

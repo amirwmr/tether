@@ -465,6 +465,9 @@
         {"file": "ios/TetherCore/Tests/TetherCoreTests/PhoneFormatTests.swift", "tests": ["PhoneFormatTests"]},
         {"file": "android/client/src/test/java/app/tether/client/PortedRulesTest.kt", "tests": ["PortedRulesTest"]},
         {"file": "android/client/src/test/java/app/tether/client/NumberShapeTest.kt", "tests": ["NumberShapeTest"]},
+        {"file": "android/client/src/test/java/app/tether/client/VerificationCodeTest.kt", "tests": ["VerificationCodeTest"]},
+        {"file": "android/client/src/test/java/app/tether/client/screens/SmsNotificationTest.kt", "tests": ["SmsNotificationTest"]},
+        {"file": "android/client/src/test/java/app/tether/client/screens/ThreadScreenTest.kt", "tests": ["onlyAnIncomingCodeOffersOneTapCopy"]},
         {"file": "ios/TetherTests/RichTextTests.swift", "tests": ["RichTextTests"]},
         {"file": "ios/TetherTests/ReactionsTests.swift", "tests": ["ReactionsTests"]},
         {"file": "ios/TetherUITests/MessagesUITests.swift", "tests": ["MessagesUITests"]},
@@ -481,6 +484,15 @@
         {"file": "ios/TetherUITests/LinkUITests.swift", "tests": ["testProblemReportIsBuiltAndScrubbed", "testLinkLog"]},
         {"file": "android/client/src/test/java/app/tether/client/ProblemReportTest.kt", "tests": ["ProblemReportTest"]},
         {"file": "android/core/src/test/java/app/tether/core/ReportTest.kt", "tests": ["ReportTest"]}
+      ]
+    },
+    {
+      "id": "first-call-guide",
+      "area": "diagnostics",
+      "tests": [
+        {"file": "ios/TetherUITests/LinkUITests.swift", "tests": ["testFirstCallRecordsOnlyTheChecksYouConfirm", "testFirstCallExplainsMissingWiFiInPersian"]},
+        {"file": "ios/TetherTests/SnapshotStoreTests.swift", "tests": ["testFullSnapshotSaveAndLoad"]},
+        {"file": "android/client/src/test/java/app/tether/client/screens/MainScreenTest.kt", "tests": ["firstCallKeepsOnlyConfirmedChecksForThisPairing"]}
       ]
     },
     {

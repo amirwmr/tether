@@ -3,8 +3,6 @@ package app.tether.client.ui
 import app.tether.client.model.NumberShape
 import android.app.Activity
 import android.app.AlertDialog
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.text.util.Linkify
@@ -14,9 +12,11 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ListView
 import app.tether.client.R
+import app.tether.client.copyText
 import app.tether.client.model.ScheduleTimes
 import app.tether.client.model.ScheduledText
 import app.tether.client.model.ThreadLayout
+import app.tether.client.model.verificationCode
 import app.tether.core.Sms
 
 /**
@@ -302,7 +302,15 @@ class ThreadActivity : Activity() {
         if (mine) side?.let { wrap.addView(it) }
         wrap.addView(body, LinearLayout.LayoutParams(-2, -2))
         if (!mine) side?.let { wrap.addView(it) }
-        return wrap
+        val code = if (picking) null else m.verificationCode()
+        if (code == null) return wrap
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(wrap, LinearLayout.LayoutParams(-1, -2))
+            addView(button(getString(R.string.copy_code), Look.TEXT, iconId = R.drawable.ic_copy) {
+                copyText(code, sensitive = true)
+            }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(12) })
+        }
     }
 
     /**
@@ -352,18 +360,12 @@ class ThreadActivity : Activity() {
             s.deleteMessages(listOf(m.id)); s.sendSms(address, m.body, sub); stopPicking() } }
         act(if (allStarred) R.drawable.ic_star else R.drawable.ic_star_border, getString(if (allStarred) R.string.unstar else R.string.star),
             if (allStarred) R.color.warn else R.color.text) { s.setStarred(sel.map { it.id }, !allStarred); stopPicking() }
-        act(R.drawable.ic_copy, getString(R.string.copy)) { copy(sel.joinToString("\n\n") { it.body }); stopPicking() }
+        act(R.drawable.ic_copy, getString(R.string.copy)) { copyText(sel.joinToString("\n\n") { it.body }); stopPicking() }
         act(R.drawable.ic_delete, getString(R.string.delete), R.color.bad) {
             AlertDialog.Builder(this).setMessage(getString(R.string.delete_texts_confirm, sel.size))
                 .setPositiveButton(R.string.delete) { _, _ -> s.deleteMessages(sel.map { it.id }); stopPicking() }
                 .setNegativeButton(android.R.string.cancel, null).show()
         }
-    }
-
-    private fun copy(text: String) {
-        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("text", text))
-        // Android 13+ shows its own "copied" confirmation.
-        if (android.os.Build.VERSION.SDK_INT < 33) android.widget.Toast.makeText(this, R.string.copied, android.widget.Toast.LENGTH_SHORT).show()
     }
 
     /** Part of a text: the text, selectable (hold a word, drag the handles, Copy), or Copy all. */
@@ -378,7 +380,7 @@ class ThreadActivity : Activity() {
             addView(android.widget.ScrollView(context).apply { addView(tv) })
         }
         AlertDialog.Builder(this).setTitle(R.string.select_text).setView(box)
-            .setPositiveButton(R.string.copy_all) { _, _ -> copy(m.body); stopPicking() }
+            .setPositiveButton(R.string.copy_all) { _, _ -> copyText(m.body); stopPicking() }
             .setNegativeButton(R.string.done_selecting, null).show()
     }
 
