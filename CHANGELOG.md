@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Call audio
+
+- Give a newly started Telephony Tx track a brief chance to reach the call if Android initially reports another
+  device (#37). The SIM phone checks the route for both clients.
+
 ## 1.3.4 — 2026-12-05
 
 ### Android phone
