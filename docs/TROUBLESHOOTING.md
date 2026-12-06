@@ -153,6 +153,19 @@ iPhone. The iPhone's voice is injected into the call's uplink by the Android pho
   instead; the `call audio path:` line then says `via telephony_tx (… not via intercept: this phone's audio
   configuration has no afe-proxy-playback path …)`. The self-test cannot see this case: put the Android phone in
   another room and check that the other side still hears you.
+  On some of these phones the in-call music route does not reach the call either (seen on a Xiaomi Mi 8 with a custom
+  Android 13): its audio policy (`/vendor/etc/audio_policy_configuration.xml`) feeds Telephony Tx only from
+  `voice_tx`, and its HAL opens every stream to Telephony Tx, an in-call music one included, as the same missing
+  `afe-proxy-playback` path (the phone's own log: `unable to find path 'afe-proxy-playback afe-proxy'`), so the
+  far end hears only the phone's own microphone. Only the phone's configuration can change that. On a phone rooted with
+  Magisk (Shell allowed under Superuser), the Android app offers **Install fix** under Settings › Call audio fix
+  (root). It builds a module from the phone's own files and installs it: the
+  AFE proxy playback gets the missing `afe-proxy-playback` mixer path, with the controls of the phone's own
+  `incall_music_uplink`, and plays on the in-call music front end's PCM device (`audio_platform_info.xml`), so the
+  injected voice goes into the call as in-call music. Reboot the phone, call again and check the link log says
+  `uplink injection open via intercept` (verified on the Mi 8: the far end hears the iPhone). It overlays two vendor
+  audio files, at your own risk; **Remove fix** in the same place (or Magisk
+  itself) and a reboot restore the originals. Other root tools are not offered it.
 - **The Android phone's microphone mute** (only with **Muted**). On several phones (MediaTek for certain, Qualcomm
   audio systems) muting the phone's microphone also mutes the injected voice. Where the phone maker has its own
   microphone switch Tether uses that; on Qualcomm phones without one (Xiaomi, Redmi, Poco, OnePlus, Samsung with a
