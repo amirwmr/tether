@@ -205,9 +205,9 @@ object CallRegistry {
             d.can(Call.Details.CAPABILITY_HOLD), d.disconnectCause?.let { CallTone.of(it.tone) }, alerting)
     }
 
-    /** REGISTER: answers a ringing call (an unknown id with only one call: that one); says what it did, for the link log. */
+    /** REGISTER: answers a ringing call (never a guessed one for an unknown id); says what it did, for the link log. */
     fun answer(cid: String): String {
-        val c = callFor(cid) ?: return "no such call"
+        val c = table[cid] ?: return "no such call"
         val st = c.stateCompat()
         if (st != Call.STATE_RINGING) return "not ringing (${stateName(st)})"
         c.answer(VideoProfile.STATE_AUDIO_ONLY)

@@ -130,7 +130,7 @@ class PhoneMainScreenTest {
         assertFalse(beforeDaily == dailySw.isChecked)
 
         val language = Screens.require(set, s(R.string.ui_language)).parent as View
-        assertEquals(Language.TAGS.size + 1, Screens.all(language).filterIsInstance<RadioButton>().size)
+        assertEquals(Language.TAGS.size, Screens.all(language).filterIsInstance<RadioButton>().size)
         for (tag in Language.TAGS) assertTrue(tag, has(set, Language.nativeName(tag)))
         tap(set, Language.nativeName("fa"))
         assertEquals("fa", Language.get(set))
