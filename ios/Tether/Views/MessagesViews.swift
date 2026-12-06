@@ -306,6 +306,15 @@ struct ThreadView: View {
 
     private var address: String { model.messages(thread: thread).last?.addr ?? "" }
 
+    /// The id of the transcript's end, below the last bubble and its status line.
+    static let endID = "thread.end"
+    /// Changes when the transcript's end changes: a text added or removed, the newest one replaced (a sent text's
+    /// placeholder by the Android phone's row) or its state changing (sending, sent, not delivered).
+    static func tailKey(_ messages: [Sms]) -> String {
+        guard let last = messages.last else { return "0" }
+        return "\(messages.count)-\(last.id)-\(last.box)"
+    }
+
     /// One row of the transcript: the message plus what Messages derives from its neighbours.
     private struct Row: Identifiable {
         let message: Sms
@@ -418,19 +427,29 @@ struct ThreadView: View {
                                 .padding(.trailing, 6).padding(.top, -4).padding(.bottom, 8)
                         }
                     }
+                    // The very end of the transcript, below the last status line ("Sending…", "Sent as Text Message"):
+                    // scrolling to the last bubble left that line, and after a send the newest text, under the composer.
+                    Color.clear.frame(height: 1).id(ThreadView.endID)
                 }
                 .padding(.horizontal, 12).padding(.vertical, 8)
             }
             .accessibilityIdentifier("thread.transcript")
-            .bottomAnchoredCompat(proxy, last: reacted.messages.last?.id)
+            .bottomAnchoredCompat(proxy, last: reacted.messages.isEmpty ? nil : ThreadView.endID)
             .task(id: thread) {
                 // Once laid out, show the newest message (also when the stack's first pass measured it short).
                 try? await Task.sleep(nanoseconds: 120_000_000)
-                if let last = model.messages(thread: thread).last { proxy.scrollTo(last.id, anchor: .bottom) }
+                if !model.messages(thread: thread).isEmpty { proxy.scrollTo(ThreadView.endID, anchor: .bottom) }
             }
             .scrollDismissesKeyboard(.interactively)
-            .onChangeCompat(of: reacted.messages.count) { _ in
-                if let last = reacted.messages.last { withAnimation { proxy.scrollTo(last.id, anchor: .bottom) } }
+            // A new text, a sent text taking its place from the Android phone (same count, new id) or its status changing:
+            // to the end, after the layout has the new rows.
+            .onChangeCompat(of: ThreadView.tailKey(reacted.messages)) { _ in
+                DispatchQueue.main.async { withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(ThreadView.endID, anchor: .bottom) } }
+            }
+            // The keyboard coming up (the composer focused) shortens the transcript: keep its end in view, as Messages does.
+            .onChangeCompat(of: focused) { on in
+                guard on else { return }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { withAnimation { proxy.scrollTo(ThreadView.endID, anchor: .bottom) } }
             }
             .onChangeCompat(of: msgs.count) { _ in
                 if model.appActive { model.markRead(thread: thread) }
@@ -469,7 +488,7 @@ struct ThreadView: View {
             }
             ToolbarItem(placement: .navigationBarTrailing) {
                 if !selecting {
-                    Button { model.dial(address, sub: sub) } label: { Image(systemName: "phone") }
+                    Button { model.call(address, rememberedFor: address) } label: { Image(systemName: "phone") }
                         .disabled(!model.linkState.isConnected || address.isEmpty)
                         .accessibilityIdentifier("thread.call")
                 }
@@ -746,7 +765,7 @@ struct Bubble: View {
         .confirmationDialog(phone ?? "", isPresented: Binding(get: { phone != nil }, set: { if !$0 { phone = nil } }),
                             titleVisibility: .visible) {
             if let n = phone {
-                Button("Call \(n)") { model.dial(n, sub: model.preferredSim(for: message.addr)) }
+                Button("Call \(n)") { model.call(n, rememberedFor: message.addr) }
                 Button("Send message") { Router.shared.compose(to: n) }
                 Button("Copy") { UIPasteboard.general.string = n; model.flash(String(localized: "Copied")) }
             }
@@ -789,7 +808,7 @@ struct Bubble: View {
                 Button { UIPasteboard.general.url = url } label: { Label("Copy link", systemImage: "link") }
                 ShareLink(item: url) { Label("Share link", systemImage: "square.and.arrow.up") }
             case .phone(let n):
-                Button { model.dial(n, sub: model.preferredSim(for: message.addr)) } label: { Label("Call \(n)", systemImage: "phone") }
+                Button { model.call(n, rememberedFor: message.addr) } label: { Label("Call \(n)", systemImage: "phone") }
                 Button { UIPasteboard.general.string = n } label: { Label("Copy \(n)", systemImage: "doc.on.doc") }
             case .email(let a):
                 Button { UIPasteboard.general.string = a } label: { Label("Copy \(a)", systemImage: "envelope") }

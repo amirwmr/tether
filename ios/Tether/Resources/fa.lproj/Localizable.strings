@@ -44,9 +44,8 @@
 "Off" = "خاموش";
 "On" = "روشن";
 "On the Android phone, open Tether and tap Pair iPhone, then scan the code. Calls, messages, contacts and call history stay between the two phones; there is no server." = "در اندروید REGISTER را باز کنید، «جفت کردن آیفون» را بزنید و کد را اسکن کنید.";
+"Open REGISTER on the Android phone and check that Bluetooth is enabled on both devices." = "REGISTER را روی گوشی اندروید باز کنید و مطمئن شوید بلوتوث هر دو گوشی روشن است.";
 "Other" = "سایر";
-"Out of reach" = "خارج از دسترس";
-"Out of reach, will reconnect automatically" = "خارج از دسترس، خودکار دوباره وصل می‌شود";
 "Pair" = "جفت کردن";
 "Pair again" = "جفت کردن دوباره";
 "Pair with Android phone" = "جفت کردن با گوشی اندروید";
@@ -59,6 +58,8 @@
 "Running" = "در حال اجرا";
 "Save" = "ذخیره";
 "Scan the code shown in Tether on the Android phone." = "کدی را که REGISTER روی گوشی اندروید نشان می‌دهد اسکن کنید.";
+"Searching for Android phone…" = "در حال جست‌وجوی گوشی اندروید…";
+"Searching…" = "در حال جست‌وجو…";
 "Search contacts" = "جستجوی مخاطبین";
 "Search messages" = "جستجوی پیام‌ها";
 "Send" = "ارسال";
@@ -456,3 +457,11 @@
 "Locked-screen ringing and two-way audio confirmed in your test." = "در آزمایش شما، زنگ خوردن در حالت قفل و صدای دوطرفه تأیید شد.";
 "Mark each check that worked in your call." = "هر موردی را که در تماس آزمایشی کار کرد علامت بزنید.";
 "Clear test results" = "پاک کردن نتیجهٔ آزمایش";
+
+/* Link › Calls › SIM for calls (#81) */
+"Calls" = "تماس‌ها";
+"SIM for calls" = "سیم‌کارت تماس‌ها";
+"Phone's default" = "پیش‌فرض گوشی";
+"Ask every time" = "هر بار بپرس";
+"Calls from Contacts, Favourites, Messages, links and Shortcuts go out on this SIM. The Keypad starts on it, and Recents calls back on the SIM the call used. Phone's default: the SIM chosen in your conversation with that number, else the Android phone's default for calls." = "تماس‌هایی که از مخاطبین، علاقه‌مندی‌ها، پیام‌ها، پیوندها و میان‌برهای Shortcuts گرفته می‌شوند با این سیم‌کارت برقرار می‌شوند. صفحه‌کلید هم با همین سیم‌کارت باز می‌شود و تماس دوباره از «اخیر» با همان سیم‌کارتی گرفته می‌شود که آن تماس با آن بوده است. «پیش‌فرض گوشی» یعنی سیم‌کارتی که در گفتگو با آن شماره انتخاب کرده‌اید، و اگر نکرده‌اید سیم‌کارت پیش‌فرض تماس در گوشی اندروید.";
+"Choose the SIM for this call." = "سیم‌کارت این تماس را انتخاب کنید.";

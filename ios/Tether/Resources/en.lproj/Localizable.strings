@@ -44,9 +44,8 @@
 "Off" = "OFF";
 "On" = "ON";
 "On the Android phone, open Tether and tap Pair iPhone, then scan the code. Calls, messages, contacts and call history stay between the two phones; there is no server." = "ON THE ANDROID PHONE, OPEN REGISTER, TAP PAIR IPHONE AND SCAN THE CODE. EVERYTHING STAYS BETWEEN YOUR TWO PHONES.";
+"Open REGISTER on the Android phone and check that Bluetooth is enabled on both devices." = "OPEN REGISTER ON THE ANDROID PHONE AND CHECK THAT BLUETOOTH IS ENABLED ON BOTH DEVICES.";
 "Other" = "OTHER";
-"Out of reach" = "OUT OF REACH";
-"Out of reach, will reconnect automatically" = "OUT OF REACH, WILL RECONNECT AUTOMATICALLY";
 "Pair" = "PAIR";
 "Pair again" = "PAIR AGAIN";
 "Pair with Android phone" = "PAIR WITH ANDROID PHONE";
@@ -59,6 +58,8 @@
 "Running" = "RUNNING";
 "Save" = "SAVE";
 "Scan the code shown in Tether on the Android phone." = "SCAN THE CODE SHOWN IN REGISTER ON THE ANDROID PHONE.";
+"Searching for Android phone…" = "SEARCHING FOR ANDROID PHONE…";
+"Searching…" = "SEARCHING…";
 "Search contacts" = "SEARCH CONTACTS";
 "Search messages" = "SEARCH MESSAGES";
 "Send" = "SEND";
@@ -417,3 +418,9 @@
 "Locked-screen ringing and two-way audio confirmed in your test." = "LOCKED-SCREEN RINGING AND TWO-WAY AUDIO CONFIRMED IN YOUR TEST.";
 "Mark each check that worked in your call." = "MARK EACH CHECK THAT WORKED IN YOUR CALL.";
 "Clear test results" = "CLEAR TEST RESULTS";
+"Calls" = "CALLS";
+"SIM for calls" = "SIM FOR CALLS";
+"Phone's default" = "PHONE'S DEFAULT";
+"Ask every time" = "ASK EVERY TIME";
+"Calls from Contacts, Favourites, Messages, links and Shortcuts go out on this SIM. The Keypad starts on it, and Recents calls back on the SIM the call used. Phone's default: the SIM chosen in your conversation with that number, else the Android phone's default for calls." = "CALLS FROM CONTACTS, FAVOURITES, MESSAGES, LINKS AND SHORTCUTS GO OUT ON THIS SIM. THE KEYPAD STARTS ON IT, AND RECENTS CALLS BACK ON THE SIM THE CALL USED. PHONE'S DEFAULT: THE SIM CHOSEN IN YOUR CONVERSATION WITH THAT NUMBER, ELSE THE ANDROID PHONE'S DEFAULT FOR CALLS.";
+"Choose the SIM for this call." = "CHOOSE THE SIM FOR THIS CALL.";

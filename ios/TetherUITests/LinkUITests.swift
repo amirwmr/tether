@@ -32,6 +32,15 @@ final class LinkUITests: TetherUITestCase {
         XCTAssertTrue(scrollTo(element("link.network.0")).isEnabled)
     }
 
+    /// SIM for calls (#81): shown with two SIMs, the phone's default until the owner picks something else.
+    func testSimForCallsSetting() {
+        launch()
+        openTab("Link")
+        let row = scrollTo(element("link.callSim"))
+        XCTAssertTrue(row.isEnabled)
+        XCTAssertTrue(row.label.contains("Phone's default") || (row.value as? String) == "Phone's default", "\(row.label)")
+    }
+
     func testShareVPNShowsTheProxySteps() {
         launch()
         openTab("Link")
@@ -158,6 +167,31 @@ final class LinkUITests: TetherUITestCase {
     }
 
     // MARK: not paired
+
+    func testPairingSearchOffersHelp() {
+        launch(["-TetherDemoSearching"])
+        openTab("Link")
+        wait(text("Searching…"))
+        wait(text("Searching for Android phone…"))
+        wait(text("Open Tether on the Android phone and check that Bluetooth is enabled on both devices."))
+        XCTAssertFalse(text("Out of reach").exists)
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Pairing search - English"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+    }
+
+    func testPairingSearchOffersHelpInPersian() {
+        launch(["-TetherDemoSearching"], persian: true)
+        openTab("اتصال")
+        wait(text("در حال جست‌وجو…"))
+        wait(text("در حال جست‌وجوی گوشی اندرویدی…"))
+        wait(text("تتر را روی گوشی اندرویدی باز کنید و مطمئن شوید بلوتوث هر دو دستگاه روشن است."))
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Pairing search - Persian"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+    }
 
     func testSetupGuideWhenNotPaired() {
         launch(linked: false)

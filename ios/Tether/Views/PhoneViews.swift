@@ -11,6 +11,11 @@ struct RecentsView: View {
     @State private var selected = Set<Int64>()
     @State private var editMode: EditMode = .inactive
 
+    /// Calls back on the SIM the call used (as Phone does); an entry without one goes by Link › SIM for calls.
+    private func callBack(_ e: CallEntry) {
+        if let sub = e.sub { model.dial(e.num, sub: sub) } else { model.call(e.num) }
+    }
+
     private func message(_ num: String) {
         Router.shared.tab = .messages
         if let t = model.thread(for: num) { Router.shared.openThread = t } else { Router.shared.compose(to: num) }
@@ -278,7 +283,7 @@ struct KeypadView: View {
             Spacer()
         }
         .onAppear {
-            if sub == nil { sub = model.status?.defaultSub }
+            if sub == nil { sub = model.keypadSim }
             #if DEBUG
             // -TetherDemoKeypad <digits>: a typed number, to check the as-you-type grouping.
             let args = ProcessInfo.processInfo.arguments

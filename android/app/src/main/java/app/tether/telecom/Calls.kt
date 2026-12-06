@@ -118,6 +118,36 @@ object CallRegistry {
         endedIds.add(cid)
         listeners.forEach { it(info(c, cid).copy(state = "ended")) }
         firstOutgoing.remove(c)
+        progress.forget(cid)
+    }
+
+    /** Whether the far end of each outgoing call rings (`alerting` in its state). */
+    internal val progress = CallProgress()
+
+    private val dialingStates = setOf(Call.STATE_DIALING, Call.STATE_CONNECTING, Call.STATE_PULLING_CALL)
+
+    private fun onTestLine(c: Call) = runCatching { c.details.accountHandle == TestConnectionService.handle(app) }.getOrDefault(false)
+
+    /** The outgoing call still dialing, on a SIM or on the test line ([testLine]); null when there is none or several. */
+    private fun dialingOut(testLine: Boolean): Call? =
+        active().singleOrNull { it.isOutgoing() && it.stateCompat() in dialingStates && onTestLine(it) == testLine }
+
+    /**
+     * The helper's precise call state (INFO `precise` `{sub, fg, …}`): a SIM's foreground call changed. "alerting" (the
+     * far end rings) and "dialing" mark the outgoing SIM call; its state goes out again when its `alerting` changed.
+     */
+    fun precise(p: org.json.JSONObject) = main.post { noteProgress(dialingOut(testLine = false), p.optString("fg"), early = true) }
+
+    /** The test line's stand-in for the network's progress (debug hooks only): [fg] for its outgoing call. */
+    fun testProgress(fg: String) = main.post { noteProgress(dialingOut(testLine = true), fg, early = false) }
+
+    private fun noteProgress(c: Call?, fg: String, early: Boolean) {
+        val cid = c?.let { table.idOf(it) }
+        if (cid == null && !early) return
+        if (progress.note(cid, fg, android.os.SystemClock.elapsedRealtime()) && c != null && cid != null) {
+            LinkLog.add("call $cid: " + if (fg == "alerting") "the far end rings (alerting)" else "the network dials (precise state $fg)")
+            publish(c)
+        }
     }
 
     /**
@@ -167,12 +197,22 @@ object CallRegistry {
         // No contacts query here: this runs on the ring path. The iPhone resolves names from its synced contacts.
         val name = (if (Build.VERSION.SDK_INT >= 30) d.contactDisplayName else null)?.takeIf { it.isNotBlank() } ?: d.callerDisplayName?.takeIf { it.isNotBlank() }
         val dir = if (c.isOutgoing()) "out" else "in"
-        return CallInfo(cid, num, name, stateName(c.stateCompat()), dir, app.sims.subFor(d.accountHandle),
+        val state = c.stateCompat()
+        val alerting = progress.alerting(cid, c.isOutgoing() && state in dialingStates, android.os.SystemClock.elapsedRealtime(),
+            adoptEarly = !onTestLine(c))
+        return CallInfo(cid, num, name, stateName(state), dir, app.sims.subFor(d.accountHandle),
             d.connectTimeMillis.takeIf { it > 0 }, d.disconnectCause?.reason?.takeIf { it.isNotBlank() },
-            d.can(Call.Details.CAPABILITY_HOLD), d.disconnectCause?.let { CallTone.of(it.tone) })
+            d.can(Call.Details.CAPABILITY_HOLD), d.disconnectCause?.let { CallTone.of(it.tone) }, alerting)
     }
 
-    fun answer(cid: String) = table[cid]?.answer(VideoProfile.STATE_AUDIO_ONLY) != null
+    /** REGISTER: answers a ringing call (an unknown id with only one call: that one); says what it did, for the link log. */
+    fun answer(cid: String): String {
+        val c = callFor(cid) ?: return "no such call"
+        val st = c.stateCompat()
+        if (st != Call.STATE_RINGING) return "not ringing (${stateName(st)})"
+        c.answer(VideoProfile.STATE_AUDIO_ONLY)
+        return "answered"
+    }
     /** The call for an id from a client; if the id is unknown (e.g. the Android phone app restarted) but only one call exists, that one. */
     private fun callFor(cid: String): Call? = chooseCall(cid, table.byIds, endedIds)?.also { if (table[cid] == null) Log.w(TAG, "call $cid unknown, using the only call") }
 
@@ -231,7 +271,7 @@ object CallRegistry {
     fun endActiveAndAnswer(cid: String): Boolean {
         val ringing = table[cid] ?: return false
         val others = table.values().filter { it !== ringing && it.stateCompat() in setOf(Call.STATE_ACTIVE, Call.STATE_DIALING, Call.STATE_CONNECTING) }
-        if (others.isEmpty()) return answer(cid)
+        if (others.isEmpty()) return answer(cid) == "answered"
         val done = java.util.concurrent.atomic.AtomicBoolean(false)
         val watchers = ArrayList<Pair<Call, Call.Callback>>()
         val go = Runnable {

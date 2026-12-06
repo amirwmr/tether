@@ -18,6 +18,7 @@ import app.tether.audio.HelperBridge
 import app.tether.audio.OpusCodec
 import app.tether.audio.Spacing
 import app.tether.audio.PcmuCodec
+import app.tether.audio.UplinkPreference
 import app.tether.audio.VoiceCodec
 import app.tether.core.AudioFrame
 import app.tether.core.CallInfo
@@ -75,6 +76,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
     /** The client call audio goes to, else any connected client (UI / notification). */
     val conn: Connection? get() = audio.target ?: targets().firstOrNull()
     val helper = HelperBridge(app)
+    internal val uplinkPreference = UplinkPreference(app.prefs)
     /** "Share VPN" proxy on the tethering interfaces (see ShareProxy). */
     val share = ShareProxy(app).apply { sharing = app.prefs.getBoolean("share_vpn", false) }
     /** Carrier codes, "find my phone" and the ringer (iPhone Link tab › Phone). */
@@ -213,6 +215,8 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         helper.onMic = { audio.onHelperMic(it) }
         helper.onPath = { audio.onHelperPath(it) }
         helper.onDiag = { audio.onHelperDiag(it) }
+        // The network's progress of a SIM call (precise call state): `alerting` in its state, for the clients' ringback.
+        helper.onPrecise = { CallRegistry.precise(it) }
         // Airplane mode switched on from a client before a restart: keep the fail-safe running.
         if (app.prefs.getBoolean("airplane_by_tether", false)) bg { airplaneFailSafe(true) }
         // Call events go out from the Telecom callback itself, ahead of anything queued (ring latency).
@@ -430,11 +434,19 @@ class Hub(private val app: TetherApp) : ConnectionListener {
                 Log.i(TAG, "contact.star $id=$on -> $n")
                 c.send(Message(T.CONTACT_RESULT, JSONObject().put("ok", n >= 0).put("id", id).apply { if (n < 0) put("err", "Android refused the change") }, re = m.id))
             }
-            T.CALL_ANSWER -> { audio.claim(c); CallRegistry.answer(m.b.optString("cid")) }
+            // REGISTER: the call is answered first; the audio claim never holds the answer up (it waited for the audio lock
+            // while the helper could not start, and the caller hung up before the answer was made).
+            T.CALL_ANSWER -> {
+                val cid = m.b.optString("cid")
+                audio.preclaim(c)
+                val r = CallRegistry.answer(cid)
+                LinkLog.add("answer from ${c.name}: $r")
+                audio.claim(c)
+            }
             // "Move the call here": call audio switches to this client.
             T.CALL_TAKE -> audio.claim(c)
-            T.CALL_REJECT -> CallRegistry.reject(m.b.optString("cid"))
-            T.CALL_END -> CallRegistry.end(m.b.optString("cid"))
+            T.CALL_REJECT -> { val ok = CallRegistry.reject(m.b.optString("cid")); LinkLog.add("decline from ${c.name}${if (ok) "" else ": no such call"}") }
+            T.CALL_END -> { val ok = CallRegistry.end(m.b.optString("cid")); LinkLog.add("hang-up from ${c.name}${if (ok) "" else ": no such call"}") }
             T.CALL_HOLD -> CallRegistry.hold(m.b.optString("cid"), m.b.optBoolean("on"))
             T.CALL_MUTE -> if (c === audio.target) audio.uplinkMuted = m.b.optBoolean("on")
             T.CALL_DTMF -> m.b.optString("d").firstOrNull()?.let { CallRegistry.dtmf(m.b.optString("cid"), it) }
@@ -1050,7 +1062,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
                     val chosen = r.optString("chosen").takeIf { it.isNotEmpty() }
                     // The redirect modes' answers (MicPath), remembered for this phone model like the in-call check's.
                     if (!audio.onlyTestLine()) MicPath.memoryOf(r.optJSONObject("redirect")).forEach { (mode, v) -> audio.rememberRedirect(mode, v, "self-test") }
-                    chosen?.let { app.prefs.edit().putString("inject", it).apply() }
+                    uplinkPreference.rememberSelfTest(chosen)
                     val rows = JSONArray().put(path)
                     r.optJSONArray("methods")?.let { a -> for (i in 0 until a.length()) rows.put(a.get(i)) }
                     // The tone reached the uplink without any local mute: does it with the phone's mic muted too? (Not where
@@ -1506,9 +1518,21 @@ class Hub(private val app: TetherApp) : ConnectionListener {
 
         /** A client answered, dialed or asked to move the call to itself. */
         fun claim(c: Connection) {
-            c.lastAction = SystemClock.elapsedRealtime()
-            lock.lock(); try { owner = c; claimedKey = keyOf(c); claimedAt = c.lastAction } finally { lock.unlock() }
+            preclaim(c)
+            // REGISTER: never wait long for the audio lock on the message thread; audio control takes the claim then.
+            if (lock.tryLock(300, TimeUnit.MILLISECONDS)) {
+                try { owner = c; claimedKey = keyOf(c); claimedAt = c.lastAction } finally { lock.unlock() }
+            } else {
+                Log.w(TAG, "audio lock busy: the claim by ${c.name} goes through audio control")
+                audioCtl.execute { lock.lock(); try { owner = c } finally { lock.unlock() } }
+            }
             audioCtl.execute { reconcile() }
+        }
+
+        /** The claim's key and time without the lock (both volatile): the owner pick already follows it. */
+        fun preclaim(c: Connection) {
+            c.lastAction = SystemClock.elapsedRealtime()
+            claimedKey = keyOf(c); claimedAt = c.lastAction
         }
 
         /**
@@ -1655,7 +1679,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
                 }
             }
             quietLocalEarpiece(true) // before the helper starts, so the saved level is the user's
-            startHelper(k.rate, app.prefs.getString("inject", "auto") ?: "auto")
+            startHelper(k.rate, uplinkPreference.preferred.wire)
             c.sendUrgent(startMessage(k))
             muteLocalMic(true)
             LinkService.running?.peripheral?.tune(c.transport.address, high = true)

@@ -52,6 +52,11 @@ final class CallController: NSObject {
     /// Actions we created ourselves to mirror something done on the Android phone (must not be echoed back).
     private var mirrored = Set<UUID>()
     private var answeredHere = Set<UUID>()
+    /// REGISTER: the answer sent for a ringing call is sent again while the Android phone still says "ringing"
+    /// (an answer written into a link that had gone quiet, or one the Android phone could not act on at once).
+    private var answerChecks: [UUID: Task<Void, Never>] = [:]
+    /// Answers tapped in REGISTER's own call screen (the link log tells them from the system's call screen).
+    private var answeredInApp = Set<UUID>()
     private var reportedConnecting = Set<UUID>()
     private var reportedConnected = Set<UUID>()
     /// Outgoing calls dialed on this iPhone, and those that already gave the "answered" vibration.
@@ -262,11 +267,39 @@ final class CallController: NSObject {
         }
     }
 
+    /// REGISTER: while a call rings, CallKit is asked every 3 s whether it still knows our provider. When its daemon
+    /// restarted during the ring, the iPhone's call screen still shows but its Answer does nothing (only REGISTER's
+    /// own screen could answer): the provider is set up again and the call rings again on a call screen that works.
+    private var ringWatch: [UUID: Task<Void, Never>] = [:]
+    private func watchRinging(_ uuid: UUID) {
+        ringWatch[uuid]?.cancel()
+        ringWatch[uuid] = Task { @MainActor [weak self] in
+            while true {
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+                guard let self, !Task.isCancelled, let cid = self.cids[uuid], self.lastState[cid] == "ringing",
+                      !self.answeredHere.contains(uuid), let update = self.incomingUpdates[uuid] else { break }
+                let lost: Bool = await withCheckedContinuation { cont in
+                    self.controller.request(CXTransaction(actions: [])) { error in
+                        cont.resume(returning: error.map { Self.lostProvider($0) } ?? false)
+                    }
+                }
+                guard !Task.isCancelled, self.cids[uuid] != nil, self.lastState[cid] == "ringing",
+                      !self.answeredHere.contains(uuid) else { break }
+                if lost, self.uuids.count <= 1 {
+                    self.rebuildCallKit("CallKit no longer knew this app's provider (while the call rang)", force: true)
+                    self.reportIncomingNow(uuid, update) {}   // its success starts the next watch
+                    return
+                }
+            }
+            if !Task.isCancelled { self?.ringWatch[uuid] = nil }
+        }
+    }
+
     private func reportIncomingNow(_ uuid: UUID, _ update: CXCallUpdate, then: @escaping @MainActor () -> Void) {
         provider.reportNewIncomingCall(with: uuid, update: update) { error in
             LinkJournal.shared.add("CallKit incoming report: \(error.map { "\($0)" } ?? "ok")")
             Task { @MainActor in
-                guard let error else { then(); return }
+                guard let error else { self.watchRinging(uuid); then(); return }
                 NSLog("[calls] report incoming failed: %@", "\(error)")
                 // CallKit refused it (Focus filter, too many calls…): forget the binding, so that if the call is
                 // answered on the Android phone it shows up here as a started call with audio instead of a half-bound one.
@@ -314,6 +347,7 @@ final class CallController: NSObject {
         }
         let prev = lastState[c.cid]
         lastState[c.cid] = c.isEnded ? nil : c.state
+        noteRingback(c)
         let handle = CXHandle(type: .phoneNumber, value: c.num)
         let name = model.name(for: c.num) ?? c.name
 
@@ -407,9 +441,7 @@ final class CallController: NSObject {
         switch c.state {
         case "dialing", "connecting":
             reportOutgoingProgress(uuid)
-            if !c.isIncoming { model.audio.ringback = true }
         case "active":
-            model.audio.ringback = false
             reportOutgoingProgress(uuid)
             if AnswerCue.shouldFire(placedHere: placedHere.contains(uuid), previous: prev, state: c.state,
                                     alreadyFired: answerCueGiven.contains(uuid)) {
@@ -428,6 +460,22 @@ final class CallController: NSObject {
         updateUplink()
     }
 
+    /// Every call update reaches the ringback gate (RingbackGate: silent until the far end rings, never again for a call
+    /// once its far end was heard or it connected). A call whose audio is on another client counts as over here.
+    private func noteRingback(_ c: CallInfo) {
+        var seen = c
+        if c.isElsewhere { seen.state = "ended" }
+        let before = model.audio.ringbackGate
+        model.audio.ringbackUpdate(seen)
+        let after = model.audio.ringbackGate
+        guard after.cid == c.cid, after.armed else { return }
+        if before.cid != c.cid && after.alerting == nil {
+            LinkJournal.shared.add("call \(c.cid): no alerting from the Android phone yet: ringback \(Int(RingbackGate.fallbackSeconds)) s after the dial unless it says")
+        } else if before.alerting != after.alerting, let a = after.alerting {
+            LinkJournal.shared.add(a ? "call \(c.cid): the far end rings (alerting): ringback" : "call \(c.cid): the Android phone follows the call's progress: silent until the far end rings")
+        }
+    }
+
     /// The microphone goes out only while a call here is connected (CallUplink).
     private func updateUplink() {
         model.audio.setUplink(open: CallUplink.open(callStates: info.values.map(\.state)))
@@ -439,7 +487,7 @@ final class CallController: NSObject {
     private func playEndTone(_ tone: CallEndTone, for uuid: UUID) {
         finishEndTone(reportEnd: true)
         LinkJournal.shared.add("call ended: \(tone.rawValue) tone for \(Int(CallEndTone.seconds)) s")
-        model.audio.ringback = false
+        model.audio.ringbackStop()
         model.audio.endTone = tone
         if var s = model.callScreen, s.uuid == uuid {
             s.state = "ended"; s.endTone = tone
@@ -476,6 +524,26 @@ final class CallController: NSObject {
         }
     }
 
+    /// REGISTER: after an answer the Android phone's call should leave "ringing" within a moment. While it does not,
+    /// the answer is sent again (3 times, 2.5 s apart) and the link is checked, so a tap on the iPhone's call screen
+    /// is never lost when the link had gone quiet in the background.
+    private func checkAnswered(_ uuid: UUID, _ cid: String, attempt: Int) {
+        answerChecks[uuid]?.cancel()
+        answerChecks[uuid] = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 2_500_000_000)
+            guard let self, !Task.isCancelled, self.uuids[cid] == uuid, self.lastState[cid] == "ringing" else { return }
+            self.answerChecks[uuid] = nil
+            guard attempt <= 3 else {
+                LinkJournal.shared.add("answer: the Android phone still rings after \(attempt) tries (\(cid))")
+                return
+            }
+            LinkJournal.shared.add("answer: the Android phone still rings: asking again (\(attempt), \(cid))")
+            self.model.link.measureRoundTrip()   // a session that no longer answers is found and started afresh
+            self.model.send(MsgType.callAnswer, CallRef(cid: cid))
+            self.checkAnswered(uuid, cid, attempt: attempt + 1)
+        }
+    }
+
     private func mirrorAnswer(_ uuid: UUID) {
         run(CXAnswerCallAction(call: uuid), mirrored: true)
     }
@@ -499,6 +567,7 @@ final class CallController: NSObject {
             updateUplink()
             if callKitRebuildPending { rebuildCallKit("after the call") }
         }
+        answerChecks.removeValue(forKey: uuid)?.cancel(); answeredInApp.remove(uuid); ringWatch.removeValue(forKey: uuid)?.cancel()
         answeredHere.remove(uuid); reportedConnecting.remove(uuid); reportedConnected.remove(uuid); mirrored.remove(uuid)
         startPerformed.remove(uuid); placedHere.remove(uuid); answerCueGiven.remove(uuid)
         // Close the call screen at once (another call takes it over if there is one).
@@ -562,6 +631,8 @@ final class CallController: NSObject {
         uuids.removeAll(); cids.removeAll(); lastState.removeAll(); info.removeAll(); remote.removeAll()
         if let p = pendingOutgoing { reportEnded(p, .failed); pendingOutgoing = nil }
         hungUp.reset(); endedHere.removeAll(); answeredHere.removeAll(); startPerformed.removeAll(); mirrored.removeAll()
+        answerChecks.values.forEach { $0.cancel() }; answerChecks.removeAll(); answeredInApp.removeAll()
+        ringWatch.values.forEach { $0.cancel() }; ringWatch.removeAll()
         reportedConnecting.removeAll(); reportedConnected.removeAll(); cancelledDialAt = nil; speakerWanted = false
         holdRequested.removeAll(); dialWatchdog?.cancel(); pendingNumber = ""; cancelledNumber = ""
         model.callScreen = nil
@@ -589,7 +660,7 @@ final class CallController: NSObject {
             reportEnded(p, .failed)
             pendingOutgoing = nil
             dialWatchdog?.cancel()
-            model.audio.ringback = false   // another call may still be live: its audio must not carry our ringback
+            model.audio.ringbackStop()   // another call may still be live: its audio must not carry our ringback
             cleanup(p, flash: false)   // screen closed (no full-screen view left for the next ring); "Call failed" says it
         }
     }
@@ -682,7 +753,7 @@ final class CallController: NSObject {
             }
         }
     }
-    func answer(_ uuid: UUID) { run(CXAnswerCallAction(call: uuid)) }
+    func answer(_ uuid: UUID) { answeredInApp.insert(uuid); run(CXAnswerCallAction(call: uuid)) }
     func setMuted(_ uuid: UUID, _ on: Bool) { run(CXSetMutedCallAction(call: uuid, muted: on)) }
     func setHeld(_ uuid: UUID, _ on: Bool) { run(CXSetHeldCallAction(call: uuid, onHold: on)) }
     func dtmf(_ uuid: UUID, _ digit: String) { run(CXPlayDTMFCallAction(call: uuid, digits: digit, type: .singleTone)) }
@@ -708,6 +779,8 @@ extension CallController: CXProviderDelegate {
             if let t = self.toneCall { t.task.cancel(); self.toneCall = nil; self.model.audio.endTone = nil }
             self.uuids.removeAll(); self.cids.removeAll(); self.lastState.removeAll(); self.info.removeAll()
             self.pendingOutgoing = nil; self.mirrored.removeAll(); self.answeredHere.removeAll()
+            self.answerChecks.values.forEach { $0.cancel() }; self.answerChecks.removeAll(); self.answeredInApp.removeAll()
+            self.ringWatch.values.forEach { $0.cancel() }; self.ringWatch.removeAll()
             self.reportedConnecting.removeAll(); self.reportedConnected.removeAll(); self.startPerformed.removeAll()
             self.remote.removeAll(); self.hungUp.reset(); self.endedHere.removeAll()
             self.audioSessionActive = false; self.speakerWanted = false
@@ -785,7 +858,7 @@ extension CallController {
         if mirrored.remove(uuid) == nil {
             pendingOutgoing = uuid
             pendingNumber = number
-            model.audio.ringback = true
+            model.audio.ringbackDialed()   // silent until the Android phone says the far end rings (or the fallback)
             model.send(MsgType.callDial, CallDial(num: number, sub: pendingSub), expectReply: true)
         }
         startPerformed.insert(uuid)
@@ -795,8 +868,13 @@ extension CallController {
         answeredHere.insert(uuid)
         CallAudio.configureSession()
         Microphone.checkForCall("answer")
+        let fromApp = answeredInApp.remove(uuid) != nil
         if mirrored.remove(uuid) == nil, let cid = cids[uuid] {
+            LinkJournal.shared.add("answer from this iPhone (\(cid)) on \(fromApp ? "REGISTER's call screen" : "the iPhone's call screen")")
             model.send(MsgType.callAnswer, CallRef(cid: cid))
+            checkAnswered(uuid, cid, attempt: 1)
+        } else if cids[uuid] == nil {
+            LinkJournal.shared.add("answer from this iPhone with no call id (\(fromApp ? "REGISTER's call screen" : "the iPhone's call screen"))")
         }
         updateScreen(uuid, force: true)   // the answered call takes the screen (call waiting: not the held one)
     }
@@ -808,7 +886,9 @@ extension CallController {
             return
         }
         LinkJournal.shared.add("end from this iPhone (\(cids[uuid] ?? "no call id yet"))")
-        model.audio.ringback = false
+        // The ringback of this call or of its dial; another call's (dialing while this one was held) goes on.
+        let followed = model.audio.ringbackGate.cid
+        if followed == nil || followed == cids[uuid] { model.audio.ringbackStop() }
         if let cid = cids[uuid] {
             let ringing = lastState[cid] == "ringing"
             model.send(ringing ? MsgType.callReject : MsgType.callEnd, CallRef(cid: cid))

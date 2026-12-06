@@ -268,6 +268,10 @@
     <string name="ui_not_charging">NOT CHARGING</string>
     <string name="ui_keep_charging">KEEP THIS PHONE CHARGING AND NEAR YOUR IPHONE.</string>
     <string name="ui_mic_title">THIS PHONE\'S MICROPHONE IN CALLS</string>
+    <string name="ui_uplink_method">UPLINK METHOD</string>
+    <string name="ui_uplink_auto">AUTOMATIC</string>
+    <string name="ui_uplink_auto_preferred">AUTOMATIC (%1$s FIRST)</string>
+    <string name="ui_uplink_method_help">REGISTER TRIES THIS ROUTE FIRST WHEN SENDING THE CLIENT’S VOICE INTO THE NEXT CALL. IF IT DOES NOT OPEN OR DOES NOT REACH THE CALL, REGISTER TRIES THE OTHERS.</string>
     <string name="ui_mic_out">KEPT OUT OF THE CALL</string>
     <string name="ui_mic_out_choice">KEPT OUT OF THE CALL (RECOMMENDED)</string>
     <string name="ui_mic_out_sub">THE OTHER SIDE HEARS ONLY THE IPHONE.</string>
