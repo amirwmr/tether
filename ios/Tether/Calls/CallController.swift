@@ -134,12 +134,41 @@ final class CallController: NSObject {
         LinkJournal.shared.add("CallKit: \(why); provider set up again")
     }
 
-    /// When the app comes to the front with no call: an empty request tells whether CallKit still knows our provider.
+    /// When the app comes to the front with no call: a probe tells whether CallKit still knows our provider.
     func checkCallKit() {
         guard uuids.isEmpty, pendingOutgoing == nil else { return }
-        controller.request(CXTransaction(actions: [])) { error in
-            guard let error, Self.lostProvider(error) else { return }
-            Task { @MainActor in self.rebuildCallKit("CallKit no longer knew this app's provider") }
+        probeCallKit { lost in
+            guard lost else { return }
+            self.rebuildCallKit("CallKit no longer knew this app's provider")
+        }
+    }
+
+    /// End actions sent only to probe CallKit (for a call that does not exist): never acted on if they arrive.
+    private var probes = Set<UUID>()
+
+    /// REGISTER: asks CallKit whether it still reaches this app's provider. An empty transaction cannot tell: CallKit
+    /// refuses it as empty before it looks for the provider, so the 1.3.6 checks never saw a lost one (2026-12-10, the
+    /// call at 17:36: both call screens' Answer did nothing for 17 s and the check every 3 s found nothing). This sends an
+    /// end action for a call that does not exist: a working CallKit answers "unknown call", a lost one "unknown call
+    /// provider", and a daemon that does not answer within [timeout] seconds counts as lost too.
+    private func probeCallKit(timeout: Double = 4, _ done: @escaping @MainActor (_ lost: Bool) -> Void) {
+        let id = UUID()
+        probes.insert(id)
+        // The first of CallKit's answer and the timeout decides; the probe's id leaves [probes] then.
+        let finish: @MainActor (Bool, String) -> Void = { lost, why in
+            guard self.probes.remove(id) != nil else { return }
+            if lost { LinkJournal.shared.add("CallKit probe: \(why)") }
+            done(lost)
+        }
+        controller.request(CXTransaction(action: CXEndCallAction(call: id))) { error in
+            Task { @MainActor in
+                guard let error else { finish(false, "ok"); return }
+                finish(Self.lostProvider(error), "no provider (\((error as NSError).code))")
+            }
+        }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: UInt64(timeout * 1e9))
+            finish(true, "no answer from CallKit in \(Int(timeout)) s")
         }
     }
 
@@ -257,16 +286,17 @@ final class CallController: NSObject {
     /// REGISTER: before a call rings, an empty request checks that CallKit still knows our provider. When iOS's call
     /// service restarted since (hours earlier, in the background), the call was shown but Answer and Decline never
     /// reached this app and it kept ringing (2026-12-05); the provider is set up again first, then the call reported.
+    ///
+    /// REGISTER 1.3.7: with no other call up, every incoming call now rings on a provider set up just for it. A provider
+    /// can stay known to CallKit for reports while its actions no longer reach the app (2026-12-10 17:36: the report
+    /// said "ok", yet Answer on the lock screen and in REGISTER did nothing and CallKit later answered "unknown call
+    /// provider"); a new provider costs nothing and has never been seen stale.
     private func reportIncoming(_ uuid: UUID, _ update: CXCallUpdate, then: @escaping @MainActor () -> Void) {
         incomingUpdates[uuid] = update
-        controller.request(CXTransaction(actions: [])) { error in
-            Task { @MainActor in
-                if let error, Self.lostProvider(error), self.uuids.count <= 1, self.pendingOutgoing == nil {
-                    self.rebuildCallKit("CallKit no longer knew this app's provider (before the call rang)", force: true)
-                }
-                self.reportIncomingNow(uuid, update, then: then)
-            }
+        if uuids.count <= 1, pendingOutgoing == nil, toneCall == nil, info.isEmpty || info.keys.allSatisfy({ $0 == uuid }) {
+            rebuildCallKit("a new provider for this incoming call", force: true)
         }
+        reportIncomingNow(uuid, update, then: then)
     }
 
     /// REGISTER: while a call rings, CallKit is asked every 3 s whether it still knows our provider. When its daemon
@@ -281,9 +311,7 @@ final class CallController: NSObject {
                 guard let self, !Task.isCancelled, let cid = self.cids[uuid], self.lastState[cid] == "ringing",
                       !self.answeredHere.contains(uuid), let update = self.incomingUpdates[uuid] else { break }
                 let lost: Bool = await withCheckedContinuation { cont in
-                    self.controller.request(CXTransaction(actions: [])) { error in
-                        cont.resume(returning: error.map { Self.lostProvider($0) } ?? false)
-                    }
+                    self.probeCallKit { cont.resume(returning: $0) }
                 }
                 guard !Task.isCancelled, self.cids[uuid] != nil, self.lastState[cid] == "ringing",
                       !self.answeredHere.contains(uuid) else { break }
@@ -351,6 +379,10 @@ final class CallController: NSObject {
             // Answered here more than 2 s ago and still ringing there: the answer may have been lost on the link.
             LinkJournal.shared.add("call \(c.cid) still ringing after the answer: answering again")
             model.send(MsgType.callAnswer, CallRef(cid: c.cid))
+        }
+        if answeredDirectly.contains(c.cid) {
+            if c.state == "ringing" && !c.isElsewhere && !c.isEnded { return }   // answered here; Android catching up
+            answeredDirectly.remove(c.cid)
         }
         let prev = lastState[c.cid]
         lastState[c.cid] = c.isEnded ? nil : c.state
@@ -637,7 +669,7 @@ final class CallController: NSObject {
         for (_, uuid) in uuids { reportEnded(uuid, .failed) }
         uuids.removeAll(); cids.removeAll(); lastState.removeAll(); info.removeAll(); remote.removeAll()
         if let p = pendingOutgoing { reportEnded(p, .failed); pendingOutgoing = nil }
-        hungUp.reset(); answers.reset(); endedHere.removeAll(); answeredHere.removeAll(); startPerformed.removeAll(); mirrored.removeAll()
+        hungUp.reset(); answers.reset(); answeredDirectly.removeAll(); endedHere.removeAll(); answeredHere.removeAll(); startPerformed.removeAll(); mirrored.removeAll()
         answerChecks.values.forEach { $0.cancel() }; answerChecks.removeAll(); answeredInApp.removeAll()
         ringWatch.values.forEach { $0.cancel() }; ringWatch.removeAll()
         reportedConnecting.removeAll(); reportedConnected.removeAll(); cancelledDialAt = nil; speakerWanted = false
@@ -760,7 +792,38 @@ final class CallController: NSObject {
             }
         }
     }
-    func answer(_ uuid: UUID) { answeredInApp.insert(uuid); run(CXAnswerCallAction(call: uuid)) }
+    func answer(_ uuid: UUID) {
+        answeredInApp.insert(uuid)
+        run(CXAnswerCallAction(call: uuid))
+        // REGISTER: CallKit normally performs the answer within a moment. When it does not (its provider no longer
+        // reaches this app), the answer goes to the Android phone directly after 2 s and the call comes back on a new
+        // provider as soon as the Android phone says it is up: Answer in REGISTER always answers.
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            guard let self, !self.answeredHere.contains(uuid), let cid = self.cids[uuid], self.lastState[cid] == "ringing" else { return }
+            self.answerWithoutCallKit(uuid, cid)
+        }
+    }
+
+    /// Calls answered without CallKit ([answerWithoutCallKit]) until the Android phone reports them up: their "ringing"
+    /// states must not ring here again.
+    private var answeredDirectly = Set<String>()
+
+    private func answerWithoutCallKit(_ uuid: UUID, _ cid: String) {
+        LinkJournal.shared.add("answer: CallKit did not perform REGISTER's answer in 2 s (\(cid)); answered directly, the call comes back on a new CallKit provider")
+        model.send(MsgType.callAnswer, CallRef(cid: cid))
+        answers.answered(cid)
+        answeredDirectly.insert(cid)
+        // The stuck CallKit call goes with its provider; Android's "active" then shows the call here again as a call
+        // started on the new provider (CallKit activates its audio as for any call), as for a call answered there.
+        uuids[cid] = nil; cids[uuid] = nil; info[uuid] = nil; lastState[cid] = nil
+        cleanup(uuid, flash: false)
+        rebuildCallKit("CallKit did not perform the answer", force: uuids.isEmpty && pendingOutgoing == nil)
+        Task { @MainActor [weak self] in   // the Android phone never took it: give up after 30 s
+            try? await Task.sleep(nanoseconds: 30_000_000_000)
+            self?.answeredDirectly.remove(cid)
+        }
+    }
     func setMuted(_ uuid: UUID, _ on: Bool) { run(CXSetMutedCallAction(call: uuid, muted: on)) }
     func setHeld(_ uuid: UUID, _ on: Bool) { run(CXSetHeldCallAction(call: uuid, onHold: on)) }
     func dtmf(_ uuid: UUID, _ digit: String) { run(CXPlayDTMFCallAction(call: uuid, digits: digit, type: .singleTone)) }
@@ -814,6 +877,7 @@ extension CallController: CXProviderDelegate {
 
     nonisolated func provider(_ provider: CXProvider, perform action: CXEndCallAction) {
         MainActor.assumeIsolatedCompat {
+            if self.probes.contains(action.callUUID) { action.fulfill(); return }   // a probe, no call of ours
             // Already done when the end came from our own screen.
             if self.endedHere.remove(action.callUUID) == nil { self.performEnd(action.callUUID) }
             action.fulfill()

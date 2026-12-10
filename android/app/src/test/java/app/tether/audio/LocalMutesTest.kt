@@ -102,15 +102,14 @@ class LocalMutesTest {
         for (s in listOf(Silence.QUALCOMM, Silence.OTHER)) assertEquals("$s: no key used, open", LocalMutes.Plan.NONE, LocalMutes.autoPlan(s, null))
     }
 
-    @Test fun samsungQualcommAutoMutesThroughAndroidWithInCallMusic() {
-        // A Galaxy A73 (SM7325, One UI 8) on 2026-12-07: Auto left its mic open (no Samsung key may be used there, #13),
-        // while Muted's check heard the iPhone with Android's mic mute on via telephony_tx. Auto now does the same, checked.
+    @Test fun samsungQualcommAutoMutesWithTheTxDeviceMute() {
+        // REGISTER: on Samsung's Qualcomm phones (the Galaxy A73) Auto mutes the mic with Qualcomm's Tx device mute
+        // (verified on the owner's A73: "the uplink hears the iPhone with the phone's mic muted"), checked in the first
+        // call; the original's Android mic mute (Telecom) is never used there.
         val first = LocalMutes.autoPlan(Silence.SAMSUNG_QUALCOMM, null, inject = "telephony_tx")
-        assertTrue(first.telecomMic); assertFalse("never Samsung's keys there", first.vendorMic); assertTrue("checked", first.check)
+        assertTrue(first.vendorMic); assertFalse("not Android's mute", first.telecomMic); assertTrue("checked", first.check)
         assertFalse("seen working: no more checks", LocalMutes.autoPlan(Silence.SAMSUNG_QUALCOMM, Memory.OK, inject = "telephony_tx").check)
         assertEquals("silenced the uplink once: open", LocalMutes.Plan.NONE, LocalMutes.autoPlan(Silence.SAMSUNG_QUALCOMM, Memory.BREAKS_UPLINK, inject = "telephony_tx"))
-        assertEquals("a blind uplink cannot watch Android's mute", LocalMutes.Plan.NONE, LocalMutes.autoPlan(Silence.SAMSUNG_QUALCOMM, Memory.UNVERIFIED, inject = "telephony_tx"))
-        assertEquals("the interception track is not in-call music", LocalMutes.Plan.NONE, LocalMutes.autoPlan(Silence.SAMSUNG_QUALCOMM, null, inject = "intercept"))
         assertEquals("no injection: open", LocalMutes.Plan.NONE, LocalMutes.autoPlan(Silence.SAMSUNG_QUALCOMM, null, injecting = false, inject = "telephony_tx"))
         // Other Qualcomm phones keep it to the user's Muted (PR #18), and the vendors with keys are unchanged.
         assertEquals(LocalMutes.Plan.NONE, LocalMutes.autoPlan(Silence.QUALCOMM, null, inject = "telephony_tx"))
