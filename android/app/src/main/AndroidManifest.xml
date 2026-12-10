@@ -46,11 +46,11 @@
 
     <application
         android:name=".TetherApp"
+        android:localeConfig="@xml/locales_config"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:localeConfig="@xml/locales_config"
         android:theme="@style/Theme.Tether"
         tools:targetApi="36">
 
@@ -100,6 +100,17 @@
         <activity android:name=".ui.PairActivity" android:exported="false" />
         <activity android:name=".ui.SettingsActivity" android:exported="false" />
         <activity android:name=".ui.HelpActivity" android:exported="false" />
+
+        <!-- REGISTER: clears the SMS app's notification for a text read on the iPhone (granted through adb). -->
+        <service
+            android:name=".data.SmsNoticeListener"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
 
         <service
             android:name=".link.LinkService"

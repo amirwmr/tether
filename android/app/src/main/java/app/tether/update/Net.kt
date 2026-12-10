@@ -21,7 +21,7 @@ internal object Net {
                 c.instanceFollowRedirects = false
                 c.connectTimeout = 15_000
                 c.readTimeout = 20_000
-                c.setRequestProperty("User-Agent", "Tether-Android")
+                c.setRequestProperty("User-Agent", "REGISTER-Android")
                 c.setRequestProperty("Accept", accept)
                 when (val status = c.responseCode) {
                     200 -> return c.inputStream.use { input ->

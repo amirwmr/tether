@@ -205,7 +205,14 @@ object CallRegistry {
             d.can(Call.Details.CAPABILITY_HOLD), d.disconnectCause?.let { CallTone.of(it.tone) }, alerting)
     }
 
-    fun answer(cid: String) = table[cid]?.answer(VideoProfile.STATE_AUDIO_ONLY) != null
+    /** REGISTER: answers a ringing call (never a guessed one for an unknown id); says what it did, for the link log. */
+    fun answer(cid: String): String {
+        val c = table[cid] ?: return "no such call"
+        val st = c.stateCompat()
+        if (st != Call.STATE_RINGING) return "not ringing (${stateName(st)})"
+        c.answer(VideoProfile.STATE_AUDIO_ONLY)
+        return "answered"
+    }
     /** The call for an id from a client; if the id is unknown (e.g. the Android phone app restarted) but only one call exists, that one. */
     private fun callFor(cid: String): Call? = chooseCall(cid, table.byIds, endedIds)?.also { if (table[cid] == null) Log.w(TAG, "call $cid unknown, using the only call") }
 
@@ -264,7 +271,7 @@ object CallRegistry {
     fun endActiveAndAnswer(cid: String): Boolean {
         val ringing = table[cid] ?: return false
         val others = table.values().filter { it !== ringing && it.stateCompat() in setOf(Call.STATE_ACTIVE, Call.STATE_DIALING, Call.STATE_CONNECTING) }
-        if (others.isEmpty()) return answer(cid)
+        if (others.isEmpty()) return answer(cid) == "answered"
         val done = java.util.concurrent.atomic.AtomicBoolean(false)
         val watchers = ArrayList<Pair<Call, Call.Callback>>()
         val go = Runnable {
@@ -306,14 +313,25 @@ object CallRegistry {
 
 /** Default-dialer in-call service: owns call control, the on-device call screen and the call notification. */
 class TetherInCallService : InCallService() {
+    private lateinit var proximity: ProximityGuard
+
     override fun onCreate() {
         super.onCreate()
         CallRegistry.service = this
+        proximity = ProximityGuard(this)
     }
 
     override fun onDestroy() {
+        proximity.stop()
+        // REGISTER: no calls left to show (Telecom unbinds us then): never leave a call notification behind.
+        runCatching { getSystemService(NotificationManager::class.java).cancel(NOTIF_CALL) }
         if (CallRegistry.service === this) CallRegistry.service = null
         super.onDestroy()
+    }
+
+    override fun onCallAudioStateChanged(audioState: CallAudioState?) {
+        super.onCallAudioStateChanged(audioState)
+        proximity.update(audioState?.route)
     }
 
     override fun onCallAdded(call: Call) {
@@ -338,10 +356,12 @@ class TetherInCallService : InCallService() {
         val info = CallRegistry.info(call)
         if (call.isOutgoing() && !CallScreen.isMmi(info.num) && !CallRegistry.isTestCall(this, info.cid) &&
             runCatching { (application as TetherApp).hub.callOnPhone() }.getOrDefault(true)) openCallScreen(false)
+        proximity.start()
     }
 
     private val uiCallback = object : Call.Callback() {
         override fun onStateChanged(call: Call, state: Int) {
+            proximity.update()
             // Not for a call already removed: a late callback re-posted its ongoing-call notification (see CallTable).
             if (state == Call.STATE_DISCONNECTED || !CallRegistry.isTracked(call)) return
             showCallUi()
@@ -351,6 +371,8 @@ class TetherInCallService : InCallService() {
     override fun onCallRemoved(call: Call) {
         call.unregisterCallback(uiCallback)
         CallRegistry.removed(call)
+        proximity.update()
+        if (CallRegistry.active().isEmpty()) proximity.stop()
         // The notification follows the call that is left: a declined waiting call left its Answer / Decline behind.
         showCallUi()
     }

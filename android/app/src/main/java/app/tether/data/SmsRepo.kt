@@ -83,13 +83,19 @@ class SmsRepo(private val ctx: Context) {
     }
 
     /** Called by the observer and by SmsReceiver (the provider may lag the broadcast). */
-    @Synchronized fun poll(onNew: (Sms) -> Unit) {
-        val news = since(lastPushed.coerceAtLeast(1), 200)
-        for (s in news) {
-            onNew(s)
-            if (s.id > lastPushed) lastPushed = s.id
+    /**
+     * REGISTER: only the query and the bookkeeping hold the lock; the texts are handed on after it is released, so a
+     * slow send to the iPhone never keeps another caller (the main thread among them) waiting.
+     */
+    fun poll(onNew: (Sms) -> Unit) {
+        val news = synchronized(this) {
+            since(lastPushed.coerceAtLeast(1), 200).also { l -> l.maxOfOrNull { it.id }?.let { if (it > lastPushed) lastPushed = it } }
         }
+        for (s in news) onNew(s)
     }
+
+    /** The newest text already handed on (REGISTER: SmsReceiver stops looking once anyone has handed on a newer one). */
+    val lastPushedId: Long get() = synchronized(this) { lastPushed }
 
     /**
      * Marks the incoming messages of [thread] up to id [upTo] as read (and seen), as if the user had opened
@@ -136,6 +142,12 @@ class SmsRepo(private val ctx: Context) {
             null
         }
     }
+
+    /** The numbers a conversation is with (REGISTER: to find its notification). */
+    fun addressesIn(thread: Long): List<String> = try {
+        ctx.contentResolver.query(uri, arrayOf("address"), "thread_id = ?", arrayOf(thread.toString()), "_id DESC LIMIT 50")
+            ?.use { c -> buildSet { while (c.moveToNext()) c.getString(0)?.let { add(it) } }.toList() } ?: emptyList()
+    } catch (t: Throwable) { emptyList() }
 
     fun idsIn(thread: Long): List<Long> = try {
         ctx.contentResolver.query(uri, arrayOf("_id"), "thread_id = ?", arrayOf(thread.toString()), null)
@@ -222,8 +234,15 @@ class SmsReceiver : BroadcastReceiver() {
         val pending = goAsync()
         Thread {
             try {
-                Thread.sleep(1500) // let the default SMS app store it
-                runCatching { app.hub.pollSms() }
+                // REGISTER: look every 250 ms (up to 12 s) for the row the default SMS app stores, so the
+                // text reaches the iPhone as soon as it is there instead of after a fixed wait.
+                val start = app.sms.lastPushedId
+                val until = android.os.SystemClock.elapsedRealtime() + 12_000
+                while (android.os.SystemClock.elapsedRealtime() < until) {
+                    Thread.sleep(300)
+                    if ((runCatching { app.hub.pollSms() }.getOrNull() ?: 0) > 0) break
+                    if (app.sms.lastPushedId > start) break   // the provider's observer already handed it on
+                }
             } finally {
                 pending.finish()
             }

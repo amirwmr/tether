@@ -1176,6 +1176,9 @@ object HelperMain {
             fwd?.let { f -> info(JSONObject().put("id", startId).put("callFwd", f.json(fwdHas))) }
             fwd = null
             if (localMuted) { localMuted = false; CallAudio.localCallAudio(muted = false, mic = false, errors = JSONArray()) }
+            // REGISTER: whatever happened mid-call (the link dropping, the mic plan changing), the next call on this
+            // phone starts with its microphone and earpiece open.
+            CallAudio.clearDeviceMutes()
             CodecMic.release()   // whatever this call's plan was: the codec's mics and earpiece always come back
             plan = LocalMutes.Plan.NONE; check = null; keptBlind = false
             callActive = true; activeSinceMs = -1

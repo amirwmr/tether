@@ -159,7 +159,7 @@ final class MessagesUITests: TetherUITestCase {
         // Its bubble sits in the transcript's lower half, with no empty screen below it.
         XCTAssertGreaterThan(newest.frame.midY, transcript.frame.midY, "the newest message is not at the bottom")
         XCTAssertLessThan(transcript.frame.maxY - newest.frame.maxY, 140, "blank space under the newest message")
-        // 300 messages: the newest 150 are drawn, the rest behind "Show earlier messages".
+        // 300 messages: the newest are drawn, the rest behind "Show earlier messages".
         XCTAssertTrue(element("thread.earlier").exists, "no Show earlier messages above the newest 150")
         // Back and open it again: same.
         goBack()
@@ -296,7 +296,7 @@ final class MessagesUITests: TetherUITestCase {
         tap(to)
         to.typeText("Dan")
         tap(element("compose.suggestion.+15550102"))
-        XCTAssertEqual(to.value as? String, "+15550102", "a suggestion did not fill in the number")
+        XCTAssertEqual(wait(element("compose.chip")).value as? String, "+15550102", "a suggestion did not fill in the number")
         XCTAssertFalse(app.navigationBars["New message"].buttons["Send"].isEnabled, "Send is on without a message")
         tap(app.navigationBars["New message"].buttons["Cancel"])
         waitGone(app.navigationBars["New message"], "Cancel did not close the sheet")

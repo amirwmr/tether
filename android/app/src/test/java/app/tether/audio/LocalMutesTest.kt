@@ -49,9 +49,11 @@ class LocalMutesTest {
             assertEquals("$m", LocalMutes.Plan.NONE, LocalMutes.manualPlan(Silence.QUALCOMM, m))
         }
         assertEquals("earpiece", LocalMutes.silent(LocalMutes.manualPlan(Silence.QUALCOMM, Memory.OK), ok = true))
-        // Samsung's Qualcomm models: no Samsung keys since 1.2.4 (#13), and the same Qualcomm Tx mute underneath.
-        assertFalse(LocalMutes.canMute(Silence.SAMSUNG_QUALCOMM))
-        assertEquals(LocalMutes.Plan.NONE, LocalMutes.manualPlan(Silence.SAMSUNG_QUALCOMM, null))
+        // Samsung's Qualcomm models: no Samsung keys since 1.2.4 (#13); REGISTER mutes the mic with Qualcomm's Tx device
+        // mute, never with Android's mic mute (which mutes the whole Tx path there).
+        assertTrue(LocalMutes.canMute(Silence.SAMSUNG_QUALCOMM))
+        val sq = LocalMutes.manualPlan(Silence.SAMSUNG_QUALCOMM, null)
+        assertTrue(sq.vendorMic); assertFalse(sq.telecomMic)
         for (s in listOf(Silence.SAMSUNG, Silence.MEDIATEK, Silence.OTHER)) assertTrue("$s", LocalMutes.canMute(s))
     }
 
@@ -59,7 +61,9 @@ class LocalMutesTest {
         // Issue #13 / #25 (Galaxy A73 / A52s, SM7325): the far end heard itself through the open microphone. With the
         // in-call music injection Qualcomm's HAL mutes only the mic device; the A73's self-test heard telephony_tx at the
         // same level with the mute on. Only with the user's "Muted", and checked until it held once.
-        for (s in listOf(Silence.QUALCOMM, Silence.SAMSUNG_QUALCOMM)) {
+        // REGISTER: Samsung's Qualcomm phones use the device mutes on every route (checked on the Galaxy A73).
+        assertTrue(LocalMutes.canMute(Silence.SAMSUNG_QUALCOMM, "intercept"))
+        for (s in listOf(Silence.QUALCOMM)) {
             assertTrue("$s", LocalMutes.canMute(s, "telephony_tx"))
             assertFalse("$s: not with the interception track (Redmi Note 8)", LocalMutes.canMute(s, "intercept"))
             assertFalse("$s", LocalMutes.canMute(s, "policy_mix"))
@@ -89,24 +93,23 @@ class LocalMutesTest {
 
     @Test fun theAutomaticLayerUsesOnlyTheVendorsMicSourceKey() {
         // Default setting, no redirect mode: the vendor's key, checked while untested; never Android's mic mute.
-        for (s in listOf(Silence.SAMSUNG, Silence.MEDIATEK)) {
+        for (s in listOf(Silence.SAMSUNG, Silence.SAMSUNG_QUALCOMM, Silence.MEDIATEK)) {
             val p = LocalMutes.autoPlan(s, null)
             assertTrue("$s", p.vendorMic); assertFalse("$s", p.telecomMic); assertTrue("$s: checked", p.check)
             assertFalse("$s: seen working", LocalMutes.autoPlan(s, Memory.OK).check)
             assertEquals("$s: silenced the uplink before", LocalMutes.Plan.NONE, LocalMutes.autoPlan(s, Memory.BREAKS_UPLINK))
         }
-        for (s in listOf(Silence.SAMSUNG_QUALCOMM, Silence.QUALCOMM, Silence.OTHER)) assertEquals("$s: no key used, open", LocalMutes.Plan.NONE, LocalMutes.autoPlan(s, null))
+        for (s in listOf(Silence.QUALCOMM, Silence.OTHER)) assertEquals("$s: no key used, open", LocalMutes.Plan.NONE, LocalMutes.autoPlan(s, null))
     }
 
-    @Test fun samsungQualcommAutoMutesThroughAndroidWithInCallMusic() {
-        // A Galaxy A73 (SM7325, One UI 8) on 2026-12-07: Auto left its mic open (no Samsung key may be used there, #13),
-        // while Muted's check heard the iPhone with Android's mic mute on via telephony_tx. Auto now does the same, checked.
+    @Test fun samsungQualcommAutoMutesWithTheTxDeviceMute() {
+        // REGISTER: on Samsung's Qualcomm phones (the Galaxy A73) Auto mutes the mic with Qualcomm's Tx device mute
+        // (verified on the owner's A73: "the uplink hears the iPhone with the phone's mic muted"), checked in the first
+        // call; the original's Android mic mute (Telecom) is never used there.
         val first = LocalMutes.autoPlan(Silence.SAMSUNG_QUALCOMM, null, inject = "telephony_tx")
-        assertTrue(first.telecomMic); assertFalse("never Samsung's keys there", first.vendorMic); assertTrue("checked", first.check)
+        assertTrue(first.vendorMic); assertFalse("not Android's mute", first.telecomMic); assertTrue("checked", first.check)
         assertFalse("seen working: no more checks", LocalMutes.autoPlan(Silence.SAMSUNG_QUALCOMM, Memory.OK, inject = "telephony_tx").check)
         assertEquals("silenced the uplink once: open", LocalMutes.Plan.NONE, LocalMutes.autoPlan(Silence.SAMSUNG_QUALCOMM, Memory.BREAKS_UPLINK, inject = "telephony_tx"))
-        assertEquals("a blind uplink cannot watch Android's mute", LocalMutes.Plan.NONE, LocalMutes.autoPlan(Silence.SAMSUNG_QUALCOMM, Memory.UNVERIFIED, inject = "telephony_tx"))
-        assertEquals("the interception track is not in-call music", LocalMutes.Plan.NONE, LocalMutes.autoPlan(Silence.SAMSUNG_QUALCOMM, null, inject = "intercept"))
         assertEquals("no injection: open", LocalMutes.Plan.NONE, LocalMutes.autoPlan(Silence.SAMSUNG_QUALCOMM, null, injecting = false, inject = "telephony_tx"))
         // Other Qualcomm phones keep it to the user's Muted (PR #18), and the vendors with keys are unchanged.
         assertEquals(LocalMutes.Plan.NONE, LocalMutes.autoPlan(Silence.QUALCOMM, null, inject = "telephony_tx"))
@@ -130,7 +133,8 @@ class LocalMutesTest {
         // no check (which would only undo it every call). Others stay open rather than risk a silent far end.
         val a54 = LocalMutes.autoPlan(Silence.SAMSUNG, Memory.UNVERIFIED)
         assertTrue(a54.vendorMic); assertFalse(a54.check)
-        for (s in listOf(Silence.SAMSUNG_QUALCOMM, Silence.MEDIATEK)) assertEquals("$s", LocalMutes.Plan.NONE, LocalMutes.autoPlan(s, Memory.UNVERIFIED))
+        assertEquals(LocalMutes.Plan.NONE, LocalMutes.autoPlan(Silence.MEDIATEK, Memory.UNVERIFIED))
+        assertTrue("REGISTER: the A73's Tx device mute is kept blind", LocalMutes.autoPlan(Silence.SAMSUNG_QUALCOMM, Memory.UNVERIFIED).vendorMic)
         assertTrue(LocalMutes.keepWhenBlind(LocalMutes.autoPlan(Silence.SAMSUNG, null), Silence.SAMSUNG))
         assertFalse(LocalMutes.keepWhenBlind(LocalMutes.autoPlan(Silence.MEDIATEK, null), Silence.MEDIATEK))
         assertFalse("Android's mute is never trusted", LocalMutes.keepWhenBlind(LocalMutes.plan(Silence.OTHER, true, true), Silence.OTHER))

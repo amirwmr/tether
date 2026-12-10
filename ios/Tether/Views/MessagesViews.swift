@@ -90,8 +90,8 @@ struct MessagesView: View {
                     ForEach(hits) { m in
                         NavigationLink(value: m.thread) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(model.displayName(m.addr)).font(.subheadline.weight(.semibold))
-                                Text(MessageText.plain(m.body)).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                                Text(model.displayName(m.addr)).font(.v(.subheadline).weight(.semibold))
+                                Text(MessageText.plain(m.body)).font(.v(.subheadline)).foregroundStyle(.secondary).lineLimit(2)
                             }
                         }
                         .accessibilityIdentifier("searchHit.\(m.id)")
@@ -185,6 +185,7 @@ struct MessagesView: View {
                         }
                         .accessibilityIdentifier("messages.selectAll")
                     } else {
+                        HStack(spacing: 14) {
                         Menu {
                             Button { startSelecting() } label: { Label("Select Messages", systemImage: "checkmark.circle") }
                                 .disabled(model.conversations.isEmpty)
@@ -196,6 +197,10 @@ struct MessagesView: View {
                             }
                         } label: { Text("Edit") }
                         .accessibilityIdentifier("messages.edit")
+                        // REGISTER: starred texts.
+                        NavigationLink { StarredView { t in path = [t] } } label: { Image(systemName: "star") }
+                            .accessibilityLabel(Text("Starred"))
+                        }
                     }
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
@@ -277,22 +282,22 @@ struct ConversationRow: View {
             Avatar(name: model.displayName(conversation.address), photo: model.photo(for: conversation.address), size: 46)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(model.displayName(conversation.address)).font(.body.weight(.semibold)).lineLimit(1)
+                    Text(model.displayName(conversation.address)).font(.v(.body).weight(.semibold)).lineLimit(1)
                     if model.isMuted(conversation.thread) {
-                        Image(systemName: "moon.fill").font(.caption).foregroundStyle(.secondary)
+                        Image(systemName: "moon.fill").font(.v(.caption)).foregroundStyle(.secondary)
                             .accessibilityLabel(Text("Alerts hidden"))
                     }
                     if model.isBlocked(conversation.address) {
-                        Image(systemName: "hand.raised.fill").font(.caption).foregroundStyle(.secondary)
+                        Image(systemName: "hand.raised.fill").font(.v(.caption)).foregroundStyle(.secondary)
                             .accessibilityLabel(Text("Blocked"))
                     }
                     Spacer()
-                    Text(shortTime(conversation.last.date)).font(.subheadline).foregroundStyle(.secondary)
+                    Text(shortTime(conversation.last.date)).font(.v(.subheadline)).foregroundStyle(.secondary)
                 }
-                Text(MessageText.plain(conversation.last.body)).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                Text(MessageText.plain(conversation.last.body)).font(.v(.subheadline)).foregroundStyle(.secondary).lineLimit(2)
                     .frame(maxWidth: .infinity, minHeight: 36, alignment: .topLeading)
                 if let sim = model.simName(conversation.last.sub) {
-                    Label(sim, systemImage: "simcard").font(.caption2).foregroundStyle(.secondary).labelStyle(.titleAndIcon)
+                    Label(sim, systemImage: "simcard").font(.v(.caption2)).foregroundStyle(.secondary).labelStyle(.titleAndIcon)
                 }
             }
         }
@@ -318,6 +323,7 @@ struct ThreadView: View {
     @State private var forwarding: ForwardDraft?
     @Environment(\.dismiss) private var dismiss
     @FocusState private var focused: Bool
+    @State private var stickers = false
 
     private var address: String { model.messages(thread: thread).last?.addr ?? "" }
 
@@ -379,6 +385,10 @@ struct ThreadView: View {
         finishSelecting()
     }
 
+    /// REGISTER: how many of the newest texts the transcript shows (more with "Earlier messages").
+    private static let page = 250
+    @State private var limit = ThreadView.page
+
     var body: some View { WithPerceptionTracking { bodyContent } }
 
     @ViewBuilder private var bodyContent: some View {
@@ -388,33 +398,36 @@ struct ThreadView: View {
         let name = model.displayName(address)
         // In the transcript's order, of the bubbles shown (reaction texts folded into one are not); a message deleted
         // meanwhile is no longer selected.
-        let shown = reacted.messages
+        // REGISTER: the newest `limit` texts; "Earlier messages" shows more. A very long conversation (a bank's, with
+        // thousands) as one plain stack is slow to lay out, and as a lazy one it sometimes drew nothing at all.
+        let window = Array(reacted.messages.suffix(limit))
+        let hidden = reacted.messages.count - window.count
+        let shown = window
         let chosen = shown.filter { picked.contains($0.id) }
         let allChosen = !shown.isEmpty && chosen.count == shown.count
         ScrollViewReader { proxy in
             ScrollView {
-                // A plain stack of the newest messages, not a LazyVStack: with bubbles of very different heights the
-                // lazy stack's estimated height put the bottom far past the real end, and long threads opened on a
-                // blank screen until scrolled up (owner, 2026-12-01; the UI test's thread measured 388 screens).
-                let all = rows(reacted.messages)
-                let window = ThreadWindow.visible(all.count, shown: shownCount)
-                VStack(spacing: 0) {
-                    if window.lowerBound > 0 {
+                // REGISTER: a plain stack for ordinary conversations. A lazy one, anchored at the bottom, sometimes drew
+                // nothing at all for long texts (a bank's) until the screen was opened again (iOS 17/18).
+                TranscriptStack(lazy: false) {
+                    if hidden > 0, let first = window.first {
                         Button {
-                            let first = all[window.lowerBound].message.id
-                            shownCount += ThreadWindow.page
-                            DispatchQueue.main.async { proxy.scrollTo(first, anchor: .top) }
+                            limit += Self.page
+                            // Keep the text that was at the top where it was.
+                            DispatchQueue.main.async { proxy.scrollTo(first.id, anchor: .top) }
                         } label: {
-                            Label("Show earlier messages", systemImage: "arrow.up.circle")
-                                .font(.footnote.weight(.semibold))
+                            Label("Earlier messages", systemImage: "arrow.up.circle")
+                                .font(.v(.footnote).weight(.medium))
+                                .padding(.horizontal, 14).padding(.vertical, 7)
+                                .background(Color(.tertiarySystemFill), in: Capsule())
                         }
-                        .buttonStyle(.borderless)
+                        .buttonStyle(.plain)
                         .padding(.vertical, 10)
                         .accessibilityIdentifier("thread.earlier")
                     }
-                    ForEach(all[window]) { r in
+                    ForEach(rows(window)) { r in
                         if let h = r.header {
-                            Text(h).font(.caption2.weight(.medium)).foregroundStyle(.secondary)
+                            Text(h).font(.v(.caption2).weight(.medium)).foregroundStyle(.secondary)
                                 .padding(.top, 14).padding(.bottom, 6)
                         }
                         Bubble(message: r.message, tail: r.tail, reactions: reacted.reactions[r.message.id] ?? [],
@@ -429,7 +442,7 @@ struct ThreadView: View {
                             .padding(.bottom, r.tail ? 8 : 2)
                             .id(r.message.id)
                         if let st = r.status {
-                            Text(st).font(.caption2.weight(r.failed ? .semibold : .regular))
+                            Text(st).font(.v(.caption2).weight(r.failed ? .semibold : .regular))
                                 .foregroundStyle(r.failed ? Color.red : Color.secondary)
                                 .frame(maxWidth: .infinity, alignment: .trailing)
                                 .padding(.trailing, 6).padding(.top, -4).padding(.bottom, 8)
@@ -443,6 +456,11 @@ struct ThreadView: View {
             }
             .accessibilityIdentifier("thread.transcript")
             .bottomAnchoredCompat(proxy, last: reacted.messages.isEmpty ? nil : ThreadView.endID)
+            .task(id: thread) {
+                // Once laid out, show the newest message (also when the stack's first pass measured it short).
+                try? await Task.sleep(nanoseconds: 120_000_000)
+                if !model.messages(thread: thread).isEmpty { proxy.scrollTo(ThreadView.endID, anchor: .bottom) }
+            }
             .scrollDismissesKeyboard(.interactively)
             // A new text, a sent text taking its place from the Android phone (same count, new id) or its status changing:
             // to the end, after the layout has the new rows.
@@ -481,12 +499,12 @@ struct ThreadView: View {
             }
             ToolbarItem(placement: .principal) {
                 if selecting {
-                    Text("\(chosen.count) Selected").font(.headline)
+                    Text("\(chosen.count) Selected").font(.v(.headline))
                         .accessibilityIdentifier("thread.selectedCount")
                 } else {
                     VStack(spacing: 1) {
                         Avatar(name: name, photo: model.photo(for: address), size: 26)
-                        Text(name).font(.caption2).lineLimit(1)
+                        Text(name).font(.v(.caption2)).lineLimit(1)
                     }
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("thread.title")
@@ -608,13 +626,13 @@ struct ThreadView: View {
 func transcriptTime(_ ms: Int64) -> String {
     let d = Date(millis: ms)
     let cal = Calendar.current
-    let time = d.formatted(date: .omitted, time: .shortened)
+    let time = d.formatted(Fa.style(date: .omitted, time: .shortened))
     if cal.isDateInToday(d) { return String(localized: "Today") + " " + time }
     if cal.isDateInYesterday(d) { return String(localized: "Yesterday") + " " + time }
     if let days = cal.dateComponents([.day], from: cal.startOfDay(for: d), to: cal.startOfDay(for: .now)).day, days < 7 {
-        return d.formatted(.dateTime.weekday(.abbreviated)) + " " + time
+        return d.formatted(Fa.dateTime.weekday(.abbreviated)) + " " + time
     }
-    return d.formatted(.dateTime.day().month(.abbreviated).year()) + " " + time
+    return d.formatted(Fa.dateTime.day().month(.abbreviated).year()) + " " + time
 }
 
 /// Message bubble outline: a rounded rectangle, with the small tail Messages draws on the last bubble of a run.
@@ -696,6 +714,11 @@ struct Bubble: View {
             }
             HStack(spacing: 0) {
                 if mine { Spacer(minLength: 60) }
+                if Stickers.isJumbo(message.body) {
+                    // Only emoji: drawn large without a bubble, as Messages does (a "sticker").
+                    Text(message.body).font(.system(size: Stickers.jumboSize(message.body)))
+                        .contextMenu { menu(rich.parsed) }
+                } else {
                 Text(rich.text)
                     // The text's own direction (Persian / English) decides its alignment, whatever the app language.
                     .environment(\.layoutDirection, rich.parsed.rightToLeft ? .rightToLeft : .leftToRight)
@@ -717,6 +740,7 @@ struct Bubble: View {
                             ReactionBadge(reactions: reactions).offset(x: mine ? -10 : 10, y: -14)
                         }
                     }
+                }
                 if message.box == 5 {
                     Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.red).padding(.leading, 6)
                 }
@@ -726,7 +750,7 @@ struct Bubble: View {
             if message.incoming, let code = rich.parsed.code {
                 Button { copy(code) } label: {
                     Label("Copy code \(code)", systemImage: "doc.on.doc")
-                        .font(.caption.weight(.semibold))
+                        .font(.v(.caption).weight(.semibold))
                         .padding(.horizontal, 10).padding(.vertical, 5)
                         .background(Color(.tertiarySystemFill), in: Capsule())
                 }
@@ -788,6 +812,12 @@ struct Bubble: View {
     @ViewBuilder private func menu(_ p: ParsedMessage) -> some View {
         Button { UIPasteboard.general.string = message.body } label: { Label("Copy", systemImage: "doc.on.doc") }
             .onAppear { hideKeyboard() }
+        // REGISTER: starred texts, kept on this iPhone only.
+        if Starred.shared.ids.contains(message.id) {
+            Button { Starred.shared.toggle(message.id) } label: { Label("Unstar", systemImage: "star.slash") }
+        } else {
+            Button { Starred.shared.toggle(message.id) } label: { Label("Star", systemImage: "star") }
+        }
         if canReact {
             Button { withAnimation { reactionBar = true } } label: { Label("React", systemImage: "face.smiling") }
         }
@@ -812,7 +842,7 @@ struct Bubble: View {
         }
         Divider()
         Button(role: .destructive) { hideKeyboard(); confirmDelete = true } label: { Label("Delete", systemImage: "trash") }
-        Text(Date(millis: message.date).formatted(date: .abbreviated, time: .shortened))
+        Text(Date(millis: message.date).formatted(Fa.style(date: .abbreviated, time: .shortened)))
     }
 }
 
@@ -937,6 +967,8 @@ private struct ReactionBadge: View {
     }
 }
 
+/// REGISTER: a new message, laid out like Messages: "To:" at the top (a contact shows as a chip), suggestions with
+/// their pictures, recent conversations to pick from, and the same composer as in a conversation (stickers, SIM, send).
 struct ComposeView: View {
     @Environment(\.appModel) private var model
     var initialTo = ""
@@ -945,6 +977,9 @@ struct ComposeView: View {
     @State private var to = ""
     @State private var text = ""
     @State private var sub: Int?
+    @State private var stickers = false
+    /// Set when a suggestion was picked: "To" shows the name as a chip until it is removed.
+    @State private var picked: String?
     /// The SIM button was used here: the number typed afterwards no longer changes the SIM.
     @State private var simPicked = false
     private enum Field { case to, message }
@@ -952,32 +987,42 @@ struct ComposeView: View {
 
     var body: some View { WithPerceptionTracking { bodyContent } }
 
+    private var canSend: Bool { !to.trimmingCharacters(in: .whitespaces).isEmpty && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
     @ViewBuilder private var bodyContent: some View {
         NavigationStack {
-            Form {
-                Section {
-                    // Name or number (suggestions search both); Return moves on to the message.
-                    TextField("To", text: $to).keyboardType(.namePhonePad).textContentType(.telephoneNumber)
-                        .autocorrectionDisabled().focused($field, equals: .to)
-                        .accessibilityIdentifier("compose.to")
-                        .submitLabel(.next).onSubmit { field = .message }
-                    if !to.isEmpty {
+            VStack(spacing: 0) {
+                toRow
+                Divider()
+                if picked == nil && !to.isEmpty {
+                    List {
                         ForEach(suggestions, id: \.1) { name, number in
-                            Button { to = number; field = .message } label: {
-                                VStack(alignment: .leading) { Text(name); Text(model.formatted(number)).font(.caption).foregroundStyle(.secondary) }
-                            }
-                            .accessibilityIdentifier("compose.suggestion.\(number)")
+                            Button { pick(name: name, number: number) } label: { personRow(name: name, number: number) }
+                                .accessibilityIdentifier("compose.suggestion.\(number)")
+                        }
+                        // A number not in Contacts goes as typed.
+                        if suggestions.isEmpty {
+                            Label(model.formatted(to), systemImage: "number").font(.v(.body)).foregroundStyle(.secondary)
                         }
                     }
+                    .listStyle(.plain)
+                } else if picked == nil && to.isEmpty {
+                    List {
+                        Section {
+                            ForEach(Array(model.conversations.prefix(12)), id: \.thread) { c in
+                                Button { pick(name: model.name(for: c.address), number: c.address) } label: {
+                                    personRow(name: model.name(for: c.address), number: c.address)
+                                }
+                            }
+                        } header: { Text("Recent").font(.v(.footnote).weight(.semibold)) }
+                    }
+                    .listStyle(.plain)
+                } else {
+                    Spacer(minLength: 0)
                 }
-                Section {
-                    TextField("Message", text: $text, axis: .vertical).lineLimit(3...8).focused($field, equals: .message)
-                        .accessibilityIdentifier("compose.body")
-                    SimPicker(sub: Binding(get: { sub }, set: { sub = $0; simPicked = true }))
-                }
+                Divider()
+                composer
             }
-            .scrollDismissesKeyboard(.interactively)
-            .keyboardDoneButton()
             // The number of an existing conversation starts on that conversation's SIM, any other on Link › SIM for texts.
             .onChangeCompat(of: to) { n in if !simPicked { sub = model.preferredSim(for: n) } }
             .navigationTitle("New message")
@@ -985,22 +1030,105 @@ struct ComposeView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { done(nil) } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Send") {
-                        model.sendSms(to: to, body: text, sub: sub)
-                        // The conversation keeps the SIM this first text used, as one chosen in the conversation does.
-                        if simPicked { model.setPreferredSim(sub, for: to) }
-                        done(model.thread(for: to))
-                    }
-                    .disabled(to.isEmpty || text.isEmpty)
+                    Button("Send") { send(text) }.disabled(!canSend)
                 }
             }
+            .sheet(isPresented: $stickers) {
+                StickerPicker { e in stickers = false; text += e; field = .message }
+                    .presentationDetentsCompat()
+            }
             .onAppear {
-                if to.isEmpty { to = initialTo }
+                if to.isEmpty { to = initialTo; if !to.isEmpty, let n = model.name(for: to) { picked = n } }
                 sub = model.preferredSim(for: to)
                 if text.isEmpty { text = initialBody }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { field = to.isEmpty ? .to : .message }
             }
         }
+    }
+
+    private var toRow: some View {
+        HStack(spacing: 8) {
+            Text("To:").font(.v(.body)).foregroundStyle(.secondary)
+            if let name = picked {
+                HStack(spacing: 4) {
+                    Text(name).font(.v(.body)).lineLimit(1)
+                    Button { picked = nil; to = ""; field = .to } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.white.opacity(0.85))
+                    }
+                    .accessibilityLabel(Text("Remove"))
+                }
+                .padding(.horizontal, 10).padding(.vertical, 4)
+                .foregroundStyle(.white)
+                .background(Color.accentColor, in: Capsule())
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("compose.chip")
+                .accessibilityValue(Text(verbatim: to))
+                Spacer(minLength: 0)
+            } else {
+                // Name or number (suggestions search both); Return moves on to the message.
+                TextField("Name or number", text: $to).keyboardType(.namePhonePad).textContentType(.telephoneNumber)
+                    .autocorrectionDisabled().focused($field, equals: .to)
+                    .accessibilityIdentifier("compose.to")
+                    .submitLabel(.next).onSubmit { field = .message }
+            }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 12)
+    }
+
+    private func personRow(name: String?, number: String) -> some View {
+        HStack(spacing: 12) {
+            Avatar(name: name ?? model.formatted(number), photo: model.photo(for: number), size: 40)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name ?? model.formatted(number)).font(.v(.body)).foregroundStyle(.primary).lineLimit(1)
+                if name != nil { Text(model.formatted(number)).font(.v(.caption)).foregroundStyle(.secondary) }
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    private var composer: some View {
+        HStack(alignment: .bottom, spacing: 8) {
+            SimPicker(sub: Binding(get: { sub }, set: { sub = $0; simPicked = true })).padding(.bottom, 3)
+            Button { field = nil; stickers = true } label: {
+                Image(systemName: "face.smiling").font(.system(size: 22)).foregroundStyle(.secondary)
+            }
+            .padding(.bottom, 6)
+            .accessibilityLabel(Text("Stickers"))
+            HStack(alignment: .bottom, spacing: 4) {
+                TextField("Text Message · SMS", text: $text, axis: .vertical)
+                    .lineLimit(1...6)
+                    .focused($field, equals: .message)
+                    .accessibilityIdentifier("compose.body")
+                    .padding(.leading, 12).padding(.vertical, 7)
+                Button { send(text) } label: {
+                    Image(systemName: "arrow.up.circle.fill").font(.system(size: 28))
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(.white, canSend ? Color.green : Color(.systemGray3))
+                }
+                .disabled(!canSend)
+                .padding(.trailing, 3).padding(.bottom, 3)
+                .accessibilityLabel(Text("Send"))
+                .accessibilityIdentifier("compose.send")
+            }
+            .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color(.separator), lineWidth: 1))
+        }
+        .padding(.horizontal, 10).padding(.vertical, 6)
+        .background(.bar)
+    }
+
+    private func pick(name: String?, number: String) {
+        to = number
+        picked = name ?? model.formatted(number)
+        field = .message
+    }
+
+    private func send(_ body: String) {
+        let t = to.trimmingCharacters(in: .whitespaces)
+        guard !t.isEmpty, !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        model.sendSms(to: t, body: body, sub: sub)
+        // The conversation keeps the SIM this first text used, as one chosen in the conversation does.
+        if simPicked { model.setPreferredSim(sub, for: t) }
+        done(model.thread(for: t))
     }
 
     private var suggestions: [(String, String)] {
@@ -1011,6 +1139,134 @@ struct ComposeView: View {
             if out.count > 6 { break }
         }
         return out
+    }
+}
+
+
+/// The transcript's stack: plain (every bubble measured at once, so it never draws empty) unless the conversation is
+/// very long.
+private struct TranscriptStack<Content: View>: View {
+    let lazy: Bool
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        if lazy { LazyVStack(spacing: 0, content: content) } else { VStack(spacing: 0, content: content) }
+    }
+}
+
+
+/// REGISTER: "stickers" for texts. An SMS carries only text, so a sticker is an emoji sent as a normal SMS and drawn
+/// large on both iPhones and in Messages-style apps.
+enum Stickers {
+    static let all: [String] = [
+        "😀", "😂", "🥹", "😍", "🥰", "😘", "😎", "🤩", "🥳", "😇", "🤗", "🤔",
+        "😴", "😭", "😡", "🥺", "😱", "🤯", "😅", "🙃", "😉", "😋", "🤭", "🫡",
+        "👍", "👎", "👏", "🙏", "💪", "🤝", "👋", "✌️", "🤞", "👌", "🫶", "🙌",
+        "❤️", "🧡", "💛", "💚", "💙", "💜", "🖤", "💔", "💯", "🔥", "✨", "🎉",
+        "🌹", "🌷", "🌸", "☕️", "🍰", "🎂", "🎁", "⭐️", "🌙", "☀️", "🇮🇷", "🕊️",
+    ]
+
+    /// One to three emoji and nothing else.
+    static func isJumbo(_ body: String) -> Bool {
+        let t = body.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty, t.count <= 3 else { return false }
+        return t.allSatisfy { ch in
+            ch.unicodeScalars.contains { $0.properties.isEmojiPresentation } ||
+                (ch.unicodeScalars.first?.properties.isEmoji == true && ch.unicodeScalars.count > 1)
+        }
+    }
+
+    static func jumboSize(_ body: String) -> CGFloat {
+        switch body.trimmingCharacters(in: .whitespacesAndNewlines).count { case 1: 56; case 2: 46; default: 38 }
+    }
+}
+
+private struct StickerPicker: View {
+    let send: (String) -> Void
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 6)
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                LazyVGrid(columns: columns, spacing: 10) {
+                    ForEach(Stickers.all, id: \.self) { e in
+                        Button { send(e) } label: {
+                            Text(e).font(.system(size: 40)).frame(maxWidth: .infinity, minHeight: 54)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(16)
+                JustifiedText("Tap one to add it to your message. It goes as part of a normal text message.")
+                    .padding(.horizontal, 20).padding(.bottom, 20)
+            }
+            .navigationTitle("Stickers")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+}
+
+private extension View {
+    @ViewBuilder func presentationDetentsCompat() -> some View {
+        presentationDetents([.medium, .large])
+    }
+}
+
+
+/// REGISTER: starred texts (message ids), kept on this iPhone only.
+@MainActor
+final class Starred: ObservableObject {
+    static let shared = Starred()
+    private static let key = "register.starred"
+    @Published private(set) var ids: Set<Int64>
+
+    private init() {
+        ids = Set((UserDefaults.standard.array(forKey: Self.key) as? [NSNumber] ?? []).map(\.int64Value))
+    }
+
+    func toggle(_ id: Int64) {
+        if ids.contains(id) { ids.remove(id) } else { ids.insert(id) }
+        UserDefaults.standard.set(ids.map { NSNumber(value: $0) }, forKey: Self.key)
+    }
+}
+
+/// The starred texts, newest first; a tap opens the conversation.
+struct StarredView: View {
+    @Environment(\.appModel) private var model
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var starred = Starred.shared
+    let open: (Int64) -> Void
+
+    var body: some View { WithPerceptionTracking { bodyContent } }
+
+    @ViewBuilder private var bodyContent: some View {
+        let items = model.data.sms.filter { starred.ids.contains($0.id) }.sorted { $0.date > $1.date }
+        List {
+            ForEach(items, id: \.id) { m in
+                Button { dismiss(); open(m.thread) } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text(model.displayName(m.addr)).font(.v(.subheadline).weight(.semibold)).lineLimit(1)
+                            Spacer()
+                            Text(transcriptTime(m.date)).font(.v(.caption)).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        Text(m.body).font(.v(.body)).foregroundStyle(.primary).lineLimit(4)
+                    }
+                    .padding(.vertical, 2)
+                }
+                .buttonStyle(.plain)
+                .swipeActions { Button(role: .destructive) { starred.toggle(m.id) } label: { Label("Unstar", systemImage: "star.slash") } }
+            }
+        }
+        .listStyle(.plain)
+        .overlay {
+            if items.isEmpty {
+                EmptyStateView("No starred messages", systemImage: "star",
+                               description: Text("Touch and hold a message, then tap Star."))
+            }
+        }
+        .navigationTitle("Starred")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -1030,6 +1286,7 @@ struct ThreadComposer: View {
     var focused: FocusState<Bool>.Binding
     @Binding var sub: Int?
     @State private var text = ""
+    @State private var stickers = false
 
     private var canSend: Bool {
         !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && model.linkState.isConnected && !address.isEmpty
@@ -1041,6 +1298,16 @@ struct ThreadComposer: View {
         HStack(alignment: .bottom, spacing: 8) {
             SimPicker(sub: $sub)
                 .padding(.bottom, 3)
+            Button { focused.wrappedValue = false; stickers = true } label: {
+                Image(systemName: "face.smiling").font(.system(size: 22)).foregroundStyle(.secondary)
+            }
+            .padding(.bottom, 6)
+            .accessibilityLabel(Text("Stickers"))
+            .sheet(isPresented: $stickers) {
+                // REGISTER: a sticker goes into the text being written and is sent with it (not as a text of its own).
+                StickerPicker { e in stickers = false; text += e }
+                    .presentationDetentsCompat()
+            }
             HStack(alignment: .bottom, spacing: 4) {
                 TextField("Text Message · SMS", text: $text, axis: .vertical)
                     .lineLimit(1...6)

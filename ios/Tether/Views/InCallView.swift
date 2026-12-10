@@ -57,7 +57,7 @@ struct InCallView: View {
                 }
                 LinearGradient(colors: [.black.opacity(0.25), .black.opacity(0.75)], startPoint: .top, endPoint: .bottom)
             } else {
-                LinearGradient(colors: [Color(red: 0.05, green: 0.22, blue: 0.21), .black], startPoint: .top, endPoint: .bottom)   // theme: ok, the accent darkened to black behind the call
+                LinearGradient(colors: [Color(red: 0.16, green: 0.16, blue: 0.18), .black], startPoint: .top, endPoint: .bottom)   // theme: ok, the iPhone call screen's dark grey to black
                     .opacity(0.9)
             }
         }
@@ -80,7 +80,7 @@ struct InCallView: View {
                 .accessibilityIdentifier("incall.hide")
                 Spacer()
                 if let sim = model.simName(call.sub) {
-                    Label(sim, systemImage: "simcard").font(.footnote.weight(.medium)).opacity(0.7)
+                    Label(sim, systemImage: "simcard").font(.v(.footnote).weight(.medium)).opacity(0.7)
                 }
             }
             if !keypad, let img = photo(call) {
@@ -111,7 +111,7 @@ struct InCallView: View {
             if let w = model.micWarning, call.state != "ended" {
                 // The other side cannot hear this iPhone (#14): say it where the call is, not only in the Link tab.
                 Label(Microphone.text(w), systemImage: "mic.slash.fill")
-                    .font(.footnote.weight(.medium)).foregroundStyle(.yellow)
+                    .font(.v(.footnote).weight(.medium)).foregroundStyle(.yellow)
                     .multilineTextAlignment(.center).padding(.top, 4)
             }
         }
@@ -160,13 +160,13 @@ struct InCallView: View {
             VStack(spacing: 10) {
                 CallButton(color: .red, icon: "phone.down.fill") { model.calls.end(call.uuid) }
                     .accessibilityIdentifier("incall.decline")
-                Text("Decline").font(.footnote)
+                Text("Decline").font(.v(.footnote))
             }
             Spacer()
             VStack(spacing: 10) {
                 CallButton(color: .green, icon: "phone.fill") { model.calls.answer(call.uuid) }
                     .accessibilityIdentifier("incall.accept")
-                Text("Accept").font(.footnote)
+                Text("Accept").font(.v(.footnote))
             }
         }
         .padding(.horizontal, 12)
@@ -217,7 +217,7 @@ struct CallStatusText: View {
             }
         default:
             if let t = call.connectedAt {
-                Duration.seconds(Int(now.timeIntervalSince(t))).formatted(.time(pattern: .minuteSecond))
+                Fa.duration(Int(now.timeIntervalSince(t)))
             } else { "" }
         }
     }
@@ -361,9 +361,9 @@ struct ReturnToCallBanner: View {
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: "phone.fill")
-                    Text("Touch to return to call").font(.footnote.weight(.semibold))
+                    Text("Touch to return to call").font(.v(.footnote).weight(.semibold))
                     Spacer()
-                    CallStatusText(call: call).font(.footnote)
+                    CallStatusText(call: call).font(.v(.footnote))
                 }
                 .foregroundStyle(.white)
                 .padding(.horizontal, 14).padding(.vertical, 8)

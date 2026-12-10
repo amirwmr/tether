@@ -48,14 +48,14 @@ final class AppEvents: @unchecked Sendable {
             ],
             linkLog: LinkJournal.shared.text.split(separator: "\n", omittingEmptySubsequences: true).map(String.init),
             events: AppEvents.shared.newestFirst,
-            literals: [model.peerName])
+            literals: [model.peerNameRaw, model.peerName])
     }
 
     static func appLine() -> String {
         let info = Bundle.main.infoDictionary
         let v = info?["CFBundleShortVersionString"] as? String ?? "?"
         let b = info?["CFBundleVersion"] as? String ?? "?"
-        return "Cellular \(v) (\(b)) · iPhone app"
+        return "REGISTER \(v) (\(b)) · iPhone app"
     }
 
     // MARK: Device

@@ -144,7 +144,12 @@ class HelperBridge(private val ctx: Context) {
                 if (len !in 0..MAX_FRAME) throw java.io.IOException("helper frame of $len bytes")
                 val p = ByteArray(len).also { input.readFully(it) }
                 when (type) {
-                    HELLO -> { hello = JSONObject(String(p)); Log.i(TAG, "helper connected: $hello"); onChange?.invoke() }
+                    HELLO -> {
+                        hello = JSONObject(String(p)); Log.i(TAG, "helper connected: $hello"); onChange?.invoke()
+                        // REGISTER: the helper runs, so adb works: an old wireless-debugging notice ("paired, but not
+                        // connected yet") is out of date.
+                        runCatching { ctx.getSystemService(android.app.NotificationManager::class.java).cancel(Adb.NOTIF_ADB) }
+                    }
                     DOWN -> {
                         val s = ShortArray(len / 2) { (p[2 * it].toInt() and 0xff or (p[2 * it + 1].toInt() shl 8)).toShort() }
                         onDown?.invoke(s)

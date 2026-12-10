@@ -1,5 +1,6 @@
 package app.tether.adb
 
+import app.tether.data.SmsNoticeListener
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -196,9 +197,17 @@ class Adb private constructor(private val ctx: Context) : AbsAdbConnectionManage
             }
             sb.append(adb.shell("cmd deviceidle whitelist +$pkg 2>&1"))
             sb.append(allowSmsWrite(ctx))
+            sb.append(allowNotices(ctx))
             // Scheduled texts on time: exact alarms ("Alarms & reminders", off by default from Android 14).
             sb.append(allowExactAlarms(ctx))
             return sb.toString()
+        }
+
+        /** REGISTER: lets the app take the SMS app's notification away once a text is read on the iPhone. */
+        fun allowNotices(ctx: Context): String = try {
+            get(ctx).shell("cmd notification allow_listener ${ctx.packageName}/${SmsNoticeListener::class.java.name} 2>&1")
+        } catch (t: Throwable) {
+            "notification listener: ${t.message}"
         }
 
         /** Scheduled texts on time: exact alarms ("Alarms & reminders", off by default from Android 14), through adb. */

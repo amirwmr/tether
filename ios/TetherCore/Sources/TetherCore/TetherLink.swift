@@ -42,6 +42,9 @@ public final class TetherLink: NSObject {
     public let queue: DispatchQueue
     public private(set) var state: State = .unpaired { didSet { if state != oldValue { delegate?.link(self, didChange: state) } } }
     public var log: (String) -> Void = { print("[link] \($0)") }
+    /// REGISTER: the connection's signal strength (RSSI, dBm), read every 4 s while a session is up (on `queue`).
+    public var onSignal: ((Int) -> Void)?
+    private var signalTimer: DispatchSourceTimer?
 
     private let store: IdentityStore
     private var central: CBCentralManager!
@@ -275,7 +278,7 @@ public final class TetherLink: NSObject {
             log("session over \(transport) ended after \(Int(Date().timeIntervalSince(since))) s: \(reason)")
             sessionSince = nil
         }
-        partialSince = nil
+        partialSince = nil; stallSuspect = nil
         refreshingCharacteristics = false
         keepalive?.cancel(); keepalive = nil
         setupWatchdog?.cancel(); setupWatchdog = nil
@@ -360,6 +363,10 @@ public final class TetherLink: NSObject {
                 log("reconnecting at once")
                 connect(p)
             }
+            // REGISTER: scan now as well. When the Android app restarts it comes back under a new Bluetooth address,
+            // so the connect above waits for an identifier that is gone; the retry timer below does not run while iOS
+            // keeps this app suspended, but a scan does, and its discovery switches the connect to the new one.
+            if central.state == .poweredOn, isPaired { central.scanForPeripherals(withServices: [TetherUUID.service], options: nil) }
             scheduleRetry(after: 1)   // also scans, in case the Android phone's identifier changed
         } else {
             // Backing off: no pending connect, but a scan, which iOS keeps running while we are suspended and
@@ -463,19 +470,23 @@ public final class TetherLink: NSObject {
     private func received(_ data: Data) {
         lastReceivedAt = Date()
         reader.append(data)
+        var completed = false
         do {
-            while let r = try reader.next() { try handle(r) }
+            while let r = try reader.next() { completed = true; try handle(r) }
         } catch {
             failAndRetry("protocol error: \(error)")
             return
         }
         // A record left half received (a lost GATT chunk) never completes: the keep-alive ends such a session.
-        partialSince = reader.pendingBytes == 0 ? nil : (partialSince ?? Date())
+        // REGISTER: a record completed here is progress, so the clock starts again for the bytes left over
+        // (with steady traffic there is nearly always a part of the next record waiting).
+        partialSince = reader.pendingBytes == 0 ? nil : (completed ? Date() : (partialSince ?? Date()))
     }
 
     /// When the current session started (link statistics) and since when a record has been half received.
     private var sessionSince: Date?
     private var partialSince: Date?
+    private var stallSuspect: Date?
 
     private func handle(_ r: Record) throws {
         if let hs = handshake, session == nil {
@@ -590,7 +601,20 @@ public final class TetherLink: NSObject {
         }
     }
 
+    private func startSignalReads() {
+        guard signalTimer == nil else { return }
+        let t = DispatchSource.makeTimerSource(queue: queue)
+        t.schedule(deadline: .now() + 2, repeating: 4)
+        t.setEventHandler { [weak self] in
+            guard let self, self.session != nil, let p = self.peripheral, p.state == .connected else { return }
+            p.readRSSI()
+        }
+        t.resume()
+        signalTimer = t
+    }
+
     private func startKeepalive() {
+        startSignalReads()
         keepalive?.cancel()
         let t = DispatchSource.makeTimerSource(queue: queue)
         t.schedule(deadline: .now() + 25, repeating: 25)
@@ -598,7 +622,12 @@ public final class TetherLink: NSObject {
         // a receive timestamp could look stale even though the link is fine. CoreBluetooth reports real disconnects.
         t.setEventHandler { [weak self] in
             guard let self else { return }
-            if let p = self.partialSince, Date().timeIntervalSince(p) > 10 { self.failAndRetry("stream stalled mid-record"); return }
+            // REGISTER: the same half record must look stuck on two ticks in a row. The first tick after iOS wakes
+            // the app counts the time it was suspended, and the bytes still on their way usually arrive right after.
+            if let p = self.partialSince, Date().timeIntervalSince(p) > 10 {
+                if self.stallSuspect == p { self.failAndRetry("stream stalled mid-record"); return }
+                self.stallSuspect = p
+            } else { self.stallSuspect = nil }
             self.sendNow(MsgType.ping, PingBody(ts: Int64(Date().timeIntervalSince1970 * 1000)))
         }
         t.resume()
@@ -643,6 +672,7 @@ extension TetherLink: CBCentralManagerDelegate {
     public func centralManager(_ central: CBCentralManager, didConnect p: CBPeripheral) {
         connectWatchdog?.cancel(); connectWatchdog = nil
         connectedThisAttempt = true
+        central.stopScan()   // REGISTER: the scan started with the reconnect is not needed any more
         l2capOpenFailed = false; upgradeTries = 0
         log("connected \(p.identifier)")
         cancelledByUs = nil
@@ -680,6 +710,12 @@ extension TetherLink: CBCentralManagerDelegate {
 }
 
 extension TetherLink: CBPeripheralDelegate {
+    public func peripheral(_ p: CBPeripheral, didReadRSSI RSSI: NSNumber, error: Error?) {
+        guard error == nil, p == peripheral else { return }
+        let v = RSSI.intValue
+        if v < 0 && v > -127 { onSignal?(v) }
+    }
+
     /// The Android phone changed its GATT database (Tether's service restarted): if we were still setting up, look again.
     public func peripheral(_ p: CBPeripheral, didModifyServices invalidatedServices: [CBService]) {
         guard invalidatedServices.contains(where: { $0.uuid == TetherUUID.service }) else { return }

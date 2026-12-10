@@ -125,6 +125,11 @@ struct TetherApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @Environment(\.scenePhase) private var phase
 
+    @AppStorage(AppLang.key) private var lang = AppLang.fa.rawValue
+    @AppStorage(AppTheme.key) private var theme = AppTheme.system.rawValue
+
+    init() { AppLang.install(); AppFont.applyAppearance() }
+
     var body: some Scene {
         WindowGroup {
             // As the unit tests' host the app shows nothing: the tests drive the model, not the screens.
@@ -133,7 +138,14 @@ struct TetherApp: App {
     }
 
     private var content: some View {
-        RootView()
+        let l = AppLang(rawValue: lang) ?? .fa
+        return RootView()
+            .id(l)   // a new language rebuilds every screen, bars and tabs included
+            .environment(\.font, .v(.body))
+            .environment(\.locale, l.locale)
+            .directionIfSwitched(l.direction)
+            .onAppear { AppTheme.apply(); UpdateCheck.shared.checkIfDue() }
+            .onChangeCompat(of: theme) { _ in AppTheme.apply() }
             .environment(\.appModel, AppModel.shared)
             .environment(\.router, Router.shared)
             .onOpenURL { Router.shared.open(url: $0) }

@@ -88,6 +88,21 @@ final class AppModel {
     @PerceptionIgnored lazy var audio = CallAudio(model: self, link: link)
 
     private(set) var linkState: TetherLink.State = .unpaired
+
+    /// REGISTER: the link's signal (RSSI, dBm, smoothed) and whether it is weak enough that calls may break up.
+    private(set) var signalDbm: Int?
+    private(set) var weakSignal = false
+    /// Since when the paired link has been down (nil while connected): the banner waits a few seconds before saying so.
+    private(set) var linkDownSince: Date?
+
+    func signalRead(_ v: Int) {
+        let s = signalDbm.map { ($0 * 2 + v) / 3 } ?? v
+        signalDbm = s
+        // Hysteresis: weak below -88 dBm, fine again above -82 dBm.
+        let wasWeak = weakSignal
+        if weakSignal { if s > -82 { weakSignal = false } } else if s < -88 { weakSignal = true }
+        if weakSignal != wasWeak { AwayAlert.shared.weak(weakSignal) }
+    }
     private(set) var data: Snapshot
     var status: StatusBody? { data.lastStatus }
     private var hasLiveStatus = false
@@ -162,6 +177,7 @@ final class AppModel {
         extensionPort = LinkExtensionPort(link: link)
         link.delegate = LinkBridge.shared
         link.log = { msg in NSLog("[link] %@", msg); LinkJournal.shared.add(msg) }
+        link.onSignal = { v in DispatchQueue.main.async { MainActor.assumeIsolatedCompat { AppModel.shared.signalRead(v) } } }
         rebuildIndex()
         registerExtensions()
         #if DEBUG
@@ -208,7 +224,9 @@ final class AppModel {
     }
 
     var isPaired: Bool { identity.peerKey != nil || AppModel.demoLinked }
-    var peerName: String { identity.peerName ?? "Android" }
+    var peerName: String { peerNameRaw.uppercased() }   // REGISTER: shown in capitals
+    /// The name as the Android phone sent it (problem reports redact this exact text).
+    var peerNameRaw: String { identity.peerName ?? "Android" }
 
     // MARK: derived data
 
@@ -260,6 +278,15 @@ final class AppModel {
         guard !data.recents.isEmpty else { return }
         let top = data.recents.map(\.id).max() ?? 0
         if (data.recentsSeenUpTo ?? -1) < top { data.recentsSeenUpTo = top; persist(); Notifications.shared.updateBadge(unreadTotal + missedCount) }
+        // REGISTER: Recents seen: the missed-call notifications go too.
+        Notifications.shared.clearMissedCalls()
+    }
+
+    /// REGISTER: a conversation's notifications, by its thread and by each of its messages (a communication
+    /// notification can carry another thread identifier).
+    func clearNotifications(thread: Int64) {
+        Notifications.shared.clearSms(thread: thread)
+        Notifications.shared.clearSms(ids: data.sms.filter { $0.thread == thread }.map(\.id))
     }
 
     var sims: [SimInfo] { status?.sims ?? [] }
@@ -267,10 +294,12 @@ final class AppModel {
     /// The SIM's own name ("Personal", "Work"), only when there are two SIMs (with one it says nothing).
     func simName(_ sub: Int?) -> String? {
         guard sims.count > 1, let sub, let sim = sims.first(where: { $0.sub == sub }) else { return nil }
-        return sim.name.isEmpty ? String(localized: "SIM \(sim.slot + 1)") : sim.name
+        return sim.name.isEmpty ? String(localized: "SIM \(sim.slot + 1)") : sim.name.uppercased()
     }
 
     func markRead(thread: Int64) {
+        // REGISTER: read here, so its notifications leave Notification Centre (they stayed until opened one by one).
+        clearNotifications(thread: thread)
         let newest = data.sms.filter { $0.thread == thread }.map(\.id).max() ?? 0
         if (data.readUpTo[thread] ?? 0) < newest {
             data.readUpTo[thread] = newest
@@ -704,7 +733,7 @@ final class AppModel {
     func receivedUssd(_ r: UssdResult) {
         ussdResult = r
         ussdPending = false
-        ussdLines.append(UssdLine(fromMe: false, text: r.ok ? (r.text ?? "") : (r.err ?? String(localized: "No answer")), failed: !r.ok))
+        ussdLines.append(UssdLine(fromMe: false, text: r.ok ? (r.text ?? "") : (r.err.map { String(localized: String.LocalizationValue($0)) } ?? String(localized: "No answer")), failed: !r.ok))
         ussdSessionOpen = r.ok && r.session == true
     }
 
@@ -766,6 +795,11 @@ final class AppModel {
         if AppModel.demoLinked { return }   // the demo's link stays up whatever the simulator's Bluetooth says
         let wasConnected = linkState.isConnected
         linkState = s
+        if s.isConnected { linkDownSince = nil } else if wasConnected || linkDownSince == nil { linkDownSince = Date() }
+        if !s.isConnected { signalDbm = nil; weakSignal = false }
+        // REGISTER: "away from the Android phone" (and "back in range") notifications.
+        if wasConnected && !s.isConnected { AwayAlert.shared.linkDown(true, state: s) }
+        if s.isConnected { AwayAlert.shared.linkDown(false, state: s) }
         AppEvents.shared.add("link state: \(s.reportName)")
         if case .connected(let t) = s { extensionPort.transport = t }
         if s.isConnected && !wasConnected {
@@ -775,6 +809,10 @@ final class AppModel {
             lastError = nil
             requestSync()
             flushOutbox()
+            // REGISTER: also on every reconnect (often in the background, never seeing the app opened): if iOS's call
+            // service restarted meanwhile, our CallKit provider is set up again before the next call rings; with a
+            // dead provider the red Decline did nothing and the call kept ringing.
+            calls.checkCallKit()
             // Paired and linked: ask for the microphone now, not when a call is answered from the lock screen.
             Microphone.askIfNeeded(paired: isPaired, foreground: appActive)
         }
@@ -809,6 +847,7 @@ final class AppModel {
                 data.lastStatus = try Control.body(StatusBody.self, from: payload)
                 hasLiveStatus = true
                 extensions.peerCaps(data.lastStatus?.caps)   // absent (older Android builds): no extensions
+                if let st = data.lastStatus { BatteryAlert.shared.update(level: st.battery, charging: st.charging) }
             case MsgType.smsBatch:
                 let b = try Control.body(SmsBatch.self, from: payload)
                 let recent = Int64(Date().addingTimeInterval(-6 * 3600).timeIntervalSince1970 * 1000)
@@ -826,7 +865,7 @@ final class AppModel {
                 if (data.readUpTo[r.thread] ?? 0) < r.upTo {
                     data.readUpTo[r.thread] = r.upTo
                     persist()
-                    Notifications.shared.clearSms(thread: r.thread)
+                    clearNotifications(thread: r.thread)
                     Notifications.shared.updateBadge(unreadTotal + missedCount)
                 }
             case MsgType.smsUnread:
@@ -837,7 +876,7 @@ final class AppModel {
                     if u.isRead(data.sms[i].id) == true { data.sms[i].read = true; changed.insert(data.sms[i].thread) }
                 }
                 if !changed.isEmpty {
-                    for t in changed where !conversations.contains(where: { $0.thread == t && $0.unread > 0 }) { Notifications.shared.clearSms(thread: t) }
+                    for t in changed where !conversations.contains(where: { $0.thread == t && $0.unread > 0 }) { clearNotifications(thread: t) }
                     persist()
                     Notifications.shared.updateBadge(unreadTotal + missedCount)
                 }

@@ -37,14 +37,18 @@ class OpusCodec(override val rate: Int = 16000, val bitrate: Int = 32000, comple
     override val id = AudioFrame.OPUS
     override val name = "opus"
     private val frame = rate / 50
-    private val enc = io.github.jaredmdobson.concentus.OpusEncoder(rate, 1, io.github.jaredmdobson.concentus.OpusApplication.OPUS_APPLICATION_VOIP).apply {
+    private val complexityLevel = complexity
+    private fun newEncoder() = io.github.jaredmdobson.concentus.OpusEncoder(rate, 1, io.github.jaredmdobson.concentus.OpusApplication.OPUS_APPLICATION_VOIP).apply {
         setBitrate(bitrate)
-        setComplexity(complexity)
+        setComplexity(complexityLevel)
         setSignalType(io.github.jaredmdobson.concentus.OpusSignal.OPUS_SIGNAL_VOICE)
         setMaxBandwidth(io.github.jaredmdobson.concentus.OpusBandwidth.OPUS_BANDWIDTH_WIDEBAND)
         setUseVBR(true); setUseConstrainedVBR(true)
         setUseDTX(false); setUseInbandFEC(false)
     }
+    private var enc = newEncoder()
+    /** REGISTER: frames the encoder refused (an internal check of the Java Opus port failed); counted for the log. */
+    @Volatile var encodeFailures = 0; private set
     private val dec = io.github.jaredmdobson.concentus.OpusDecoder(rate, 1)
     private val out = ByteArray(1275)
 
@@ -52,8 +56,16 @@ class OpusCodec(override val rate: Int = 16000, val bitrate: Int = 32000, comple
         val res = ArrayList<ByteArray>(1)
         var i = 0
         while (i + frame <= pcm.size) {
-            val n = enc.encode(pcm, i, frame, out, 0, out.size)
-            if (n > 0) res.add(out.copyOf(n))
+            // REGISTER: the Java Opus port can throw AssertionError (an Error, not an Exception) on rare input: it ended
+            // the whole Android app mid-call (link dropped, the call's notification left behind). That one frame is
+            // skipped and the encoder is started afresh; the call goes on.
+            try {
+                val n = enc.encode(pcm, i, frame, out, 0, out.size)
+                if (n > 0) res.add(out.copyOf(n))
+            } catch (t: Throwable) {
+                encodeFailures++
+                runCatching { enc = newEncoder() }
+            }
             i += frame
         }
         return res
@@ -63,13 +75,13 @@ class OpusCodec(override val rate: Int = 16000, val bitrate: Int = 32000, comple
         val pcm = ShortArray(this.frame * 3)
         val n = dec.decode(frame, 0, frame.size, pcm, 0, this.frame * 3, false)
         if (n > 0) pcm.copyOf(n) else null
-    } catch (e: Exception) { null }
+    } catch (e: Throwable) { null }
 
     override fun conceal(): ShortArray? = try {
         val pcm = ShortArray(frame)
         val n = dec.decode(null, 0, 0, pcm, 0, frame, false)
         if (n > 0) pcm.copyOf(n) else null
-    } catch (e: Exception) { null }
+    } catch (e: Throwable) { null }
 
     companion object {
         fun available() = true

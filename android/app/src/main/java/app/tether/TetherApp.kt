@@ -24,8 +24,68 @@ class TetherApp : Application() {
     lateinit var scheduled: app.tether.data.ScheduledSms; private set
     val prefs by lazy { getSharedPreferences("app", Context.MODE_PRIVATE) }
 
+    /**
+     * REGISTER: the reasons Android recorded for this app's earlier ends that were not logged yet. For a freeze (ANR)
+     * the main thread's stack from Android's trace says what it was waiting for.
+     */
+    @android.annotation.TargetApi(30)
+    private fun logExitReasons() {
+        val am = getSystemService(android.app.ActivityManager::class.java) ?: return
+        val prefs = getSharedPreferences("register_exits", MODE_PRIVATE)
+        val seen = prefs.getLong("last", 0L)
+        val list = am.getHistoricalProcessExitReasons(packageName, 0, 8).filter { it.timestamp > seen }.sortedBy { it.timestamp }
+        if (list.isEmpty()) return
+        app.tether.link.LinkLog.init(this)
+        val fmt = java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.US)
+        for (e in list) {
+            val why = when (e.reason) {
+                android.app.ApplicationExitInfo.REASON_ANR -> "not responding (ANR)"
+                android.app.ApplicationExitInfo.REASON_CRASH -> "crash"
+                android.app.ApplicationExitInfo.REASON_CRASH_NATIVE -> "native crash"
+                android.app.ApplicationExitInfo.REASON_LOW_MEMORY -> "low memory"
+                android.app.ApplicationExitInfo.REASON_USER_REQUESTED -> "stopped by the user"
+                android.app.ApplicationExitInfo.REASON_USER_STOPPED -> "force-stopped"
+                android.app.ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "too much battery or CPU"
+                android.app.ApplicationExitInfo.REASON_SIGNALED -> "signal ${e.status}"
+                android.app.ApplicationExitInfo.REASON_OTHER -> "other"
+                android.app.ApplicationExitInfo.REASON_DEPENDENCY_DIED -> "a dependency died"
+                android.app.ApplicationExitInfo.REASON_PERMISSION_CHANGE -> "permission changed"
+                android.app.ApplicationExitInfo.REASON_EXIT_SELF -> "ended itself"
+                else -> "reason ${e.reason}"
+            }
+            var line = "earlier run ended ${fmt.format(java.util.Date(e.timestamp))}: $why" +
+                (e.description?.takeIf { it.isNotBlank() }?.let { " · ${it.take(160)}" } ?: "")
+            if (e.reason == android.app.ApplicationExitInfo.REASON_ANR) runCatching {
+                // The main thread's first frames of our own code: what it was stuck in.
+                val trace = e.traceInputStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                val main = trace.substringAfter("\"main\"", "").lineSequence().take(60)
+                    .filter { it.trim().startsWith("at app.tether") || it.contains("- waiting") || it.contains("- locked") }
+                    .take(6).joinToString(" < ") { it.trim().removePrefix("at ").take(110) }
+                if (main.isNotEmpty()) line += " · main: $main"
+            }
+            app.tether.link.LinkLog.add(line)
+        }
+        prefs.edit().putLong("last", list.maxOf { it.timestamp }).apply()
+    }
+
     override fun onCreate() {
+        app.tether.ui.UiPrefs.init(this)
         super.onCreate()
+        // REGISTER: a call notification left by a process that ended mid-call goes; a call still on gets a new one as
+        // soon as Telecom binds the call service again.
+        runCatching { getSystemService(android.app.NotificationManager::class.java).cancel(app.tether.telecom.TetherInCallService.NOTIF_CALL) }
+        // REGISTER: a crash leaves its cause in the link log (and so in problem reports) before Android ends the app.
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { t, e ->
+            runCatching {
+                app.tether.link.LinkLog.init(this)
+                app.tether.link.LinkLog.add("app crashed: ${e.javaClass.simpleName}: ${e.message?.take(160)} at " +
+                    e.stackTrace.take(5).joinToString(" < ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" })
+            }
+            previous?.uncaughtException(t, e)
+        }
+        // REGISTER: why Android ended the last run (a freeze "isn't responding", a crash, a kill), into the link log.
+        if (android.os.Build.VERSION.SDK_INT >= 30) Thread({ runCatching { logExitReasons() } }, "exit-reasons").start()
         keys = Keys(this)
         sms = SmsRepo(this)
         contacts = ContactsRepo(this)

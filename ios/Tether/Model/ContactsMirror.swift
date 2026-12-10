@@ -6,7 +6,7 @@ import TetherCore
 /// the Phone app's Recents, Siri and caller ID show names as they would with the SIM in the iPhone (owner, 2026-12-01).
 ///
 /// It only ever touches contacts it created itself: their identifiers are kept in `contacts-mirror.json`, they are put
-/// in a "Tether" group, and a number already on one of the owner's own iPhone contacts is never copied again.
+/// in a "REGISTER" group, and a number already on one of the owner's own iPhone contacts is never copied again.
 /// Switching it off deletes exactly those contacts and the group.
 @MainActor
 final class ContactsMirror {
@@ -84,7 +84,7 @@ final class ContactsMirror {
     func turnOn(_ contacts: [Contact], done: @escaping (Bool) -> Void) {
         store.requestAccess(for: .contacts) { granted, _ in
             Task { @MainActor in
-                if granted { self.lastHash = nil; self.run(contacts) } else { self.setStatus(String(localized: "Contacts access was refused: allow it in Settings › Cellular › Contacts.")) }
+                if granted { self.lastHash = nil; self.run(contacts) } else { self.setStatus(String(localized: "Contacts access was refused: allow it in Settings › REGISTER › Contacts.")) }
                 done(granted)
             }
         }
@@ -119,7 +119,7 @@ final class ContactsMirror {
                 if !plan.isEmpty { state = try self.apply(plan, state: state) }
                 Self.save(state)
                 let n = state.entries.count
-                Task { @MainActor in self.setStatus(String(localized: "\(n) contacts from the Android phone in the Tether group")) }
+                Task { @MainActor in self.setStatus(String(localized: "\(n) contacts from the Android phone in the REGISTER group")) }
             } catch {
                 Task { @MainActor in self.setStatus(String(localized: "Could not copy contacts: \(error.localizedDescription)")) }
             }
@@ -176,7 +176,7 @@ final class ContactsMirror {
     nonisolated private func ensureGroup(_ state: inout State) throws -> CNGroup {
         if let g = state.group, let found = try? store.groups(matching: CNGroup.predicateForGroups(withIdentifiers: [g])).first { return found }
         let g = CNMutableGroup()
-        g.name = "Tether"
+        g.name = "REGISTER"
         let req = CNSaveRequest()
         req.add(g, toContainerWithIdentifier: nil)
         try store.execute(req)

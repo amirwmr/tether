@@ -1,6 +1,6 @@
 /* Persian (فارسی). Layout mirrors automatically (RTL). */
 "All" = "همه";
-"Allow Bluetooth for Tether in Settings" = "در تنظیمات، بلوتوث را برای تتر مجاز کنید";
+"Allow Bluetooth for Tether in Settings" = "در تنظیمات، بلوتوث را برای REGISTER مجاز کنید";
 "Android phone silent" = "گوشی اندروید بی‌صدا";
 "Audio helper" = "دستیار صدا";
 "Battery" = "باتری";
@@ -43,8 +43,8 @@
 "Not set" = "تنظیم نشده";
 "Off" = "خاموش";
 "On" = "روشن";
-"On the Android phone, open Tether and tap Pair iPhone, then scan the code. Calls, messages, contacts and call history stay between the two phones; there is no server." = "روی گوشی اندروید تتر را باز کنید و «جفت کردن آیفون» را بزنید، سپس کد را اسکن کنید. تماس‌ها، پیام‌ها، مخاطبین و سابقه تماس فقط بین دو گوشی می‌ماند؛ هیچ سروری در کار نیست.";
-"Open Tether on the Android phone and check that Bluetooth is enabled on both devices." = "تتر را روی گوشی اندرویدی باز کنید و مطمئن شوید بلوتوث هر دو دستگاه روشن است.";
+"On the Android phone, open Tether and tap Pair iPhone, then scan the code. Calls, messages, contacts and call history stay between the two phones; there is no server." = "در اندروید REGISTER را باز کنید، «جفت کردن آیفون» را بزنید و کد را اسکن کنید.";
+"Open REGISTER on the Android phone and check that Bluetooth is enabled on both devices." = "REGISTER را روی گوشی اندروید باز کنید و مطمئن شوید بلوتوث هر دو گوشی روشن است.";
 "Other" = "سایر";
 "Pair" = "جفت کردن";
 "Pair again" = "جفت کردن دوباره";
@@ -57,8 +57,8 @@
 "Run call-audio self-test" = "آزمون صدای تماس";
 "Running" = "در حال اجرا";
 "Save" = "ذخیره";
-"Scan the code shown in Tether on the Android phone." = "کدی را که تتر روی گوشی اندروید نشان می‌دهد اسکن کنید.";
-"Searching for Android phone…" = "در حال جست‌وجوی گوشی اندرویدی…";
+"Scan the code shown in Tether on the Android phone." = "کدی را که REGISTER روی گوشی اندروید نشان می‌دهد اسکن کنید.";
+"Searching for Android phone…" = "در حال جست‌وجوی گوشی اندروید…";
 "Searching…" = "در حال جست‌وجو…";
 "Search contacts" = "جستجوی مخاطبین";
 "Search messages" = "جستجوی پیام‌ها";
@@ -70,9 +70,9 @@
 "Stopped" = "متوقف";
 "Sync everything again" = "همگام‌سازی کامل دوباره";
 "Syncing…" = "در حال همگام‌سازی…";
-"Tether" = "تتر";
+"Tether" = "REGISTER";
 "Text message" = "پیامک";
-"That is not a Tether pairing code." = "این کد جفت‌سازی تتر نیست.";
+"That is not a Tether pairing code." = "این کد جفت‌سازی REGISTER نیست.";
 "The contact is saved on your Android phone." = "مخاطب روی گوشی اندروید شما ذخیره می‌شود.";
 "To" = "به";
 "Type" = "نوع";
@@ -101,7 +101,7 @@
 "Touch to return to call" = "برای بازگشت به تماس لمس کنید";
 "Message too long" = "پیام خیلی طولانی است";
 "Will send when the Android phone is back in reach" = "وقتی گوشی اندروید در دسترس باشد ارسال می‌شود";
-"Tether keeps the link in the background and when the screen is locked. Swiping Tether away in the app switcher stops it until you open it again: iOS does not relaunch a force-quit app for Bluetooth." = "تتر در پس‌زمینه و هنگام قفل بودن صفحه هم وصل می‌ماند. اگر تتر را در فهرست برنامه‌ها با کشیدن ببندید، تا باز کردن دوباره متوقف می‌شود: iOS برنامه‌ای را که به‌اجبار بسته شده برای بلوتوث دوباره اجرا نمی‌کند.";
+"Tether keeps the link in the background and when the screen is locked. Swiping Tether away in the app switcher stops it until you open it again: iOS does not relaunch a force-quit app for Bluetooth." = "‏REGISTER در پس‌زمینه و با صفحهٔ قفل هم وصل می‌ماند. اگر آن را از لیست برنامه‌ها ببندید، تا باز کردن دوباره قطع می‌شود.";
 "Text Message · SMS" = "پیامک";
 "Not Delivered" = "تحویل نشد";
 "Sending…" = "در حال ارسال…";
@@ -111,11 +111,11 @@
 "Mobile data" = "داده‌ی همراه";
 "Wi-Fi hotspot" = "هات‌اسپات وای‌فای";
 "Bluetooth tethering" = "اشتراک اینترنت با بلوتوث";
-"Turn on the hotspot and join it in Settings › Wi-Fi to use the Android phone's internet here. Bluetooth tethering is slower: after switching it on, tap the Android phone in Settings › Bluetooth." = "هات‌اسپات را روشن کنید و در تنظیمات › وای‌فای به آن وصل شوید تا از اینترنت گوشی اندرویدی استفاده کنید. اشتراک با بلوتوث کندتر است: بعد از روشن کردن، در تنظیمات › بلوتوث روی گوشی اندرویدی بزنید.";
+"Turn on the hotspot and join it in Settings › Wi-Fi to use the Android phone's internet here. Bluetooth tethering is slower: after switching it on, tap the Android phone in Settings › Bluetooth." = "برای اینترنت اندروید، هات‌اسپات را روشن کنید و در تنظیمات › WI-FI به آن وصل شوید. اشتراک با بلوتوث کندتر است.";
 "The Android phone did not answer." = "گوشی اندرویدی پاسخی نداد.";
 "Renewal" = "تمدید";
 "App expires" = "انقضای برنامه";
-"in %lld days" = "%lld روز دیگر";
+"in %lld days" = "‏%lld روز دیگر";
 "Edit" = "ویرایش";
 "Edit contact" = "ویرایش مخاطب";
 "Add phone" = "افزودن شماره";
@@ -148,28 +148,28 @@
 "Blocked Contacts" = "مخاطبان مسدود";
 "Kept on the Android phone and shared by all your devices." = "روی گوشی اندروید نگه داشته می‌شود و در همهٔ دستگاه‌هایتان یکسان است.";
 "No Blocked Contacts" = "مخاطب مسدودی نیست";
-"This is the Android phone's own block list: it refuses these calls and messages itself, whichever device you use." = "این فهرست مسدودهای خود گوشی اندروید است: گوشی این تماس‌ها و پیام‌ها را خودش رد می‌کند، با هر دستگاهی که کار کنید.";
-"Tether rejects these calls and does not forward these messages to your devices." = "تتر این تماس‌ها را رد می‌کند و این پیام‌ها را به دستگاه‌هایتان نمی‌فرستد.";
-"The Android phone is not connected." = "گوشی اندروید وصل نیست.";
+"This is the Android phone's own block list: it refuses these calls and messages itself, whichever device you use." = "فهرست مسدودهای خود اندروید. این تماس‌ها و پیامک‌ها همان‌جا رد می‌شوند.";
+"Tether rejects these calls and does not forward these messages to your devices." = "‏REGISTER این تماس‌ها را رد می‌کند و این پیام‌ها را به دستگاه‌هایتان نمی‌فرستد.";
+"The Android phone is not connected." = "گوشی اندروید وصل نیست. آن را نزدیک نگه دارید و بخش «پیوند» را باز کنید.";
 "Not deleted" = "حذف نشد";
 
 /* VPN and Share VPN */
 "Share VPN" = "اشتراک VPN";
 "Use it on this iPhone" = "استفاده روی این آیفون";
-"1. Join the Android phone's hotspot in Settings › Wi-Fi." = "۱. در تنظیمات › Wi-Fi به هات‌اسپات گوشی اندروید وصل شوید.";
-"2. Tap ⓘ next to it › Configure Proxy › Automatic." = "۲. روی ⓘ کنار آن بزنید › پیکربندی پراکسی › خودکار.";
+"1. Join the Android phone's hotspot in Settings › Wi-Fi." = "۱. در تنظیمات › WI-FI به هات‌اسپات گوشی اندروید وصل شوید.";
+"2. Tap ⓘ next to it › Configure Proxy › Automatic." = "۲. روی Ⓘ کنار آن بزنید › پیکربندی پراکسی › خودکار.";
 "3. Paste this URL and tap Save:" = "۳. این نشانی را بچسبانید و ذخیره را بزنید:";
-"Once is enough: with Share VPN on, apps on this iPhone use the phone's VPN over the hotspot; with it off they go direct. If the hotspot address ever changes, update the URL." = "یک بار کافی است: با «اشتراک VPN» روشن، برنامه‌های این آیفون روی هات‌اسپات از VPN گوشی استفاده می‌کنند و با خاموش بودنش مستقیم وصل می‌شوند. اگر نشانی هات‌اسپات عوض شد، نشانی را به‌روز کنید.";
-"Turn on the Wi-Fi hotspot to see the address to use." = "هات‌اسپات Wi-Fi را روشن کنید تا نشانی نمایش داده شود.";
+"Once is enough: with Share VPN on, apps on this iPhone use the phone's VPN over the hotspot; with it off they go direct. If the hotspot address ever changes, update the URL." = "فقط یک بار لازم است. با «اشتراک VPN» روشن، آیفون از VPN اندروید استفاده می‌کند.";
+"Turn on the Wi-Fi hotspot to see the address to use." = "هات‌اسپات WI-FI را روشن کنید تا نشانی نمایش داده شود.";
 "Copied" = "کپی شد";
 
 /* Round 5 */
 "Link log" = "گزارش اتصال";
 "No events yet." = "هنوز رویدادی نیست.";
-"VPN on the Android phone" = "VPN روی گوشی اندروید";
-"Bluetooth tethering does not use the VPN on its own: iPhone has no proxy setting for it. Use the hotspot for the VPN." = "اشتراک اینترنت با بلوتوث خودبه‌خود از VPN استفاده نمی‌کند: آیفون برای آن تنظیم پراکسی ندارد. برای VPN از هات‌اسپات استفاده کنید.";
-"Only a proxy app on this iPhone (for example V2Box) can use it over Bluetooth: add a SOCKS5 server %@:%@ there and turn it on." = "فقط یک برنامهٔ پراکسی روی این آیفون (مثلاً V2Box) می‌تواند از راه بلوتوث از آن استفاده کند: در آن یک سرور SOCKS5 با نشانی %1$@:%2$@ بسازید و روشنش کنید.";
-"Turn the VPN on in its own app on the Android phone. The phone's hotspot and Bluetooth tethering do not go through it (Android sends tethered traffic straight out), so Share VPN runs a proxy on the phone whose traffic does. This iPhone can use it over the hotspot (one-time proxy setting); over Bluetooth tethering only with a proxy app." = "VPN را در برنامهٔ خودش روی گوشی اندروید روشن کنید. هات‌اسپات و اشتراک بلوتوث گوشی از آن عبور نمی‌کنند (اندروید ترافیک اشتراکی را مستقیم می‌فرستد)، برای همین «اشتراک VPN» یک پراکسی روی گوشی اجرا می‌کند که ترافیکش از VPN می‌گذرد. این آیفون از راه هات‌اسپات (یک بار تنظیم پراکسی) و از راه بلوتوث فقط با یک برنامهٔ پراکسی می‌تواند از آن استفاده کند.";
+"VPN on the Android phone" = "‏VPN روی گوشی اندروید";
+"Bluetooth tethering does not use the VPN on its own: iPhone has no proxy setting for it. Use the hotspot for the VPN." = "اشتراک بلوتوث از VPN رد نمی‌شود. برای VPN از هات‌اسپات استفاده کنید.";
+"Only a proxy app on this iPhone (for example V2Box) can use it over Bluetooth: add a SOCKS5 server %@:%@ there and turn it on." = "از راه بلوتوث فقط با یک برنامهٔ پراکسی (مثل V2BOX) می‌شود: سرور SOCKS5 با نشانی %1$@:%2$@ بسازید.";
+"Turn the VPN on in its own app on the Android phone. The phone's hotspot and Bluetooth tethering do not go through it (Android sends tethered traffic straight out), so Share VPN runs a proxy on the phone whose traffic does. This iPhone can use it over the hotspot (one-time proxy setting); over Bluetooth tethering only with a proxy app." = "‏VPN را در برنامه‌اش روی اندروید روشن کنید. با «اشتراک VPN» آیفون هم از راه هات‌اسپات از آن استفاده می‌کند.";
 "No service" = "بدون آنتن";
 "Favourites" = "علاقه‌مندی‌ها";
 "All Contacts" = "همهٔ مخاطبان";
@@ -179,9 +179,9 @@
 "Search name or number" = "جستجوی نام یا شماره";
 "Airplane mode" = "حالت هواپیما";
 "Network · %@" = "شبکه · %@";
-"Turn on the hotspot and join it in Settings › Wi-Fi to use the Android phone's internet here. Bluetooth tethering is slower: after switching it on, tap the Android phone in Settings › Bluetooth. Airplane mode keeps Bluetooth on so this link stays up; if the link is not back within 90 seconds it switches itself off. The hotspot and Bluetooth tethering come back on after it." = "برای استفاده از اینترنت گوشی اندروید، هات‌اسپات را روشن کنید و در تنظیمات › Wi-Fi به آن وصل شوید. اشتراک بلوتوث کندتر است: پس از روشن کردن، در تنظیمات › بلوتوث روی گوشی اندروید بزنید. حالت هواپیما بلوتوث را روشن نگه می‌دارد تا این اتصال برقرار بماند؛ اگر اتصال تا ۹۰ ثانیه برنگردد، خودش خاموش می‌شود. هات‌اسپات و اشتراک بلوتوث پس از آن دوباره روشن می‌شوند.";
-"On the Android phone, open Tether and tap Pair iPhone, then scan the code with the Camera or here (or paste it). Calls, messages, contacts and call history stay between your devices; there is no server." = "روی گوشی اندروید، تتر را باز کنید و «جفت کردن آیفون» را بزنید، سپس کد را با دوربین یا همین‌جا اسکن کنید (یا بچسبانید). تماس‌ها، پیام‌ها، مخاطبان و تاریخچهٔ تماس فقط بین دستگاه‌های شما می‌ماند؛ سروری در کار نیست.";
-"Refresh the app before this date in the tool you installed it with (SideStore, AltStore or Sideloadly). A free Apple account's signature lasts 7 days." = "قبل از این تاریخ برنامه را در ابزاری که با آن نصبش کردید (SideStore، AltStore یا Sideloadly) رفرش کنید. امضای حساب رایگان اپل ۷ روز اعتبار دارد.";
+"Turn on the hotspot and join it in Settings › Wi-Fi to use the Android phone's internet here. Bluetooth tethering is slower: after switching it on, tap the Android phone in Settings › Bluetooth. Airplane mode keeps Bluetooth on so this link stays up; if the link is not back within 90 seconds it switches itself off. The hotspot and Bluetooth tethering come back on after it." = "برای اینترنت اندروید، هات‌اسپات را روشن کنید و در تنظیمات › WI-FI به آن وصل شوید. اشتراک با بلوتوث کندتر است. حالت هواپیما این اتصال را قطع نمی‌کند.";
+"On the Android phone, open Tether and tap Pair iPhone, then scan the code with the Camera or here (or paste it). Calls, messages, contacts and call history stay between your devices; there is no server." = "در اندروید REGISTER را باز کنید، «جفت کردن آیفون» را بزنید و کد را اسکن کنید.";
+"Refresh the app before this date in the tool you installed it with (SideStore, AltStore or Sideloadly). A free Apple account's signature lasts 7 days." = "قبل از این تاریخ، برنامه را با همان ابزاری که نصبش کردید دوباره امضا کنید.";
 "Move here" = "انتقال به اینجا";
 "On %@" = "روی %@";
 "another device" = "دستگاهی دیگر";
@@ -211,22 +211,18 @@
 "Vibrate" = "لرزش";
 "Silent" = "بی‌صدا";
 "Not a carrier code (like *123#)" = "کد اپراتور معتبر نیست (مثل ‎*123#‎)";
-"Silent needs Do Not Disturb access for Tether on the Android phone." = "برای حالت بی‌صدا، تتر روی گوشی اندرویدی باید به «مزاحم نشوید» دسترسی داشته باشد.";
-"Carrier codes are sent from the Android phone's SIM and may cost money. Find phone rings the Android phone loudly for up to 30 seconds, until it is unlocked or you switch it off." = "کدهای اپراتور از سیم‌کارت گوشی اندرویدی ارسال می‌شوند و ممکن است هزینه داشته باشند. «پیدا کردن گوشی» گوشی اندرویدی را تا ۳۰ ثانیه بلند زنگ می‌زند، تا وقتی قفلش باز شود یا آن را خاموش کنید.";
+"Silent needs Do Not Disturb access for Tether on the Android phone." = "برای حالت بی‌صدا، REGISTER روی گوشی اندرویدی باید به «مزاحم نشوید» دسترسی داشته باشد.";
+"Carrier codes are sent from the Android phone's SIM and may cost money. Find phone rings the Android phone loudly for up to 30 seconds, until it is unlocked or you switch it off." = "کدهای اپراتور از سیم‌کارت اندروید فرستاده می‌شوند و ممکن است هزینه داشته باشند. «پیدا کردن گوشی» اندروید را تا ۳۰ ثانیه بلند زنگ می‌زند.";
 
 /* Numbers from other apps (tel: links, Shortcuts, the Phone app's Recents) */
 "Call %@?" = "با %@ تماس گرفته شود؟";
 "The call goes through your Android phone." = "تماس از طریق گوشی اندرویدی شما برقرار می‌شود.";
-"%@ · through your Android phone." = "%@ · از طریق گوشی اندرویدی شما.";
-"The Android phone is not connected. Keep it nearby and open the Link tab, then call from the Keypad." = "گوشی اندرویدی وصل نیست. آن را نزدیک نگه دارید و زبانه «اتصال» را باز کنید، سپس از صفحه‌کلید تماس بگیرید.";
+"%@ · through your Android phone." = "‏%@ · از طریق گوشی اندرویدی شما.";
+"The Android phone is not connected. Keep it nearby and open the Link tab, then call from the Keypad." = "گوشی اندروید وصل نیست. آن را نزدیک نگه دارید و بخش «پیوند» را باز کنید.";
 "Show in Keypad" = "نمایش در صفحه‌کلید";
-"Show calls in the Phone app" = "نمایش تماس‌ها در برنامه Phone";
+"Show calls in the Phone app" = "نمایش تماس‌ها در برنامه PHONE";
 "Numbers in other apps" = "شماره‌ها در برنامه‌های دیگر";
-"Copy contacts puts the Android phone's contacts in a \"Tether\" group in this iPhone's Contacts, kept up to date, so the Phone app, Siri and caller ID show their names; numbers already in your own contacts are left out. Switching it off deletes exactly those copies. Calls made here also appear in the Phone app's Recents; tapping one calls back through the Android phone. To call numbers you tap in other apps, choose this app in Settings › Apps › Default Apps › Calling (needs a paid Apple developer account), or use the \"Call with\" shortcut in the Shortcuts app." = "«کپی مخاطبین» مخاطبین گوشی اندرویدی را در گروه «Tether» در Contacts این آیفون می‌گذارد و به‌روز نگه می‌دارد، تا برنامهٔ Phone، Siri و نمایش تماس‌گیرنده نامشان را نشان دهند؛ شماره‌هایی که در مخاطبین خودتان هست کپی نمی‌شوند. خاموش کردنش دقیقاً همان کپی‌ها را پاک می‌کند. تماس‌های این برنامه در «اخیر» برنامه Phone هم دیده می‌شوند و با لمس هرکدام، از طریق گوشی اندرویدی دوباره تماس گرفته می‌شود. برای تماس با شماره‌هایی که در برنامه‌های دیگر لمس می‌کنید، این برنامه را در Settings › Apps › Default Apps › Calling انتخاب کنید (به حساب پولی توسعه‌دهنده اپل نیاز دارد)، یا از میان‌بر «Call with» در برنامه Shortcuts استفاده کنید.";
-"Copy contacts to this iPhone" = "کپی مخاطبین به این آیفون";
-"%lld contacts from the Android phone in the Tether group" = "%lld مخاطب از گوشی اندرویدی در گروه Tether";
-"Could not copy contacts: %@" = "کپی مخاطبین نشد: %@";
-"Contacts access was refused: allow it in Settings › Cellular › Contacts." = "دسترسی به مخاطبین داده نشد: در Settings › Cellular › Contacts اجازه دهید.";
+"Calls made here also appear in the Phone app's Recents; tapping one calls back through the Android phone. To call numbers you tap in other apps, choose this app in Settings › Apps › Default Apps › Calling (needs a paid Apple developer account), or use the \"Call with\" shortcut in the Shortcuts app." = "تماس‌های این برنامه در «اخیر» برنامهٔ تلفن آیفون هم دیده می‌شوند.";
 
 /* iOS 16 stand-ins */
 "No Results for “%@”" = "نتیجه‌ای برای «%@» نیست";
@@ -240,12 +236,10 @@
 "Was muted by the phone; fixed" = "گوشی آن را قطع کرده بود؛ درست شد";
 "Not muted by the phone" = "گوشی آن را قطع نمی‌کند";
 "Not checked" = "بررسی نشده";
-"Call audio is not available on this Android phone: it needs Android 11 or later. Calls are still answered, placed and ended here, but you hear and speak on the Android phone." = "صدای تماس روی این گوشی اندروید در دسترس نیست: به اندروید ۱۱ یا جدیدتر نیاز دارد. تماس‌ها همچنان از اینجا پاسخ داده، گرفته و قطع می‌شوند، اما صدا را روی گوشی اندروید می‌شنوید و همان‌جا صحبت می‌کنید.";
-"This Android phone's software gives Tether no call audio (the call sounds like silence to it). Calls are still answered, placed and ended here, but you hear and speak on the Android phone. A system update, or a self-test during a call that hears the call, turns call audio back on. If calls on the phone itself have no sound either, restart the phone once." = "نرم‌افزار این گوشی اندروید صدای تماس را به تتر نمی‌دهد (صدای تماس برایش سکوت است). تماس‌ها همچنان از اینجا پاسخ داده، گرفته و قطع می‌شوند، اما صدا را روی خود گوشی اندروید می‌شنوید و همان‌جا صحبت می‌کنید. با به‌روزرسانی سیستم، یا آزمون صدایی که وسط تماس صدای تماس را بشنود، صدای تماس دوباره فعال می‌شود. اگر تماس‌های خود گوشی هم صدا ندارند، گوشی را یک بار ری‌استارت کنید.";
-"No call audio right now: the Android phone is not on Wi-Fi, so it cannot start its audio helper (Wireless debugging needs Wi-Fi). Connect it to Wi-Fi, or set up TCP debugging on it (Setup)." = "فعلاً صدای تماس نیست: گوشی اندروید به Wi-Fi وصل نیست و نمی‌تواند دستیار صدا را راه بیندازد (اشکال‌زدایی بی‌سیم به Wi-Fi نیاز دارد). آن را به Wi-Fi وصل کنید یا اشکال‌زدایی TCP را روی آن راه بیندازید (بخش راه‌اندازی).";
-"Call audio stops if the Android phone leaves Wi-Fi. To keep it, turn on USB debugging there: Tether › Call audio › Turn on USB debugging." = "اگر گوشی اندروید از Wi-Fi جدا شود صدای تماس قطع می‌شود. برای جلوگیری، اشکال‌زدایی USB را آنجا روشن کنید: تتر › صدای تماس › روشن کردن اشکال‌زدایی USB.";
-"Tether may not use this iPhone's microphone, so the other side hears nothing. Allow it in Settings › Privacy & Security › Microphone." = "تتر اجازهٔ استفاده از میکروفون این آیفون را ندارد، برای همین طرف مقابل چیزی نمی‌شنود. در تنظیمات › حریم خصوصی و امنیت › میکروفون اجازه دهید.";
-"Off is safest: on some Android phones muting their microphone also mutes your voice for the other side. When it is on, Tether checks during each call and turns the mute off if your voice does not get through." = "خاموش امن‌تر است: در بعضی گوشی‌های اندروید بی‌صدا کردن میکروفون، صدای شما را هم برای طرف مقابل قطع می‌کند. وقتی روشن است، تتر در هر تماس بررسی می‌کند و اگر صدای شما نرسد، بی‌صدا کردن را خاموش می‌کند.";
+"Call audio is not available on this Android phone: it needs Android 11 or later. Calls are still answered, placed and ended here, but you hear and speak on the Android phone." = "صدای تماس روی این اندروید در دسترس نیست (اندروید ۱۱ یا جدیدتر لازم است).";
+"This Android phone's software gives Tether no call audio (the call sounds like silence to it). Calls are still answered, placed and ended here, but you hear and speak on the Android phone. A system update, or a self-test during a call that hears the call, turns call audio back on. If calls on the phone itself have no sound either, restart the phone once." = "گوشی اندروید صدای تماس را به REGISTER نمی‌دهد؛ فعلاً صدا روی خود اندروید است. اگر تماس‌های عادی هم بی‌صدا شد، اندروید را یک بار ری‌استارت کنید.";
+"Tether may not use this iPhone's microphone, so the other side hears nothing. Allow it in Settings › Privacy & Security › Microphone." = "‏REGISTER اجازهٔ میکروفون ندارد و طرف مقابل صدای شما را نمی‌شنود. در تنظیمات › حریم خصوصی › میکروفون آن را روشن کنید.";
+"Off is safest: on some Android phones muting their microphone also mutes your voice for the other side. When it is on, Tether checks during each call and turns the mute off if your voice does not get through." = "خاموش امن‌تر است؛ در بعضی گوشی‌ها بی‌صدا کردن، صدای شما را هم قطع می‌کند.";
 
 /* Call audio: the Android phone's microphone (issue #2) */
 "Android phone's microphone" = "میکروفون گوشی اندروید";
@@ -255,34 +249,34 @@
 "Microphone out of the call" = "میکروفون بیرون از تماس";
 "Microphone muted" = "میکروفون بی‌صدا";
 "Microphone on" = "میکروفون روشن";
-"Muting works on some phones only: on others it also mutes your voice for the other side. Tether checks during each call and turns the mute off if your voice does not get through." = "بی‌صدا کردن فقط روی بعضی گوشی‌ها کار می‌کند: روی بقیه صدای شما را هم برای طرف مقابل قطع می‌کند. تتر در هر تماس بررسی می‌کند و اگر صدای شما نرسد، بی‌صدا کردن را خاموش می‌کند.";
-"The Android phone's microphone stays in the call: the other side may hear your voice twice, and the room around the phone." = "میکروفون گوشی اندروید در تماس می‌ماند: ممکن است طرف مقابل صدای شما را دو بار بشنود، همراه با صدای اطراف آن گوشی.";
-"Tether puts the call in Android's redirect audio mode: the Android phone's own microphone and earpiece leave the call, so the other side hears only this iPhone. Tether checks that both directions still work and keeps the microphone on where the phone does not allow it." = "تتر تماس را به حالت صوتی «هدایت تماس» اندروید می‌برد: میکروفون و بلندگوی مکالمهٔ گوشی اندروید از تماس بیرون می‌روند و طرف مقابل فقط صدای این آیفون را می‌شنود. تتر بررسی می‌کند که صدا در هر دو جهت برقرار بماند و جایی که گوشی اجازه ندهد، میکروفون را روشن نگه می‌دارد.";
+"Muting works on some phones only: on others it also mutes your voice for the other side. Tether checks during each call and turns the mute off if your voice does not get through." = "فقط روی بعضی گوشی‌ها کار می‌کند. REGISTER بررسی می‌کند صدای شما قطع نشود.";
+"The Android phone's microphone stays in the call: the other side may hear your voice twice, and the room around the phone." = "میکروفون اندروید روشن می‌ماند و ممکن است صدای اطراف هم شنیده شود.";
+"Tether puts the call in Android's redirect audio mode: the Android phone's own microphone and earpiece leave the call, so the other side hears only this iPhone. Tether checks that both directions still work and keeps the microphone on where the phone does not allow it." = "وقتی با آیفون حرف می‌زنید، میکروفون و گوشی اندروید خاموش می‌شوند و طرف مقابل فقط صدای آیفون را می‌شنود.";
 
 /* First run and pairing links */
 "Set up" = "راه‌اندازی";
 "Connect your Android phone" = "گوشی اندرویدی‌تان را وصل کنید";
 "Use your Android SIM for calls and texts on this device." = "با سیم‌کارت گوشی اندرویدی، از همین دستگاه تماس بگیرید و پیامک بفرستید.";
-"Set up Tether on Android" = "راه‌اندازی تتر در اندروید";
-"On the phone with the SIM, install Tether and complete its setup." = "تتر را روی گوشی سیم‌کارت‌دار نصب کنید و مراحل راه‌اندازی را انجام دهید.";
+"Set up Tether on Android" = "راه‌اندازی REGISTER در اندروید";
+"On the phone with the SIM, install Tether and complete its setup." = "‏REGISTER را روی گوشی سیم‌کارت‌دار نصب کنید و مراحل راه‌اندازی را انجام دهید.";
 "Show the pairing code" = "نمایش کد جفت‌سازی";
-"In Tether on Android, tap Pair iPhone. The QR code is available for five minutes." = "در تترِ گوشی اندرویدی، «جفت کردن آیفون» را بزنید. کد QR تا پنج دقیقه معتبر است.";
+"In Tether on Android, tap Pair iPhone. The QR code is available for five minutes." = "در REGISTERِ گوشی اندرویدی، «جفت کردن آیفون» را بزنید. کد QR تا پنج دقیقه معتبر است.";
 "Scan with this device" = "اسکن با همین دستگاه";
-"Keep both phones nearby. Scan it here, or point this iPhone's Camera at it and tap Open in Cellular. You can also enter the code manually from the scanner." = "دو گوشی را نزدیک هم نگه دارید. کد را همین‌جا اسکن کنید، یا دوربین آیفون را روی آن بگیرید و Open in Cellular را بزنید. در صفحهٔ اسکن می‌توانید کد را دستی هم وارد کنید.";
+"Keep both phones nearby. Scan it here, or point this iPhone's Camera at it and tap Open in REGISTER. You can also enter the code manually from the scanner." = "دو گوشی را نزدیک هم نگه دارید. کد را همین‌جا اسکن کنید، یا با دوربین آیفون اسکن کنید و دکمهٔ زرد REGISTER را بزنید.";
 "Turn on Bluetooth in Settings on this device before pairing." = "پیش از جفت‌سازی، بلوتوث را در تنظیمات این دستگاه روشن کنید.";
 "Scan Pairing Code" = "اسکن کد جفت‌سازی";
-"Calls and texts stay on your devices and travel over an encrypted Bluetooth link." = "تماس‌ها و پیامک‌ها در دستگاه‌های شما می‌مانند و از طریق بلوتوث رمزنگاری‌شده منتقل می‌شوند.";
+"Calls and texts stay on your devices and travel over an encrypted Bluetooth link." = "تماس‌ها و پیامک‌ها فقط بین دو گوشی خودتان و با بلوتوث رمزنگاری‌شده جابه‌جا می‌شوند.";
 "Pair with %@?" = "با %@ جفت شود؟";
 "the Android phone" = "گوشی اندروید";
-"This replaces the current pairing and removes the synced data from this iPhone." = "این کار جفت‌سازی فعلی را جایگزین می‌کند و داده‌های همگام‌شده را از این آیفون پاک می‌کند.";
+"This replaces the current pairing and removes the synced data from this iPhone." = "جفت قبلی پاک می‌شود و اطلاعات همگام‌شده از این آیفون حذف می‌شود.";
 "Calls, texts, contacts and call history of that phone will come to this iPhone over Bluetooth." = "تماس‌ها، پیامک‌ها، مخاطبین و سابقهٔ تماس آن گوشی از راه بلوتوث به این آیفون می‌آید.";
 "That pairing code is incomplete. Show a new code on the Android phone and scan it again." = "این کد جفت‌سازی ناقص است. روی گوشی اندروید کد تازه‌ای نشان دهید و دوباره اسکن کنید.";
-"Paste or type a pairing code you have as text (tether1:… or tether://pair?…). The Android phone shows it as a QR code: scanning is quicker." = "کد جفت‌سازی را که به صورت متن دارید بچسبانید یا تایپ کنید (tether1:… یا tether://pair?…). گوشی اندروید آن را به صورت کد QR نشان می‌دهد: اسکن سریع‌تر است.";
+"Paste or type a pairing code you have as text (tether1:… or tether://pair?…). The Android phone shows it as a QR code: scanning is quicker." = "کد جفت کردن را بچسبانید یا تایپ کنید (tether1:… یا tether://pair?…). اسکن کردن کد QR سریع‌تر است.";
 
 /* This iPhone's microphone (issue #14) */
-"Microphone off for Tether" = "میکروفون برای تتر خاموش است";
+"Microphone off for Tether" = "میکروفون برای REGISTER خاموش است. در تنظیمات › حریم خصوصی › میکروفون روشنش کنید.";
 "The other side cannot hear you. Allow the microphone in Settings › Privacy & Security › Microphone." = "طرف مقابل صدای شما را نمی‌شنود. در تنظیمات › حریم خصوصی و امنیت › میکروفون اجازه دهید.";
-"Microphone off for Tether: the other side cannot hear you. Allow it in Settings › Privacy & Security › Microphone." = "میکروفون برای تتر خاموش است: طرف مقابل صدای شما را نمی‌شنود. در تنظیمات › حریم خصوصی و امنیت › میکروفون اجازه دهید.";
+"Microphone off for Tether: the other side cannot hear you. Allow it in Settings › Privacy & Security › Microphone." = "میکروفون برای REGISTER خاموش است. در تنظیمات › حریم خصوصی › میکروفون روشنش کنید.";
 "This iPhone's microphone gives no sound: the other side may not hear you." = "میکروفون این آیفون صدایی نمی‌دهد: ممکن است طرف مقابل صدای شما را نشنود.";
 "Does not reach: microphone off on this iPhone" = "نمی‌رسد: میکروفون این آیفون خاموش است";
 "Does not reach: no sound from this iPhone's microphone" = "نمی‌رسد: از میکروفون این آیفون صدایی نمی‌آید";
@@ -297,17 +291,68 @@
 "You can still pair by entering the code manually." = "برای جفت‌سازی می‌توانید کد را دستی وارد کنید.";
 "Pairing code" = "کد جفت‌سازی";
 "Paste pairing code" = "جای‌گذاری کد جفت‌سازی";
-"Paste a pairing link or type the code from Tether on your Android phone." = "پیوند جفت‌سازی را جای‌گذاری کنید یا کدی را که تتر روی گوشی اندرویدی نشان می‌دهد وارد کنید.";
+"Paste a pairing link or type the code from Tether on your Android phone." = "لینک جفت کردن را بچسبانید یا کدی را که REGISTER در اندروید نشان می‌دهد وارد کنید.";
 "Send a problem report" = "ارسال گزارش مشکل";
 "Problem report" = "گزارش مشکل";
 "Building the report…" = "در حال ساخت گزارش…";
 "Share" = "اشتراک‌گذاری";
-"Phone numbers, names, message text, e-mail, addresses and keys are removed. Read it before you post it." = "شماره‌ها، نام‌ها، متن پیام‌ها، ایمیل، نشانی‌ها و کلیدها حذف شده‌اند. پیش از ارسال، آن را بخوانید.";
-"Busy" = "مشغول";
-"No call audio: turn on Wi-Fi on the Android phone for a moment." = "صدای تماس نیست: Wi-Fi گوشی اندروید را یک لحظه روشن کنید.";
-"Unplugging the USB cable stops call audio: the Android phone restarts USB debugging and, without Wi-Fi, the audio helper does not come back. After unplugging, turn on Wi-Fi there for a few seconds." = "جدا کردن کابل USB صدای تماس را قطع می‌کند: گوشی اندروید اشکال‌زدایی USB را دوباره راه می‌اندازد و بدون Wi-Fi دستیار صدا برنمی‌گردد. پس از جدا کردن کابل، Wi-Fi آن را چند ثانیه روشن کنید.";
+"Phone numbers, names, message text, e-mail, addresses and keys are removed. Read it before you post it." = "شماره‌ها، نام‌ها و متن پیام‌ها در گزارش نیست.";
 
-/* Messages: selecting conversations, Read All and the unread filter */
+/* REGISTER: Advanced and About */
+"Advanced" = "پیشرفته";
+"For finding problems. Everyday use does not need these." = "برای پیدا کردن مشکل. در استفادهٔ روزمره لازم نیست.";
+"About" = "درباره";
+"Version %@" = "نسخهٔ %@";
+"Check for updates" = "بررسی آپدیت";
+"Opens the releases page in Safari. The app itself sends nothing to the internet." = "صفحهٔ نسخه‌ها در سافاری باز می‌شود. خود برنامه چیزی به اینترنت نمی‌فرستد.";
+
+/* From the original 1.2.6–1.3.0 */
+"No call audio right now: the Android phone is not on Wi-Fi, so it cannot start its audio helper (Wireless debugging needs Wi-Fi). Connect it to Wi-Fi, or set up TCP debugging on it (Setup)." = "فعلاً صدای تماس نیست: اندروید به WI-FI وصل نیست. آن را به WI-FI وصل کنید.";
+"Call audio stops if the Android phone leaves Wi-Fi. To keep it, turn on USB debugging there: Tether › Call audio › Turn on USB debugging." = "اگر اندروید از WI-FI جدا شود صدای تماس قطع می‌شود. برای جلوگیری، اشکال‌زدایی USB را در اندروید روشن کنید.";
+"Keep both phones nearby. Scan it here, or point this iPhone's Camera at it and tap Open in Cellular. You can also enter the code manually from the scanner." = "دو گوشی را نزدیک هم نگه دارید. کد را همین‌جا اسکن کنید، یا با دوربین آیفون اسکن کنید و دکمهٔ زرد REGISTER را بزنید.";
+"Busy" = "مشغول";
+"No call audio: turn on Wi-Fi on the Android phone for a moment." = "صدای تماس نیست: WI-FI اندروید را یک لحظه روشن کنید.";
+"Unplugging the USB cable stops call audio: the Android phone restarts USB debugging and, without Wi-Fi, the audio helper does not come back. After unplugging, turn on Wi-Fi there for a few seconds." = "جدا کردن کابل USB صدای تماس را قطع می‌کند. بعد از جدا کردن، WI-FI اندروید را چند ثانیه روشن کنید.";
+
+/* REGISTER 1.1.0 */
+"Language" = "زبان";
+"Appearance" = "ظاهر";
+"Language and look" = "زبان و ظاهر";
+"Like the phone" = "مثل گوشی";
+"Light" = "روشن";
+"Dark" = "تیره";
+"Not connected to the Android phone" = "به اندروید وصل نیست";
+"The Android phone is far away" = "اندروید دور است؛ ممکن است تماس قطع شود";
+"Stickers" = "استیکر";
+"Tap one to send it. It goes as a normal text message." = "روی یکی بزنید تا فرستاده شود. مثل یک پیامک معمولی می‌رود.";
+"Some parts change after you close and reopen the app." = "بعضی بخش‌ها بعد از بستن و باز کردن دوباره برنامه عوض می‌شوند.";
+"Version %@ is out" = "نسخهٔ %@ آمده است";
+"Download it, then sign and install it with your tool (Feather). Your data and pairing stay." = "دانلودش کنید و با ابزار خودتان (FEATHER) امضا و نصب کنید. اطلاعات و جفت شدن حفظ می‌شود.";
+"Download the new version" = "دانلود نسخهٔ جدید";
+"Open Feather" = "باز کردن FEATHER";
+"You have the newest version" = "جدیدترین نسخه را دارید";
+"Could not reach GitHub. Check the internet." = "به GITHUB وصل نشد. اینترنت را بررسی کنید.";
+"Check every week" = "بررسی خودکار هر هفته";
+"Only GitHub is asked, for the newest version number. Nothing about you is sent." = "فقط شمارهٔ آخرین نسخه از GITHUB پرسیده می‌شود. هیچ اطلاعاتی از شما فرستاده نمی‌شود.";
+"Select" = "انتخاب";
+"Delete (%@)" = "حذف (%@)";
+"Starred" = "ستاره‌دارها";
+"Star" = "ستاره";
+"Unstar" = "برداشتن ستاره";
+"No starred messages" = "پیام ستاره‌داری نیست";
+"Touch and hold a message, then tap Star." = "روی پیام انگشت نگه دارید و «ستاره» را بزنید.";
+"Android phone battery low" = "باتری اندروید کم است";
+"Charge it so calls and texts keep coming." = "آن را شارژ کنید تا تماس‌ها و پیامک‌ها قطع نشوند.";
+"Low battery alert" = "هشدار شارژ کم اندروید";
+"When the Android phone's battery drops to this level, this iPhone tells you." = "وقتی شارژ اندروید به این مقدار برسد، آیفون خبرتان می‌کند.";
+"Delete %@ conversations?" = "%@ گفتگو حذف شود؟";
+"Mark as Read" = "خوانده شد";
+"Reset the app" = "بازنشانی کامل برنامه";
+"Reset the app?" = "برنامه بازنشانی شود؟";
+"Reset" = "بازنشانی";
+"Like a fresh install: unpairs, deletes the synced data and puts every setting back. The app then closes; open it again." = "مثل نصب تازه: جفت شدن و اطلاعات همگام‌شده پاک می‌شود و همهٔ تنظیمات به حالت اول برمی‌گردد. برنامه بسته می‌شود؛ دوباره بازش کنید.";
+
+/* From the original 1.3.1–1.3.2 */
 "Select Messages" = "انتخاب پیام‌ها";
 "Read All" = "خواندن همه";
 "Filter" = "فیلتر";
@@ -324,22 +369,15 @@
 "%lld Selected" = "%lld مورد انتخاب شده";
 "Delete %lld Conversations" = "حذف %lld گفتگو";
 "These conversations will be deleted from your Android phone and all your devices." = "این گفتگوها از گوشی اندروید و همهٔ دستگاه‌هایتان حذف می‌شوند.";
-
-/* Messages: selecting messages, selecting part of a text, forwarding */
 "Select Text" = "انتخاب متن";
 "Forward" = "بازارسال";
-"Select" = "انتخاب";
 "Hold a word, then drag the handles to choose part of the text." = "روی یک کلمه نگه دارید، سپس دستگیره‌ها را بکشید تا بخشی از متن را انتخاب کنید.";
 "Delete %lld Messages" = "حذف %lld پیام";
 "These messages will be deleted from your Android phone and all your devices." = "این پیام‌ها از گوشی اندروید و همهٔ دستگاه‌هایتان حذف می‌شوند.";
-
-/* Messages: reactions sent as text */
 "React" = "واکنش";
 "Send as a text message?" = "به‌صورت پیامک ارسال شود؟";
 "SMS has no reactions, so this sends the text %@. It takes about %lld SMS." = "پیامک واکنش ندارد، بنابراین این متن ارسال می‌شود: %@. حدود %lld پیامک حساب می‌شود.";
 "Reactions: %@" = "واکنش‌ها: %@";
-
-/* Contacts: import from this iPhone */
 "Import from iPhone" = "وارد کردن از آیفون";
 "Import Contacts" = "وارد کردن مخاطبین";
 "Stop" = "توقف";
@@ -355,16 +393,59 @@
 "Not saved: %lld" = "ذخیره‌نشده: %lld";
 "Importing %lld of %lld…" = "در حال وارد کردن %lld از %lld…";
 
-/* Guided first call */
+/* REGISTER 1.3.1: away from the Android phone */
+"Away from the Android phone" = "از گوشی اندروید دور شدید";
+"The link is lost: calls and texts will not reach this iPhone until you are close again." = "اتصال قطع شد؛ تا نزدیک نشوید تماس و پیامک به آیفون نمی‌رسد.";
+"Back in range" = "دوباره وصل شد";
+"Linked to the Android phone again." = "آیفون دوباره به گوشی اندروید وصل است.";
+"Weak signal" = "سیگنال ضعیف";
+"You are getting far from the Android phone; calls may break up." = "از گوشی اندروید دور می‌شوید؛ ممکن است صدای تماس قطع‌ووصل شود.";
+"Away from the Android phone alert" = "هشدار دور شدن از اندروید";
+"Tells you when the signal gets weak and when this iPhone is out of the Android phone's range, at any time." = "هر وقت سیگنال ضعیف شود یا آیفون از برد گوشی اندروید بیرون برود، خبرتان می‌کند.";
+"To:" = "به:";
+"Name or number" = "نام یا شماره";
+"Recent" = "اخیر";
+"Earlier messages" = "پیام‌های قبلی";
+
+/* From the original 1.3.3 */
+"Carrier code" = "کد اپراتور";
+"Your choice" = "انتخاب شما";
+"Copy contacts puts the Android phone's contacts in a \"REGISTER\" group in this iPhone's Contacts, kept up to date, so the Phone app, Siri and caller ID show their names; numbers already in your own contacts are left out. Switching it off deletes exactly those copies. Calls made here also appear in the Phone app's Recents; tapping one calls back through the Android phone. To call numbers you tap in other apps, choose this app in Settings › Apps › Default Apps › Calling (needs a paid Apple developer account), or use the \"Call with\" shortcut in the Shortcuts app." = "«کپی مخاطبین» مخاطبین اندروید را در گروه REGISTER مخاطبین آیفون می‌گذارد و به‌روز نگه می‌دارد تا نامشان هنگام تماس دیده شود؛ شماره‌هایی که خودتان دارید کپی نمی‌شوند و با خاموش کردنش همان کپی‌ها پاک می‌شوند. تماس‌های این برنامه در «اخیر» برنامهٔ تلفن آیفون هم دیده می‌شوند.";
+"Copy contacts to this iPhone" = "کپی مخاطبین به این آیفون";
+"%lld contacts from the Android phone in the REGISTER group" = "%lld مخاطب از گوشی اندرویدی در گروه REGISTER";
+"Could not copy contacts: %@" = "کپی مخاطبین نشد: %@";
+"Contacts access was refused: allow it in Settings › REGISTER › Contacts." = "دسترسی به مخاطبین داده نشد: در SETTINGS › REGISTER › CONTACTS اجازه دهید.";
+"Show earlier messages" = "نمایش پیام‌های قدیمی‌تر";
+"%lld unread" = "%lld خوانده‌نشده";
+"Mark all as read?" = "همه خوانده شوند؟";
+"%lld unread messages will be marked as read here, on your Android phone and on your other devices." = "%lld پیام خوانده‌نشده اینجا، روی گوشی اندرویدی و روی دستگاه‌های دیگرتان «خوانده‌شده» می‌شوند.";
+
+/* REGISTER 1.3.4: carrier code answers from the Android phone */
+"Another code is still waiting for its answer" = "کد قبلی هنوز منتظر جواب است؛ چند لحظه بعد دوباره بزنید.";
+"No answer from the carrier" = "اپراتور جواب نداد.";
+"The carrier refused the code" = "اپراتور این کد را نپذیرفت.";
+"The network has no service for this code" = "شبکه برای این کد سرویسی ندارد.";
+"The carrier did not answer in 25 seconds" = "اپراتور در ۲۵ ثانیه جواب نداد.";
+"The carrier did not answer in 30 seconds" = "اپراتور در ۳۰ ثانیه جواب نداد.";
+"No carrier menu is open (it may have timed out)" = "منوی اپراتور باز نیست (شاید وقتش تمام شده).";
+"Not a carrier code (like *123#)" = "این کد اپراتور نیست (مثل *123#).";
+"Android denied the request (phone permission)" = "اندروید اجازه نداد (دسترسی تلفن).";
+"A reply is digits, * or #" = "جواب فقط عدد، * یا # است.";
+"The carrier refused the code. Some carriers answer only codes dialed on the phone: with Wireless debugging paired in REGISTER, REGISTER dials them after 2 refusals" = "اپراتور این کد را نپذیرفت. بعضی اپراتورها فقط کدی را جواب می‌دهند که روی خود گوشی گرفته شود؛ با جفت بودن اشکال‌زدایی بی‌سیم، REGISTER بعد از ۲ بار رد شدن، کد را مثل شماره‌گیر گوشی می‌گیرد.";
+"The carrier refused the code. Send it again: from now on REGISTER dials codes on this SIM as the phone's own dialer does and reads the answer from its screen" = "اپراتور این کد را نپذیرفت. دوباره بفرستید: از این به بعد REGISTER کدهای این سیم‌کارت را مثل شماره‌گیر گوشی می‌گیرد و جواب را از صفحه می‌خواند.";
+"The carrier refused the code. If it refuses once more, REGISTER dials codes on this SIM as the phone's own dialer does" = "اپراتور این کد را نپذیرفت. اگر یک بار دیگر رد کند، REGISTER کدهای این سیم‌کارت را مثل شماره‌گیر گوشی می‌گیرد.";
+"Tap one to add it to your message. It goes as part of a normal text message." = "روی یکی بزنید تا به متن پیام اضافه شود و همراه همان پیامک فرستاده شود.";
+
+/* From the original 1.3.4 */
 "Test your first call" = "آزمایش اولین تماس";
 "Call setup" = "وضعیت تماس";
 "Reconnect to the SIM phone to check call setup." = "برای بررسی وضعیت تماس، دوباره به گوشی سیم‌کارت‌دار وصل شوید.";
 "Waiting for call setup from the SIM phone." = "در انتظار دریافت وضعیت تماس از گوشی سیم‌کارت‌دار.";
-"Set Tether as the default phone app on the SIM phone before testing." = "پیش از آزمایش، تتر را به‌عنوان برنامهٔ تلفن پیش‌فرض گوشی سیم‌کارت‌دار انتخاب کنید.";
+"Set REGISTER as the default phone app on the SIM phone before testing." = "پیش از آزمایش، REGISTER را به‌عنوان برنامهٔ تلفن پیش‌فرض گوشی سیم‌کارت‌دار انتخاب کنید.";
 "You can control calls here. Call audio stays on the SIM phone." = "می‌توانید تماس را از این دستگاه کنترل کنید. صدا و میکروفن تماس روی گوشی سیم‌کارت‌دار می‌مانند.";
 "Connect the SIM phone to Wi-Fi to start the audio helper." = "برای راه‌اندازی ابزار کمکی صدا، گوشی سیم‌کارت‌دار را به وای‌فای وصل کنید.";
 "Start the audio helper on the SIM phone to test call audio here." = "برای آزمایش صدای تماس روی این دستگاه، ابزار کمکی صدا را روی گوشی سیم‌کارت‌دار راه‌اندازی کنید.";
-"Allow microphone access on this device to test whether the caller can hear you." = "به تتر اجازهٔ استفاده از میکروفن این دستگاه را بدهید تا بتوانید شنیده شدن صدایتان را آزمایش کنید.";
+"Allow microphone access on this device to test whether the caller can hear you." = "به REGISTER اجازهٔ استفاده از میکروفن این دستگاه را بدهید تا بتوانید شنیده شدن صدایتان را آزمایش کنید.";
 "The audio helper is running. Try a call to check audio in both directions." = "ابزار کمکی صدا فعال است. با یک تماس، صدا را در هر دو جهت آزمایش کنید.";
 "Ask someone you know to call the SIM number while this device is locked. Answer here when it rings." = "این دستگاه را قفل کنید و از یکی از آشنایان بخواهید به شمارهٔ سیم‌کارت زنگ بزند. وقتی این دستگاه زنگ خورد، همین‌جا جواب بدهید.";
 "Keep the SIM phone within Bluetooth range but far enough away that its microphone cannot pick up your voice. Confirm that you can hear each other on this device." = "گوشی سیم‌کارت‌دار را در برد بلوتوث اما دور از صدای خودتان بگذارید تا میکروفن آن صدایتان را نگیرد. مطمئن شوید که هر دو از طریق همین دستگاه صدای هم را می‌شنوید.";

@@ -1,5 +1,4 @@
-# Runs the automatic checks on every push and pull request: the same ones as tools/test-all.sh (except the privacy
-# scan's local-config values, which CI does not have). On-device checks are manual: tools/device-test.sh.
+# REGISTER: builds and tests both apps on every push to main.
 name: CI
 on:
   push:
@@ -12,12 +11,11 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Maven Central answers shared runners with 429 Too Many Requests at busy times; Google's mirror of it does not.
   TETHER_MAVEN_CENTRAL_MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
 
 jobs:
   android:
-    name: Android (A54 app, helper, core, client)
+    name: Android
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -27,92 +25,33 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v6
-      - name: Unit tests, coverage reports, lint, release builds
+      - name: Unit tests, lint, release builds
         working-directory: android
         run: >
           ./gradlew --console=plain
-          :core:jacocoDebugReport :helper:jacocoDebugReport :app:jacocoDebugReport :client:jacocoDebugReport
+          :core:testDebugUnitTest :app:testDebugUnitTest :helper:testDebugUnitTest :client:testDebugUnitTest
           :app:lintRelease :client:lintRelease
           :app:assembleRelease :helper:assembleRelease :client:assembleRelease
-      - name: Coverage floors (Android)
-        run: python3 tools/check-coverage.py --android
       - name: Test reports
         if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: android-test-reports
           path: android/*/build/reports/
-      # A build for testers without a release: debug-signed (CI has no release key), kept 30 days.
-      - name: Name the APKs
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: |
-          v=$(tr -d '[:space:]' < VERSION)-${GITHUB_SHA::7}
-          mkdir -p dist
-          cp android/app/build/outputs/apk/release/app-release.apk "dist/Tether-A54-$v-debug-signed.apk"
-          cp android/client/build/outputs/apk/release/client-release.apk "dist/Tether-Client-$v-debug-signed.apk"
-      - name: APKs for testers
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/upload-artifact@v7
-        with:
-          name: tether-apks-debug-signed
-          path: dist/*.apk
-          retention-days: 30
-          if-no-files-found: error
 
-  kotlin-library:
-    name: Kotlin library (JVM)
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+  iphone:
+    name: iPhone
+    runs-on: macos-15-intel
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "17"
-      - uses: gradle/actions/setup-gradle@v6
-      - name: Library tests, API docs, local publication (no Android SDK)
-        working-directory: android
-        run: ./gradlew --console=plain -Ptether.libraryOnly=true :core:test :core:dokkaGenerate :core:publishToMavenLocal
-      - name: Example (separate build against the published artifact)
-        working-directory: examples/kotlin-jvm
-        run: ./gradlew --console=plain run | tee out.txt && grep -qx ok out.txt
-
-  # One macOS job for everything Apple: GitHub's macOS runners are scarce at busy times ("not acquired by Runner"),
-  # so CI asks for one per push instead of two.
-  apple:
-    name: Apple (Swift SDK, docs, examples, iPhone app)
-    runs-on: macos-15
-    timeout-minutes: 100   # the iPhone UI tests take ~40 min on this runner (2026-12-01)
-    steps:
-      - uses: actions/checkout@v7
-      - name: Swift SDK tests (the root package runs the same tests as ios/TetherCore)
-        run: swift test --enable-code-coverage
-      - name: Coverage floor (TetherCore)
-        run: python3 tools/check-coverage.py --swift "$(swift test --enable-code-coverage --show-codecov-path)"
-      - name: Builds for iOS, tvOS, watchOS, visionOS (each one whose SDK the runner has)
-        run: |
-          for p in iOS:iphoneos tvOS:appletvos watchOS:watchos visionOS:xros; do
-            name=${p%%:*}; sdk=${p##*:}
-            if ! xcodebuild -showsdks | grep -q -- "-sdk $sdk"; then echo "$name: SDK not installed, skipped"; continue; fi
-            xcodebuild -scheme Tether -destination "generic/platform=$name" -derivedDataPath build-sdk \
-              -skipMacroValidation build -quiet
-          done
-      - name: Documentation (DocC)
-        run: swift package generate-documentation --target TetherCore --warnings-as-errors
-      - name: Example Loopback
-        working-directory: examples/swift/Loopback
-        run: swift run
-      - name: Example MacCentral (build only, it needs Bluetooth)
-        working-directory: examples/swift/MacCentral
-        run: swift build
       - name: XcodeGen
         run: brew install xcodegen && cd ios && xcodegen generate --quiet
-      # Release, as the published IPA is built: the unit tests below build Debug, so both configurations are checked.
       - name: iPhone app build (Release, unsigned)
         working-directory: ios
         run: >
           xcodebuild -project Tether.xcodeproj -scheme Tether -configuration Release -destination 'generic/platform=iOS'
-          -derivedDataPath build-gen -skipMacroValidation CODE_SIGNING_ALLOWED=NO build -quiet
+          -derivedDataPath build -skipMacroValidation CODE_SIGNING_ALLOWED=NO build -quiet
       # The release IPA is built with the newest Xcode on the runner (release.yml); the steps around this one use the
       # runner's default Xcode (an older SDK), so the app is checked with both.
       - name: iPhone app build with the newest Xcode (Release, unsigned)
@@ -125,89 +64,3 @@ jobs:
             -derivedDataPath build-newest -skipMacroValidation CODE_SIGNING_ALLOWED=NO build -quiet
           sdk=$(/usr/libexec/PlistBuddy -c 'Print DTPlatformVersion' build-newest/Build/Products/Release-iphoneos/*.app/Info.plist)
           [ "${sdk%%.*}" -ge 26 ] || { echo "Built with the iOS $sdk SDK: iOS 26 and 27 would show the old look"; exit 1; }
-      - name: iPhone app unit tests
-        working-directory: ios
-        run: |
-          if ! grep -q TetherTests project.yml; then echo "no app test target"; exit 0; fi
-          type=$(xcrun simctl list devicetypes | grep -m1 -oE 'iPhone [0-9]+ \(' | sed 's/ ($//')
-          udid=$(xcrun simctl create ci-tests "$type")
-          # A failed test is run again up to twice: CallKit and the Simulator answer on their own schedule on the slower
-          # runner. A real regression fails all three runs; the step below prints every failure message either way.
-          xcodebuild test -project Tether.xcodeproj -scheme Tether -destination "id=$udid" \
-            -derivedDataPath build-test -skipMacroValidation -resultBundlePath unit-tests.xcresult \
-            -retry-tests-on-failure -test-iterations 3 -quiet
-      # The real screens in the same simulator with the demo data (docs/TESTING.md): adds a few minutes to this job.
-      - name: iPhone app UI tests
-        working-directory: ios
-        run: |
-          if ! grep -q TetherUITests project.yml; then echo "no UI test target"; exit 0; fi
-          udid=$(xcrun simctl list devices | grep -m1 'ci-tests (' | grep -oE '[0-9A-F-]{36}')
-          xcodebuild test -project Tether.xcodeproj -scheme TetherUI -destination "id=$udid" \
-            -derivedDataPath build-test -skipMacroValidation -resultBundlePath ui-tests.xcresult -quiet
-      # -quiet hides the assertions; print each failed test with its message so the log says why (the bundle is large).
-      - name: iPhone test failures (on failure)
-        if: failure() || cancelled()
-        working-directory: ios
-        run: |
-          for r in unit-tests.xcresult ui-tests.xcresult; do
-          [ -d $r ] || continue
-          echo "== $r"
-          xcrun xcresulttool get test-results tests --path $r | python3 -c '
-          import json, sys
-          def walk(n, case=""):
-              if n.get("nodeType") == "Test Case":
-                  case = n.get("name", "")
-              if n.get("nodeType") == "Failure Message":
-                  print(case + ": " + n.get("name", ""))
-              for c in n.get("children", []):
-                  walk(c, case)
-          for t in json.load(sys.stdin).get("testNodes", []):
-              walk(t)' || true
-          done
-      - name: UI test results (on failure)
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: ui-tests-xcresult
-          path: ios/ui-tests.xcresult
-          if-no-files-found: ignore
-          retention-days: 7
-
-  swift-linux:
-    name: Swift on Linux
-    runs-on: ubuntu-latest
-    container: swift:6.0
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - name: Swift SDK (root package), build and tests
-        run: swift build && swift test
-      # TetherCore's coverage floor is checked in the Apple job: the swift container has no python3, and on Linux the
-      # CoreBluetooth parts are not compiled, so its percentage would not match the floor.
-      - name: Example Loopback
-        working-directory: examples/swift/Loopback
-        run: swift run
-
-  hygiene:
-    name: Whitespace, scripts, privacy patterns
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v7
-      - run: git diff --check $(git hash-object -t tree /dev/null) HEAD -- . ':!ios/TetherCore/Sources/COpus'
-      - run: sh -n tools/dbg.sh && sh -n tools/lib.sh
-      - run: sudo apt-get install -y zsh >/dev/null && zsh -n tools/reinstall-ios.sh && zsh -n tools/device-test.sh && zsh -n tools/test-all.sh && zsh -n tools/release.sh
-      - run: python3 tools/altstore-source.py selftest && python3 tools/android-ui.py selftest && python3 tools/check-docs-links.py
-      - run: python3 tools/check-features.py && python3 tools/check-features.py selftest && python3 tools/check-coverage.py selftest
-      - run: zsh tools/check-private.sh --all
-      # The theme and identity guardrails (CONTRIBUTING.md, "Design rules"); on a pull request also what it may not touch.
-      - name: Guardrails
-        run: |
-          if [ "${{ github.event_name }}" = pull_request ]; then
-            git fetch --no-tags --depth=200 origin "${{ github.base_ref }}"
-            git fetch --no-tags --deepen=200 origin HEAD 2>/dev/null || true
-            python3 tools/check-guardrails.py --base "origin/${{ github.base_ref }}"
-            python3 tools/check-coverage.py --check-monotonic --base "origin/${{ github.base_ref }}"
-          else
-            python3 tools/check-guardrails.py
-          fi

@@ -7,6 +7,7 @@ import android.os.SystemClock
 import android.util.Log
 import app.tether.TetherApp
 import app.tether.adb.Adb
+import app.tether.data.SmsNoticeListener
 import app.tether.adb.HelperLife
 import app.tether.ui.NoCallAudio
 import app.tether.audio.AudioRestart
@@ -52,6 +53,8 @@ import app.tether.core.Phone as PhoneEntry
 /** Routes everything between the iPhone link, the phone's data, calls and call audio. */
 class Hub(private val app: TetherApp) : ConnectionListener {
     companion object {
+        /** REGISTER: the longest a carrier code (or a menu reply) may take before it is given up. */
+        const val USSD_LIMIT_MS = 40_000L
         const val TAG = "Tether"
         const val PAGE_WEIGHT = 12_000
         /** Before the phone-mic setting: "mute this phone's microphone during bridged calls" (true reads as "mute"). */
@@ -82,6 +85,43 @@ class Hub(private val app: TetherApp) : ConnectionListener {
      *  USSD API answer this way, and menus can be answered ([T.USSD_REPLY]). */
     private val ussdDialer = UssdDialer(app)
     private val ussdBusy = java.util.concurrent.atomic.AtomicBoolean(false)
+    @Volatile private var ussdSince = 0L
+
+    /**
+     * REGISTER: takes the one USSD slot. A code whose answer never came (the dialer or adb stuck) used to keep it
+     * forever, so every later code got "Another code is still waiting" until the app restarted (2026-12-04).
+     */
+    private fun ussdTake(): Boolean {
+        if (ussdBusy.compareAndSet(false, true)) { ussdSince = android.os.SystemClock.elapsedRealtime(); return true }
+        if (android.os.SystemClock.elapsedRealtime() - ussdSince > USSD_LIMIT_MS + 5_000) {
+            LinkLog.add("carrier code: the last one never finished; its slot is freed")
+            ussdSince = android.os.SystemClock.elapsedRealtime(); return true
+        }
+        return false
+    }
+
+    /** Runs a USSD step on its own thread and answers once: with its result, or after [USSD_LIMIT_MS] with an error. */
+    private fun ussdRun(c: Connection, m: Message, work: () -> JSONObject) {
+        val answered = java.util.concurrent.atomic.AtomicBoolean(false)
+        fun answer(r: JSONObject) {
+            if (!answered.compareAndSet(false, true)) return
+            ussdBusy.set(false)
+            ussdMenu = r.optBoolean("session")
+            Log.i(TAG, "ussd -> ok=${r.optBoolean("ok")} session=${r.optBoolean("session")}")
+            c.send(Message(T.USSD_RESULT, r, re = m.id))
+        }
+        Thread({
+            val r = try { work() } catch (t: Throwable) { JSONObject().put("ok", false).put("err", t.message ?: "failed") }
+            answer(r)
+        }, "ussd").start()
+        Thread({
+            Thread.sleep(USSD_LIMIT_MS)
+            if (!answered.get()) {
+                LinkLog.add("carrier code: no answer in ${USSD_LIMIT_MS / 1000} s")
+                answer(JSONObject().put("ok", false).put("err", "No answer from the carrier"))
+            }
+        }, "ussd-limit").apply { isDaemon = true }.start()
+    }
     /** One run of [sendDueScheduled] at a time (the alarm and a client's request may come together). */
     private val scheduleLock = Any()
     /** The last answer left a carrier menu open on this phone's screen (`session`): only then a reply or cancel touches it. */
@@ -181,7 +221,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         if (app.prefs.getBoolean("airplane_by_tether", false)) bg { airplaneFailSafe(true) }
         // Call events go out from the Telecom callback itself, ahead of anything queued (ring latency).
         CallRegistry.addListener { info -> onCall(info) }
-        app.sms.observe { s -> if (forwardable(s)) targets(real = !TestGuards.isTestNumber(s.addr)).forEach { it.send(Message(T.SMS_NEW, JSONObject().put("item", s.json()))); if (!app.lists.isMuted(s.thread)) wake(it) } }
+        app.sms.observe { s -> pushNewSms(s) }
         // Start from the newest row now, so the first call logged after a restart is pushed live too.
         bg { if (lastCallId < 0) lastCallId = app.callLog.since(0, 1).lastOrNull()?.id ?: 0 }
         app.callLog.observe { bg { pushRecentCalls() } }
@@ -379,6 +419,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
                     }
                     Log.i(TAG, "sms.read thread=$thread upTo=$upTo -> $n row(s)")
                     targets().filter { it !== c }.forEach { it.send(Message(T.SMS_READ, JSONObject().put("thread", thread).put("upTo", upTo))) }
+                    if (!dry(c)) bg { clearSmsNotices(app.sms.addressesIn(thread)) }
                 }
             }
             T.SMS_DELETE -> bg { deleteSms(c, m) }
@@ -393,11 +434,19 @@ class Hub(private val app: TetherApp) : ConnectionListener {
                 Log.i(TAG, "contact.star $id=$on -> $n")
                 c.send(Message(T.CONTACT_RESULT, JSONObject().put("ok", n >= 0).put("id", id).apply { if (n < 0) put("err", "Android refused the change") }, re = m.id))
             }
-            T.CALL_ANSWER -> { audio.claim(c); CallRegistry.answer(m.b.optString("cid")) }
+            // REGISTER: the call is answered first; the audio claim never holds the answer up (it waited for the audio lock
+            // while the helper could not start, and the caller hung up before the answer was made).
+            T.CALL_ANSWER -> {
+                val cid = m.b.optString("cid")
+                audio.preclaim(c)
+                val r = CallRegistry.answer(cid)
+                LinkLog.add("answer from ${c.name}: $r")
+                audio.claim(c)
+            }
             // "Move the call here": call audio switches to this client.
             T.CALL_TAKE -> audio.claim(c)
-            T.CALL_REJECT -> CallRegistry.reject(m.b.optString("cid"))
-            T.CALL_END -> CallRegistry.end(m.b.optString("cid"))
+            T.CALL_REJECT -> { val ok = CallRegistry.reject(m.b.optString("cid")); LinkLog.add("decline from ${c.name}${if (ok) "" else ": no such call"}") }
+            T.CALL_END -> { val ok = CallRegistry.end(m.b.optString("cid")); LinkLog.add("hang-up from ${c.name}${if (ok) "" else ": no such call"}") }
             T.CALL_HOLD -> CallRegistry.hold(m.b.optString("cid"), m.b.optBoolean("on"))
             T.CALL_MUTE -> if (c === audio.target) audio.uplinkMuted = m.b.optBoolean("on")
             T.CALL_DTMF -> m.b.optString("d").firstOrNull()?.let { CallRegistry.dtmf(m.b.optString("cid"), it) }
@@ -439,12 +488,12 @@ class Hub(private val app: TetherApp) : ConnectionListener {
             }
             T.USSD_SEND -> {
                 val code = m.b.optString("code"); val sub = if (m.b.has("sub")) m.b.optInt("sub") else null
-                if (dry(c) || !UssdCode.valid(code) || !ussdBusy.compareAndSet(false, true)) {
+                if (dry(c) || !UssdCode.valid(code) || !ussdTake()) {
                     // Test clients and invalid codes never reach the network.
                     val err = if (!UssdCode.valid(code)) "Not a carrier code (like *123#)" else if (dry(c)) "dry run: not sent" else "Another code is still waiting for its answer"
                     c.send(Message(T.USSD_RESULT, JSONObject().put("ok", false).put("err", err), re = m.id))
-                } else Thread({
-                    val r = try {
+                } else ussdRun(c, m) {
+                    run {
                         // Android's background USSD API (no screen; works while the phone is locked), unless this SIM's
                         // carrier refused it UssdRoute.REFUSALS times in a row: then dialed as the phone's own dialer runs
                         // it, the answer read from its dialog through Tether's adb. Never both for one code: a code sent
@@ -452,7 +501,10 @@ class Hub(private val app: TetherApp) : ConnectionListener {
                         val key = UssdRoute.key(sub)
                         val refused = app.prefs.getInt(key, 0)
                         val adb = app.prefs.getBoolean("adb_paired", false)
-                        if (UssdRoute.dial(refused, adb) && ussdDialer.available()) ussdDialer.dial(code, sub)
+                        if (UssdRoute.dial(refused, adb) && ussdDialer.available()) ussdDialer.dial(code, sub).also { res ->
+                            // REGISTER: dialing did not work either: the next code tries Android's API again.
+                            if (!res.optBoolean("ok")) app.prefs.edit().putInt(key, 0).apply()
+                        }
                         else ussd.send(code, sub).also { res ->
                             val n = UssdRoute.after(refused, res)
                             if (n != refused) app.prefs.edit().putInt(key, n).apply()
@@ -462,25 +514,17 @@ class Hub(private val app: TetherApp) : ConnectionListener {
                                     if (UssdRoute.dial(n, adb)) ": codes on this SIM are dialed from now on" else "")
                             }
                         }
-                    } finally { ussdBusy.set(false) }
-                    ussdMenu = r.optBoolean("session")
-                    Log.i(TAG, "ussd -> ok=${r.optBoolean("ok")} session=${r.optBoolean("session")}")
-                    c.send(Message(T.USSD_RESULT, r, re = m.id))
-                }, "ussd").start()
+                    }
+                }
             }
             // Only into a menu the last answer left open (`session`): the screen is not read or touched otherwise.
             T.USSD_REPLY -> {
                 val text = m.b.optString("text")
-                if (dry(c) || !ussdMenu || !ussdBusy.compareAndSet(false, true)) {
+                if (dry(c) || !ussdMenu || !ussdTake()) {
                     val err = if (dry(c)) "dry run: not sent" else if (!ussdMenu) "No carrier menu is open (it may have timed out)"
                         else "Another code is still waiting for its answer"
                     c.send(Message(T.USSD_RESULT, JSONObject().put("ok", false).put("err", err), re = m.id))
-                } else Thread({
-                    val r = try { ussdDialer.reply(text) } finally { ussdBusy.set(false) }
-                    ussdMenu = r.optBoolean("session")
-                    Log.i(TAG, "ussd reply -> ok=${r.optBoolean("ok")} session=${r.optBoolean("session")}")
-                    c.send(Message(T.USSD_RESULT, r, re = m.id))
-                }, "ussd").start()
+                } else ussdRun(c, m) { ussdDialer.reply(text) }
             }
             T.USSD_CANCEL -> if (!dry(c) && ussdMenu) { ussdMenu = false; bg { ussdDialer.cancel() } }
             T.PHONE_FIND -> bg {
@@ -589,7 +633,17 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         broadcast(Message(T.CALLS_BATCH, JSONObject().put("items", JSONArray(news.map { it.json() })).put("more", false)))
     }
 
-    fun pollSms() = app.sms.poll { s -> if (forwardable(s)) broadcast(Message(T.SMS_NEW, JSONObject().put("item", s.json()))) }
+    /** REGISTER: one path for every new text, so the iPhone is always woken (it was not when SmsReceiver found it first). */
+    private fun pushNewSms(s: app.tether.core.Sms) {
+        if (!forwardable(s)) return
+        targets(real = !TestGuards.isTestNumber(s.addr)).forEach {
+            it.send(Message(T.SMS_NEW, JSONObject().put("item", s.json())))
+            if (!app.lists.isMuted(s.thread)) wake(it)
+        }
+    }
+
+    /** Returns how many new texts were pushed. */
+    fun pollSms(): Int { var n = 0; app.sms.poll { s -> n++; pushNewSms(s) }; return n }
 
     /** A text from a blocked sender is not forwarded live (nor notified); it stays in the Android phone's history. */
     private fun forwardable(s: app.tether.core.Sms) = s.box != 1 || !app.lists.isBlocked(s.addr)
@@ -668,7 +722,8 @@ class Hub(private val app: TetherApp) : ConnectionListener {
                 bg { sendScheduled(null, null, null) }
             }
         }
-        if (results.isNotEmpty()) pollSms()
+        // REGISTER: off the main thread (this runs there): the poll queries the SMS provider and sends to the clients.
+        if (results.isNotEmpty()) bg { pollSms() }
     }
 
     // ------------------------------------------------------------------ airplane mode fail-safe
@@ -737,13 +792,43 @@ class Hub(private val app: TetherApp) : ConnectionListener {
 
     // ------------------------------------------------------------------ delete, block, mute
 
+    /**
+     * REGISTER: read or deleted on the iPhone → the default SMS app's notification for it goes too (and all of its
+     * notifications when nothing is left unread). The listener is granted through adb the first time it is needed.
+     */
+    @Volatile private var noticeGrantTried = false
+
+    private fun clearSmsNotices(numbers: List<String>) {
+        if (numbers.isEmpty()) return
+        runCatching {
+            val names = numbers.mapNotNull { runCatching { app.contacts.nameFor(it) }.getOrNull() }
+            val noneUnread = app.sms.unreadIds(1)?.isEmpty() == true
+            val n = SmsNoticeListener.clear(app, numbers, names, all = noneUnread)
+            if (n < 0 && !noticeGrantTried) {
+                noticeGrantTried = true
+                // On its own thread: adb may take a while to answer, and nothing else should wait for it.
+                Thread({
+                    Log.i(TAG, "sms notices: listener off, granting: ${runCatching { Adb.allowNotices(app) }.getOrNull()?.trim()}")
+                    runCatching { android.service.notification.NotificationListenerService.requestRebind(SmsNoticeListener.component(app)) }
+                }, "sms-notices-grant").apply { isDaemon = true }.start()
+            } else if (n >= 0) Log.i(TAG, "sms notices: cleared $n")
+        }.onFailure { Log.w(TAG, "sms notices: ${it.message}") }
+    }
+
     private fun longs(a: JSONArray?): List<Long> = a?.let { (0 until it.length()).map { i -> it.getLong(i) } } ?: emptyList()
 
     /** Deletes messages or a whole conversation; every client (the asking one included) gets sms.deleted. */
     private fun deleteSms(c: Connection, m: Message) {
+        val ids = longs(m.b.optJSONArray("ids")); val thread = if (m.b.has("thread")) m.b.getLong("thread") else null
+        // REGISTER: the numbers, before the rows are gone (their notification is cleared afterwards).
+        val numbers = if (dry(c)) emptyList() else runCatching {
+            if (thread != null) app.sms.addressesIn(thread)
+            else ids.take(200).takeIf { it.isNotEmpty() }?.let { l -> app.sms.query("_id IN (${l.joinToString(",")})", null, "_id DESC", 200).map { it.addr }.distinct() } ?: emptyList()
+        }.getOrDefault(emptyList())
         val body = applySmsDelete(longs(m.b.optJSONArray("ids")), if (m.b.has("thread")) m.b.getLong("thread") else null, dry(c))
         c.send(Message(T.SMS_DELETED, body, re = m.id))
         if (body.optBoolean("ok")) targets().filter { it !== c }.forEach { it.send(Message(T.SMS_DELETED, body)) }
+        if (body.optBoolean("ok") && numbers.isNotEmpty()) bg { clearSmsNotices(numbers) }
     }
 
     /** The deletion itself (also used by the adb test hook); returns the sms.deleted body. */
@@ -1460,9 +1545,21 @@ class Hub(private val app: TetherApp) : ConnectionListener {
 
         /** A client answered, dialed or asked to move the call to itself. */
         fun claim(c: Connection) {
-            c.lastAction = SystemClock.elapsedRealtime()
-            lock.lock(); try { owner = c; claimedKey = keyOf(c); claimedAt = c.lastAction } finally { lock.unlock() }
+            preclaim(c)
+            // REGISTER: never wait long for the audio lock on the message thread; audio control takes the claim then.
+            if (lock.tryLock(300, TimeUnit.MILLISECONDS)) {
+                try { owner = c; claimedKey = keyOf(c); claimedAt = c.lastAction } finally { lock.unlock() }
+            } else {
+                Log.w(TAG, "audio lock busy: the claim by ${c.name} goes through audio control")
+                audioCtl.execute { lock.lock(); try { owner = c } finally { lock.unlock() } }
+            }
             audioCtl.execute { reconcile() }
+        }
+
+        /** The claim's key and time without the lock (both volatile): the owner pick already follows it. */
+        fun preclaim(c: Connection) {
+            c.lastAction = SystemClock.elapsedRealtime()
+            claimedKey = keyOf(c); claimedAt = c.lastAction
         }
 
         /**

@@ -42,8 +42,12 @@ class CallActivity : Activity() {
     private var started = false
     private val tick = Runnable { refresh() }
 
+    // REGISTER: the app's own language and look (UiPrefs), right to left in Persian.
+    override fun attachBaseContext(base: android.content.Context) { super.attachBaseContext(UiPrefs.wrap(base)) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.decorView.layoutDirection = if (UiPrefs.isFa(this)) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
         // The manifest's showWhenLocked / turnScreenOn exist from Android 8.1; on 8.0 the window flags do the same.
         @Suppress("DEPRECATION")
         if (android.os.Build.VERSION.SDK_INT < 27) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
@@ -52,8 +56,18 @@ class CallActivity : Activity() {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setBackgroundColor(getColor(R.color.background))
             setPadding(dp(16), dp(24), dp(16), dp(24))
         }
-        title = TextView(this).apply { textSize = 30f; setTextColor(getColor(R.color.text)); gravity = Gravity.CENTER }
-        state = TextView(this).apply { textSize = 16f; setTextColor(getColor(R.color.muted)); gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(8)) }
+        // REGISTER: a round avatar above the name, as on the iPhone.
+        root.addView(android.widget.ImageView(this).apply {
+            setImageResource(R.drawable.ic_person); setColorFilter(getColor(R.color.on_accent))
+            setPadding(dp(20), dp(20), dp(20), dp(20))
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(getColor(R.color.tile_gray)) }
+            layoutParams = LinearLayout.LayoutParams(dp(88), dp(88)).apply { bottomMargin = dp(16) }
+        })
+        title = TextView(this).apply {
+            textSize = 27f; setTextColor(getColor(R.color.text)); gravity = Gravity.CENTER; maxLines = 2
+            textDirection = View.TEXT_DIRECTION_FIRST_STRONG_LTR; ellipsize = android.text.TextUtils.TruncateAt.END
+        }
+        state = TextView(this).apply { textSize = 15f; setTextColor(getColor(R.color.muted)); gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(8)) }
         second = TextView(this).apply { textSize = 14f; setTextColor(getColor(R.color.muted)); gravity = Gravity.CENTER; setPadding(0, 0, 0, dp(8)) }
         digits = TextView(this).apply {
             textSize = 22f; setTextColor(getColor(R.color.text)); gravity = Gravity.CENTER; textDirection = View.TEXT_DIRECTION_LTR
@@ -241,8 +255,10 @@ class CallActivity : Activity() {
 
     /** A main action: a coloured circle (Answer, Decline, End). */
     private fun round(t: String, colorId: Int, size: Int = 96, onClick: () -> Unit) = Button(this).apply {
-        text = t; isAllCaps = false; textSize = if (size < 90) 13f else 15f; setTextColor(getColor(R.color.text))
-        background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(getColor(colorId)) }
+        text = t; isAllCaps = false; textSize = if (size < 90) 13f else 14f; setTextColor(getColor(R.color.on_accent))
+        setTypeface(typeface, android.graphics.Typeface.BOLD)
+        val fill = when (colorId) { R.color.ok -> R.color.call_green; R.color.bad -> R.color.call_red; else -> colorId }
+        background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(getColor(fill)) }
         layoutParams = LinearLayout.LayoutParams(dp(size), dp(size)).apply { marginStart = dp(10); marginEnd = dp(10) }
         setPadding(dp(6), 0, dp(6), 0)
         setOnClickListener { onClick(); shape = ""; soon() }
@@ -251,8 +267,8 @@ class CallActivity : Activity() {
     /** A call control: a dark grey circle, teal while it is on (Mute, Speaker, Hold). */
     private fun toggle(t: String, on: Boolean, enabled: Boolean = true, onClick: () -> Unit) = Button(this).apply {
         text = t; isAllCaps = false; textSize = 13f; isEnabled = enabled
-        setTextColor(getColor(if (on) R.color.background else if (enabled) R.color.text else R.color.muted))
-        background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(getColor(if (on) R.color.accent else R.color.surface)) }
+        setTextColor(getColor(if (on) R.color.on_accent else if (enabled) R.color.text else R.color.muted))
+        background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(getColor(if (on) R.color.accent else R.color.fill)) }
         layoutParams = LinearLayout.LayoutParams(dp(76), dp(76)).apply { marginStart = dp(10); marginEnd = dp(10) }
         setPadding(dp(4), 0, dp(4), 0)
         setOnClickListener { onClick(); shape = ""; soon() }
@@ -261,7 +277,7 @@ class CallActivity : Activity() {
     /** A keypad key: plays the tone; the buttons stay as they are. */
     private fun key(t: String, onClick: () -> Unit) = Button(this).apply {
         text = t; isAllCaps = false; textSize = 24f; setTextColor(getColor(R.color.text))
-        background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(getColor(R.color.surface)) }
+        background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(getColor(R.color.fill)) }
         layoutParams = LinearLayout.LayoutParams(dp(68), dp(68)).apply { marginStart = dp(12); marginEnd = dp(12) }
         setOnClickListener { onClick() }
     }
