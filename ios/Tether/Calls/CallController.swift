@@ -151,6 +151,8 @@ final class CallController: NSObject {
     private var endedHere = Set<UUID>()
     /// Android phone call ids hung up here: late updates for them must not bring the call back (TetherCore, tested).
     private var hungUp = HangUpGuard()
+    /// Calls answered here: asked again while the Android phone still reports them ringing (a lost call.answer).
+    private var answers = AnswerGuard()
 
     /// Screen off at the ear, like a native call: proximity monitoring while a call is up and its audio is on the
     /// earpiece (not on speaker, headphones or AirPods). CallKit does this for its own screen only.
@@ -344,6 +346,11 @@ final class CallController: NSObject {
             // Still not ended on the Android phone 2 s after we hung up: ask again.
             model.send(c.state == "ringing" ? MsgType.callReject : MsgType.callEnd, CallRef(cid: c.cid))
             return
+        }
+        if answers.shouldResend(cid: c.cid, stillRinging: c.state == "ringing" && !c.isElsewhere && !c.isEnded) {
+            // Answered here more than 2 s ago and still ringing there: the answer may have been lost on the link.
+            LinkJournal.shared.add("call \(c.cid) still ringing after the answer: answering again")
+            model.send(MsgType.callAnswer, CallRef(cid: c.cid))
         }
         let prev = lastState[c.cid]
         lastState[c.cid] = c.isEnded ? nil : c.state
@@ -630,7 +637,7 @@ final class CallController: NSObject {
         for (_, uuid) in uuids { reportEnded(uuid, .failed) }
         uuids.removeAll(); cids.removeAll(); lastState.removeAll(); info.removeAll(); remote.removeAll()
         if let p = pendingOutgoing { reportEnded(p, .failed); pendingOutgoing = nil }
-        hungUp.reset(); endedHere.removeAll(); answeredHere.removeAll(); startPerformed.removeAll(); mirrored.removeAll()
+        hungUp.reset(); answers.reset(); endedHere.removeAll(); answeredHere.removeAll(); startPerformed.removeAll(); mirrored.removeAll()
         answerChecks.values.forEach { $0.cancel() }; answerChecks.removeAll(); answeredInApp.removeAll()
         ringWatch.values.forEach { $0.cancel() }; ringWatch.removeAll()
         reportedConnecting.removeAll(); reportedConnected.removeAll(); cancelledDialAt = nil; speakerWanted = false
@@ -782,7 +789,7 @@ extension CallController: CXProviderDelegate {
             self.answerChecks.values.forEach { $0.cancel() }; self.answerChecks.removeAll(); self.answeredInApp.removeAll()
             self.ringWatch.values.forEach { $0.cancel() }; self.ringWatch.removeAll()
             self.reportedConnecting.removeAll(); self.reportedConnected.removeAll(); self.startPerformed.removeAll()
-            self.remote.removeAll(); self.hungUp.reset(); self.endedHere.removeAll()
+            self.remote.removeAll(); self.hungUp.reset(); self.answers.reset(); self.endedHere.removeAll()
             self.audioSessionActive = false; self.speakerWanted = false
             self.model.callScreen = nil
             self.model.audio.stop()
@@ -873,6 +880,7 @@ extension CallController {
             LinkJournal.shared.add("answer from this iPhone (\(cid)) on \(fromApp ? "REGISTER's call screen" : "the iPhone's call screen")")
             model.send(MsgType.callAnswer, CallRef(cid: cid))
             checkAnswered(uuid, cid, attempt: 1)
+            answers.answered(cid)
         } else if cids[uuid] == nil {
             LinkJournal.shared.add("answer from this iPhone with no call id (\(fromApp ? "REGISTER's call screen" : "the iPhone's call screen"))")
         }
@@ -893,6 +901,7 @@ extension CallController {
             let ringing = lastState[cid] == "ringing"
             model.send(ringing ? MsgType.callReject : MsgType.callEnd, CallRef(cid: cid))
             hungUp.hungUp(cid)
+            answers.forget(cid)
             uuids[cid] = nil
             cids[uuid] = nil
             lastState[cid] = nil
