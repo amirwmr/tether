@@ -223,6 +223,37 @@ final class AppModel {
         }.sorted { $0.last.date > $1.last.date }
     }
 
+    var pinnedConversations: [Conversation] {
+        let byID = Dictionary(conversations.map { ($0.thread, $0) }, uniquingKeysWith: { first, _ in first })
+        return (data.pinnedThreads ?? []).compactMap { byID[$0] }
+    }
+
+    func setPinned(_ thread: Int64, _ pinned: Bool) {
+        var ids = data.pinnedThreads ?? []
+        if pinned {
+            guard !ids.contains(thread), conversations.contains(where: { $0.thread == thread }) else { return }
+            // Discard unavailable threads only when a new pin needs their slot.
+            if ids.count >= 9 {
+                let available = Set(conversations.map(\.thread))
+                ids.removeAll { !available.contains($0) }
+            }
+            guard ids.count < 9 else { return }
+            ids.append(thread)
+        } else { ids.removeAll { $0 == thread } }
+        data.pinnedThreads = ids
+        persist()
+    }
+
+    func setPinnedOrder(_ ids: [Int64]) {
+        let current = pinnedConversations.map(\.thread)
+        guard ids.count == current.count, Set(ids) == Set(current) else { return }
+        // Keep pins temporarily absent during sync in their previous slots.
+        var ordered = ids.makeIterator()
+        let visible = Set(ids)
+        data.pinnedThreads = (data.pinnedThreads ?? []).map { visible.contains($0) ? (ordered.next() ?? $0) : $0 }
+        persist()
+    }
+
     var unreadTotal: Int { conversations.reduce(0) { $0 + $1.unread } }
 
     func messages(thread: Int64) -> [Sms] {
@@ -337,7 +368,11 @@ final class AppModel {
         let gone = Set(ids)
         data.sms.removeAll { gone.contains($0.id) || (thread != nil && $0.thread == thread) }
         smsIndex = [:]
-        if let thread { data.readUpTo[thread] = nil; Notifications.shared.clearSms(thread: thread) }
+        if let thread {
+            data.readUpTo[thread] = nil
+            data.pinnedThreads?.removeAll { $0 == thread }
+            Notifications.shared.clearSms(thread: thread)
+        }
         if !ids.isEmpty { Notifications.shared.clearSms(ids: ids) }
         persist()
         Notifications.shared.updateBadge(unreadTotal + missedCount)
@@ -1023,7 +1058,14 @@ final class AppModel {
                 arr.removeAll { p in
                     guard p.id < 0, let real = outgoing.first(where: { $0.date >= p.date - 120_000 && PhoneNumber.matchKey($0.addr) == PhoneNumber.matchKey(p.addr) && $0.body == p.body }) else { return false }
                     // A new conversation's first text: its screen follows the real conversation (it went blank).
-                    if p.thread != real.thread, openThread == p.thread { Router.shared.openThread = real.thread }
+                    if p.thread != real.thread {
+                        if openThread == p.thread { Router.shared.openThread = real.thread }
+                        if var pins = data.pinnedThreads, let index = pins.firstIndex(of: p.thread) {
+                            if pins.contains(real.thread) { pins.remove(at: index) }
+                            else { pins[index] = real.thread }
+                            data.pinnedThreads = pins
+                        }
+                    }
                     return true
                 }
                 smsIndex = [:]

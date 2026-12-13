@@ -68,6 +68,11 @@ struct MessagesView: View {
     }
 
     @ViewBuilder private func conversationMenu(_ c: Conversation) -> some View {
+        Button { model.setPinned(c.thread, !model.pinnedConversations.contains { $0.thread == c.thread }) } label: {
+            let pinned = model.pinnedConversations.contains { $0.thread == c.thread }
+            Label(pinned ? "Unpin" : "Pin", systemImage: pinned ? "pin.slash" : "pin")
+        }
+        .disabled(!model.pinnedConversations.contains { $0.thread == c.thread } && model.pinnedConversations.count >= 9)
         muteButton(c)
         if model.isBlocked(c.address) {
             Button { model.setBlocked(c.address, false) } label: { Label("Unblock", systemImage: "hand.raised.slash") }
@@ -97,6 +102,15 @@ struct MessagesView: View {
                         .accessibilityIdentifier("searchHit.\(m.id)")
                     }
                 } else {
+                    if !selecting {
+                        let pins = model.pinnedConversations.filter { !unreadOnly || $0.unread > 0 }
+                        if !pins.isEmpty {
+                            PinnedConversationsGrid(conversations: pins, open: { path = [$0] },
+                                                    delete: { deleting = $0 }, block: { blocking = $0 })
+                                .listRowInsets(EdgeInsets(top: 14, leading: 12, bottom: 18, trailing: 12))
+                                .listRowSeparator(.hidden)
+                        }
+                    }
                     // Many unread texts (an SMS app's backlog): Read All in plain sight, not only in the Edit menu.
                     if !selecting && model.unreadTotal > 0 {
                         HStack {
@@ -110,10 +124,14 @@ struct MessagesView: View {
                                 .accessibilityIdentifier("messages.readAllRow")
                         }
                     }
-                    ForEach(visibleConversations) { c in
+                    ForEach(selecting ? visibleConversations : visibleConversations.filter { c in
+                        !model.pinnedConversations.contains { $0.thread == c.thread }
+                    }) { c in
                         NavigationLink(value: c.thread) { ConversationRow(conversation: c) }
                             .accessibilityIdentifier("conversation.\(c.thread)")
-                            .swipeActions(edge: .leading) {
+                            .swipeActions(edge: .leading, allowsFullSwipe: false) {
+                                Button { model.setPinned(c.thread, true) } label: { Label("Pin", systemImage: "pin.fill") }
+                                    .tint(Color("AccentColor")).disabled(model.pinnedConversations.count >= 9)
                                 if c.unread > 0 {
                                     Button { model.markRead(threads: [c.thread]) } label: { Label("Read", systemImage: "envelope.open") }
                                         .tint(.blue)

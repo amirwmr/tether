@@ -81,6 +81,8 @@ struct Snapshot: Codable {
     var outbox: [OutboxItem]?
     /// Newest call-log id seen in Recents (missed-call badge).
     var recentsSeenUpTo: Int64?
+    /// Conversation pins are local to this iPhone.
+    var pinnedThreads: [Int64]?
 }
 
 struct OutboxItem: Codable { var to: String; var body: String; var sub: Int?; var placeholder: Int64 }

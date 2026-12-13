@@ -48,7 +48,7 @@ final class SnapshotStoreTests: XCTestCase {
     func testOldFileWithoutOptionalFields() throws {
         let old = #"{"sms":[],"contacts":[],"recents":[],"contactsVersion":"","readUpTo":[],"drafts":{},"threadSim":{}}"#
         let s = try JSONDecoder().decode(Snapshot.self, from: Data(old.utf8))
-        XCTAssertNil(s.lists); XCTAssertNil(s.smsSyncedUpTo); XCTAssertNil(s.outbox); XCTAssertNil(s.recentsSeenUpTo); XCTAssertNil(s.lastStatus); XCTAssertNil(s.textSim)
+        XCTAssertNil(s.pinnedThreads); XCTAssertNil(s.lists); XCTAssertNil(s.smsSyncedUpTo); XCTAssertNil(s.outbox); XCTAssertNil(s.recentsSeenUpTo); XCTAssertNil(s.lastStatus); XCTAssertNil(s.textSim)
     }
 
     /// A file from a newer build (unknown keys) still opens in an older one.
@@ -76,7 +76,7 @@ final class SnapshotStoreTests: XCTestCase {
     func testFullSnapshotSaveAndLoad() throws {
         XCTAssertEqual(Mirror(reflecting: Snapshot()).children.compactMap(\.label).sorted(),
                        ["contacts", "contactsVersion", "drafts", "firstCallChecks", "lastStatus", "lists", "outbox", "readUpTo",
-                        "recents", "recentsSeenUpTo", "sms", "smsSyncedUpTo", "textSim", "threadSim"], "a new saved field: add it to this test")
+                        "pinnedThreads", "recents", "recentsSeenUpTo", "sms", "smsSyncedUpTo", "textSim", "threadSim"], "a new saved field: add it to this test")
         var s = Snapshot()
         s.sms = [sms(5, thread: 1, read: true, date: 1_763_800_000_000, body: "Hi *there* 123456", sub: 3),
                  sms(6, thread: 2, incoming: false, read: true, date: 1_763_800_060_000, body: "سلام", sub: nil),
@@ -100,6 +100,7 @@ final class SnapshotStoreTests: XCTestCase {
         s.lists = BlockLists(blocked: ["+10000000009"], muted: [2], system: true)
         s.smsSyncedUpTo = 6
         s.outbox = [OutboxItem(to: "+10000000004", body: "sending", sub: 2, placeholder: -1_763_800_120_000)]
+        s.pinnedThreads = [2, 1]
         s.recentsSeenUpTo = 201
 
         let url = tempDir().appendingPathComponent("tether-data.json")
@@ -120,6 +121,7 @@ final class SnapshotStoreTests: XCTestCase {
         XCTAssertEqual(b.outbox?.count, 1)
         XCTAssertEqual(b.outbox?.first?.to, "+10000000004"); XCTAssertEqual(b.outbox?.first?.body, "sending")
         XCTAssertEqual(b.outbox?.first?.sub, 2); XCTAssertEqual(b.outbox?.first?.placeholder, -1_763_800_120_000)
+        XCTAssertEqual(b.pinnedThreads, [2, 1])
         XCTAssertEqual(b.recentsSeenUpTo, 201)
     }
 

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### iPhone
+
+- Pin conversations in Messages. Pins are local to the iPhone; the Android client retains its existing conversation list.
+
 ## 1.3.8 — 2026-12-09
 
 ### iPhone

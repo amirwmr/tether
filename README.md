@@ -80,7 +80,7 @@ other clients and tools on the same link.
   the default calling app for `tel:` links. Numbers are grouped like phones show them, on the keypad as you type.
 - **Messages** (SMS): every conversation, live new texts, send from either SIM, read state shared with the Android
   phone, delete, mute, block, one-time codes with a Copy button, links and phone numbers recognised. On the iPhone:
-  select several conversations to delete or read them, Read All and an Unread filter; select part of a text, forward
+  pin conversations, select several conversations to delete or read them, Read All and an Unread filter; select part of a text, forward
   messages, or select several to delete or copy; reaction texts show as reactions, and you can send them (as SMS,
   with a confirmation).
   Long texts are confirmed sent only after every SMS part reports success.

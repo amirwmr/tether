@@ -85,7 +85,7 @@ there is no way to put Tether in the button list of the Contacts app or to make 
   confirmation shows that it is sent as a text and about how many SMS it takes (the quotes make it UCS-2, so long or
   Persian messages take several). The other side sees that text, unless their messaging app shows it as a reaction.
   Deleting a message also deletes the reaction texts shown on it.
-- Search finds names, numbers and message text.
+- Search finds names, numbers and message text. On iPhone, touch and hold a conversation to pin or unpin it.
 
 ## Contacts and Recents
 
