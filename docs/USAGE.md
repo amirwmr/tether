@@ -87,6 +87,8 @@ there is no way to put Tether in the button list of the Contacts app or to make 
   Deleting a message also deletes the reaction texts shown on it.
 - Search finds names, numbers and message text.
 
+The iPhone can optionally show the Android phone’s status in a Live Activity. Turn on **Device Status in Dynamic Island** in Link. It appears on the Lock Screen and, where supported, in the Dynamic Island; iOS may suspend updates and mark the status out of date. It requires iOS 16.2 or later.
+
 ## Contacts and Recents
 
 - Contacts: search (any notation of a number, Persian digits too), edit, add, delete numbers, favourites at the

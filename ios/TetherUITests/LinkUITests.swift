@@ -4,6 +4,16 @@ import XCTest
 /// block list, the Link log, the problem report, pairing (scanner, manual code) and unpairing.
 final class LinkUITests: TetherUITestCase {
 
+    func testDeviceStatusToggle() {
+        launch()
+        openTab("Link")
+        let toggle = scrollTo(app.switches["Device Status in Dynamic Island"])
+        let before = toggle.value as? String
+        toggle.tap()
+        XCTAssertNotEqual(toggle.value as? String, before)
+        toggle.tap()
+    }
+
     func testLinkedSectionsRender() {
         launch()
         openTab("Link")

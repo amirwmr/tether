@@ -88,7 +88,7 @@ other clients and tools on the same link.
   missed-call badge. Previously synced texts, recents and contacts stay visible if the SIM phone temporarily
   cannot read them.
 - **Notifications** for texts and missed calls, with quick reply.
-- **Link tab**: battery and signal of each SIM, and remote switches for mobile data, the data SIM, Wi-Fi hotspot,
+- **Link tab**: optional iPhone Live Activity for device status (iOS 16.2+); battery and signal of each SIM, and remote switches for mobile data, the data SIM, Wi-Fi hotspot,
   Bluetooth tethering, airplane mode, network mode, and "Share VPN" (use the Android phone's VPN from the iPhone).
 - **Phone tools**: carrier codes such as a balance check (USSD) on either SIM, "Find phone" (the Android phone rings
   loudly) and its ringer mode.

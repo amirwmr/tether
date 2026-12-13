@@ -69,6 +69,7 @@ final class Router {
     /// tel: / telprompt: (as the default calling app), tether:// call links and tether://pair links. Any web page
     /// can open these, so they never dial or pair by themselves: the owner confirms.
     func open(url: URL) {
+        if url.scheme == "tether", url.host == "status" { tab = .link; return }
         if PairingCode.isPairLink(url.absoluteString) {
             tab = .link
             // Never log the link: it holds the pairing token.
@@ -143,6 +144,7 @@ struct TetherApp: App {
                 AppModel.shared.appActive = p == .active
                 if p == .active {
                     let m = AppModel.shared
+                    if #available(iOS 16.2, *) { DeviceStatusActivity.shared.sync(status: m.liveStatus, connected: m.linkState.isConnected, foreground: true) }
                     m.calls.checkCallKit()
                     m.requestSync()
                     Microphone.askIfNeeded(paired: m.isPaired, foreground: true)

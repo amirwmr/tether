@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### iPhone
+
+- Optionally show the Android phone’s status in a Live Activity on the Lock Screen and Dynamic Island. This
+  presentation is specific to iOS and does not change the Android client.
+
 ## 1.3.8 — 2026-12-09
 
 ### iPhone

@@ -27,7 +27,10 @@ targets:
     platform: iOS
     sources:
       - path: Tether
+      - path: DeviceStatusShared
     dependencies:
+      - target: DeviceStatusWidget
+        embed: true
       - package: TetherCore
         product: TetherCore
       - package: Perception
@@ -50,6 +53,22 @@ targets:
         TETHER_ENTITLEMENTS: ""
         TETHER_COMM_NOTIFICATIONS: "NO"
         CODE_SIGN_ENTITLEMENTS: $(TETHER_ENTITLEMENTS)
+  DeviceStatusWidget:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "16.2"
+    sources:
+      - path: DeviceStatusWidget
+      - path: DeviceStatusShared
+    configFiles:
+      Debug: Config/Tether.xcconfig
+      Release: Config/Tether.xcconfig
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(TETHER_BUNDLE_ID).DeviceStatusWidget
+        INFOPLIST_FILE: DeviceStatusWidget/Info.plist
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
   TetherTests:
     type: bundle.unit-test
     platform: iOS
