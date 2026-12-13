@@ -593,7 +593,23 @@ final class AppModel {
         send(MsgType.contactStar, ContactStar(id: id, on: on), expectReply: true)
     }
 
-    var favourites: [Contact] { data.contacts.filter(\.starred) }
+    var favourites: [Contact] {
+        let starred = data.contacts.filter(\.starred)
+        let ranks = Dictionary((data.favouriteOrder ?? []).enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+        return starred.enumerated().sorted {
+            let a = ranks[$0.element.id] ?? Int.max
+            let b = ranks[$1.element.id] ?? Int.max
+            return a == b ? $0.offset < $1.offset : a < b
+        }.map(\.element)
+    }
+
+    /// Store only the currently starred contacts; newly synced favourites append in their original order.
+    func setFavouriteOrder(_ ids: [Int64]) {
+        let current = favourites.map(\.id)
+        guard ids.count == current.count, Set(ids) == Set(current) else { return }
+        data.favouriteOrder = ids
+        persist()
+    }
 
     /// Chooses which SIM carries mobile data on the Android phone.
     func setDataSim(_ sub: Int) {

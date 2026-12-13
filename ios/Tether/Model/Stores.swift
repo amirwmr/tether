@@ -80,6 +80,7 @@ struct Snapshot: Codable {
     /// Texts written while the link was down, sent on reconnect (kept across launches).
     var outbox: [OutboxItem]?
     /// Newest call-log id seen in Recents (missed-call badge).
+    var favouriteOrder: [Int64]?
     var recentsSeenUpTo: Int64?
 }
 

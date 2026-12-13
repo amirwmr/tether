@@ -232,6 +232,24 @@ final class AppModelSendTests: XCTestCase {
         XCTAssertEqual(m.favourites.map(\.id), [3])
     }
 
+    func testFavouriteOrderSurvivesSnapshotAndKeepsNewContacts() throws {
+        var snapshot = Snapshot()
+        snapshot.contacts = [Contact(id: 1, name: "One", phones: [Phone(n: "111")], starred: true),
+                             Contact(id: 2, name: "Two", phones: [Phone(n: "222")], starred: true),
+                             Contact(id: 3, name: "Three", phones: [Phone(n: "333")], starred: true)]
+        m.resetForTests(snapshot)
+        m.setFavouriteOrder([3, 1, 2])
+        XCTAssertEqual(m.favourites.map(\.id), [3, 1, 2])
+        m.setFavouriteOrder([3, 3, 2]) // Ignore malformed and stale drag orders.
+        XCTAssertEqual(m.favourites.map(\.id), [3, 1, 2])
+        m.setFavouriteOrder([1, 3, 2])
+        XCTAssertEqual(m.favourites.map(\.id), [1, 3, 2])
+        let saved = try JSONDecoder().decode(Snapshot.self, from: JSONEncoder().encode(m.data))
+        m.resetForTests(saved)
+        XCTAssertEqual(m.favourites.map(\.id), [1, 3, 2])
+        XCTAssertEqual(m.favourites.first?.phones.first?.n, "111")
+    }
+
     /// contact.result: a refusal is shown; either way the contacts are fetched again so both sides agree.
     func testContactResult() {
         linkUp(m)

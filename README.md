@@ -84,7 +84,7 @@ other clients and tools on the same link.
   messages, or select several to delete or copy; reaction texts show as reactions, and you can send them (as SMS,
   with a confirmation).
   Long texts are confirmed sent only after every SMS part reports success.
-- **Contacts**: browse, search, edit, add, import from the iPhone, favourites; **Recents**: search, delete, clear,
+- **Contacts**: browse, search, edit, add, import from the iPhone; **Recents**: favourites, search, delete, clear,
   missed-call badge. Previously synced texts, recents and contacts stay visible if the SIM phone temporarily
   cannot read them.
 - **Notifications** for texts and missed calls, with quick reply.

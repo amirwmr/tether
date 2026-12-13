@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### iPhone
+
+- Show favourite contacts in a reorderable grid in Recents. The Android client keeps its existing Contacts layout.
+
 ## 1.3.8 — 2026-12-09
 
 ### iPhone

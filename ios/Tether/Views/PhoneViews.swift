@@ -23,7 +23,15 @@ struct RecentsView: View {
 
     @ViewBuilder private var bodyContent: some View {
         NavigationStack {
-            List(entries) { e in
+            List {
+                if search.isEmpty && !model.favourites.isEmpty {
+                    Section("Favourites") {
+                        FavouritesGrid()
+                            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 12, trailing: 16))
+                            .listRowSeparator(.hidden)
+                    }
+                }
+                ForEach(entries) { e in
                 HStack(spacing: 12) {
                     Image(systemName: icon(e.type)).foregroundStyle(e.type == 3 || e.type == 5 ? .red : .secondary).frame(width: 22)
                     VStack(alignment: .leading, spacing: 2) {
@@ -62,6 +70,7 @@ struct RecentsView: View {
                     Button(role: .destructive) { model.deleteRecents([e.id]) } label: { Label("Delete from Recents", systemImage: "trash") }
                 }
             }
+                }
             .listStyle(.plain)
             .accessibilityIdentifier("recents.list")
             .scrollDismissesKeyboard(.immediately)
@@ -75,7 +84,7 @@ struct RecentsView: View {
                 if !search.isEmpty && entries.isEmpty { EmptyStateView(searchText: search) }
             }
             .overlay {
-                if model.data.recents.isEmpty { EmptyStateView("No recent calls", systemImage: "clock") }
+                if model.data.recents.isEmpty && model.favourites.isEmpty { EmptyStateView("No recent calls", systemImage: "clock") }
             }
             .navigationTitle("Recents")
             .confirmationDialog(blocking.map { model.displayName($0) } ?? "",

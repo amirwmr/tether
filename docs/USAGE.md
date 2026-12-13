@@ -90,7 +90,7 @@ there is no way to put Tether in the button list of the Contacts app or to make 
 ## Contacts and Recents
 
 - Contacts: search (any notation of a number, Persian digits too), edit, add, delete numbers, favourites at the
-  top. Edits are written to the Android phone's contacts and keep each number's account and label.
+  in Recents on iPhone, where they can be reordered. Edits are written to the Android phone's contacts and keep each number's account and label.
 - **Import from iPhone** (iPhone, Contacts › **+**): iOS asks what the app may read (all contacts, or on iOS 18 only
   chosen ones; *Choose More Contacts…* adds to them later). Contacts the Android phone does not have yet are listed;
   duplicates (same number, or the same e-mail address when there is no number) are skipped. Names, numbers and e-mail
