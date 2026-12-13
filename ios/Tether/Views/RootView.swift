@@ -2,6 +2,14 @@ import Perception
 import SwiftUI
 import TetherCore
 
+struct PrimaryNavigationTitle: ViewModifier {
+    let title: LocalizedStringKey
+
+    func body(content: Content) -> some View {
+        content.navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+    }
+}
+
 struct RootView: View {
     @Environment(\.appModel) private var model
     @Environment(\.router) private var router

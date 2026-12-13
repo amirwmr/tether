@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### iPhone
+
+- Use consistent navigation titles and toolbar styling across the main screens. Android navigation is unchanged.
+
 ## 1.3.8 — 2026-12-09
 
 ### iPhone

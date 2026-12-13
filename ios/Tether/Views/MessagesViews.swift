@@ -171,10 +171,10 @@ struct MessagesView: View {
             } message: {
                 Text("You will not receive phone calls or messages from people on the block list.")
             }
-            .searchable(text: $search, prompt: Text("Search messages"))
+            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .automatic), prompt: Text("Search messages"))
             .scrollDismissesKeyboard(.immediately)
             .refreshable { model.requestSync() }
-            .navigationTitle(unreadOnly ? LocalizedStringKey("Unread") : LocalizedStringKey("Messages"))
+            .modifier(PrimaryNavigationTitle(title: unreadOnly ? "Unread" : "Messages"))
             .toolbar(selecting ? .hidden : .automatic, for: .tabBar)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
@@ -184,6 +184,7 @@ struct MessagesView: View {
                             selection = all ? [] : Set(visibleConversations.map(\.thread))
                         }
                         .accessibilityIdentifier("messages.selectAll")
+                            .tint(.primary)
                     } else {
                         Menu {
                             Button { startSelecting() } label: { Label("Select Messages", systemImage: "checkmark.circle") }
@@ -196,16 +197,19 @@ struct MessagesView: View {
                             }
                         } label: { Text("Edit") }
                         .accessibilityIdentifier("messages.edit")
+                            .tint(.primary)
                     }
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     if selecting {
                         Button { finishSelecting() } label: { Text("Done").fontWeight(.semibold) }
                             .accessibilityIdentifier("messages.done")
+                            .tint(.primary)
                     } else {
                         Button { hideKeyboard(); composing = true } label: { Image(systemName: "square.and.pencil") }
                             .disabled(!model.linkState.isConnected)
                             .accessibilityIdentifier("messages.compose")
+                            .tint(.primary)
                     }
                 }
                 ToolbarItemGroup(placement: .bottomBar) {
