@@ -31,7 +31,9 @@ struct RootView: View {
         VStack(spacing: 0) {
             ReturnToCallBanner()
             RemoteCallBanner()
-            if model.isPaired || router.tab != .link { StatusStrip() }
+            if router.tab != .messages || model.openThread == nil || !model.linkState.isConnected {
+                StatusStrip { router.showLink = true }
+            }
             TabView(selection: $router.tab) {
                 RecentsView()
                     .tabItem { Label("Recents", systemImage: "clock") }
@@ -47,9 +49,6 @@ struct RootView: View {
                     .tabItem { Label("Messages", systemImage: "message") }
                     .badge(model.unreadTotal)
                     .tag(Router.Tab.messages)
-                LinkView()
-                    .tabItem { Label("Link", systemImage: "antenna.radiowaves.left.and.right") }
-                    .tag(Router.Tab.link)
             }
         }
         .overlay(alignment: .bottom) {
@@ -85,7 +84,7 @@ struct RootView: View {
                     title: Text("Call \(who ?? model.formatted(req.number))?"),
                     message: Text(linked
                         ? (who == nil ? "The call goes through your Android phone." : "\(model.formatted(req.number)) · through your Android phone.")
-                        : "The Android phone is not connected. Keep it nearby and open the Link tab, then call from the Keypad."),
+                        : "The Android phone is not connected. Keep it nearby and tap the connection status bar, then call from the Keypad."),
                     primaryButton: .default(Text(linked ? "Call" : "Show in Keypad")) {
                         if linked { model.call(req.number) } else { router.keypadNumber = req.number }
                     },
@@ -97,18 +96,18 @@ struct RootView: View {
                     message: Text(model.isPaired
                         ? "This replaces the current pairing and removes the synced data from this iPhone."
                         : "Calls, texts, contacts and call history of that phone will come to this iPhone over Bluetooth."),
-                    primaryButton: .default(Text("Pair")) { model.pair(req.code) },
-                    secondaryButton: .cancel())
+                    primaryButton: .default(Text("Pair")) { model.pair(req.code); router.showLink = true },
+                    secondaryButton: .cancel { router.showLink = true })
             }
         }
-        // First launch: nothing to show until paired, so start on the Link tab with the setup steps.
+        // First launch: show the setup steps.
         .onAppear {
-            if !model.isPaired && router.pairRequest == nil && router.dialRequest == nil { router.tab = .link }
             #if DEBUG
             // -TetherOpenURL <url>: open a link as if from outside (screenshots of the pairing question).
             let args = ProcessInfo.processInfo.arguments
             if let i = args.firstIndex(of: "-TetherOpenURL"), i + 1 < args.count, let u = URL(string: args[i + 1]) { router.open(url: u) }
             #endif
+            if !model.isPaired && router.pairRequest == nil && router.dialRequest == nil { router.showLink = true }
         }
         .animation(.default, value: model.lastError)
         .animation(.default, value: model.notice)
@@ -120,12 +119,12 @@ struct RootView: View {
         .sheet(isPresented: Binding(get: { showUssd }, set: { if !$0 { model.closeUssd() } })) {
             UssdSheet().environment(\.appModel, AppModel.shared)
         }
+        .sheet(isPresented: $router.showLink) {
+            LinkView().environment(\.appModel, model).environment(\.router, router)
+        }
         .modifier(CallSimQuestion())
         .preferredColorScheme(.dark)
         .tint(Color("AccentColor"))
-        .task {
-            if !model.isPaired { router.tab = .link }
-        }
     }
 }
 
@@ -163,10 +162,12 @@ struct RemoteCallBanner: View {
 /// Thin strip at the top: link state, battery and carrier of the Android phone.
 struct StatusStrip: View {
     @Environment(\.appModel) private var model
+    var openLink: () -> Void
 
     var body: some View { WithPerceptionTracking { bodyContent } }
 
     @ViewBuilder private var bodyContent: some View {
+        Button(action: openLink) {
         HStack(spacing: 10) {
             Circle().fill(dotColor).frame(width: 8, height: 8)
             Text(stateText).font(.caption.weight(.semibold))
@@ -179,10 +180,18 @@ struct StatusStrip: View {
                 }
                 .foregroundStyle(s.battery <= 15 && !s.charging ? .red : .secondary)
             }
+            Image(systemName: "chevron.forward")
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.secondary)
         }
+        .foregroundStyle(.primary)
         .padding(.horizontal, 14)
-        .padding(.vertical, 6)
+        .padding(.vertical, 4)
+        .contentShape(Rectangle())
         .background(stripBackground)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("connection.status")
     }
 
     private var dotColor: Color {
@@ -198,7 +207,7 @@ struct StatusStrip: View {
         if model.isPaired, !model.linkState.isConnected, model.linkState != .searching {
             return Color.red.opacity(0.12)
         }
-        return Color(.secondarySystemBackground)
+        return Color(.systemBackground)
     }
 
     private var stateText: LocalizedStringKey {

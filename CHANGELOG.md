@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### iPhone
+
+- Open Link from the connection status bar instead of a separate tab. The Android client keeps its existing navigation.
+
 ## 1.3.8 — 2026-12-09
 
 ### iPhone

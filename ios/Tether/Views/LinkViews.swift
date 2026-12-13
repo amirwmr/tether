@@ -5,6 +5,7 @@ import TetherCore
 
 struct LinkView: View {
     @Environment(\.appModel) private var model
+    @Environment(\.dismiss) private var dismiss
     @State private var scanning = false
     @State private var confirmUnpair = false
     @State private var reporting = false
@@ -283,6 +284,7 @@ struct LinkView: View {
             #endif
             }
             .navigationTitle("Link")
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
             .navigationDestination(isPresented: $reporting) { ProblemReportView() }
             .onAppear { model.refreshNet() }
             .onChangeCompat(of: model.linkState.isConnected) { up in if up { model.refreshNet() } }

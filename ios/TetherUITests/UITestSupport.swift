@@ -81,7 +81,11 @@ class TetherUITestCase: XCTestCase {
 
     // MARK: places
 
-    /// One of the five tabs, by its English name.
+    func openLink(file: StaticString = #filePath, line: UInt = #line) {
+        tap(element("connection.status"), file: file, line: line)
+    }
+
+    /// One of the four tabs, by its English name.
     func openTab(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
         tap(app.tabBars.buttons[name], file: file, line: line)
     }

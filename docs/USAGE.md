@@ -47,8 +47,8 @@ phone is not connected it says so and **Show in Keypad** (or Cancel) leaves the 
 | Route | What you do once | Account |
 | --- | --- | --- |
 | Default calling app (iOS 18.2 or later): every phone number you tap opens Tether | Settings › Apps › Default Apps › Calling › choose Tether (shown under its display name) | Paid developer program only (`com.apple.developer.calling-app`); with a free account the app is not offered there |
-| The Phone app's Recents: Tether's calls are listed there as a SIM's calls are; tap one to call back through the Android phone | On by default; Link tab › Numbers in other apps › **Show calls in the Phone app** turns it off | Any |
-| Names in the Phone app, Siri and caller ID: the Android phone's contacts copied into a "Tether" group in the iPhone's Contacts and kept up to date (numbers already in your own contacts are left out; switching it off deletes exactly those copies) | Link tab › Numbers in other apps › **Copy contacts to this iPhone** (off by default; asks for Contacts access) | Any |
+| The Phone app's Recents: Tether's calls are listed there as a SIM's calls are; tap one to call back through the Android phone | On by default; connection status bar › Numbers in other apps › **Show calls in the Phone app** turns it off | Any |
+| Names in the Phone app, Siri and caller ID: the Android phone's contacts copied into a "Tether" group in the iPhone's Contacts and kept up to date (numbers already in your own contacts are left out; switching it off deletes exactly those copies) | connection status bar › Numbers in other apps › **Copy contacts to this iPhone** (off by default; asks for Contacts access) | Any |
 | Shortcuts / Siri: "Call with Tether" | Nothing (the App Shortcut is built in). Siri asks for the number. In a shortcut, pass a number or any text containing one, e.g. *Receive text from Share Sheet → Call a Number*, to call a number selected in any app via Share | Any |
 | URL scheme: `tether://dial?number=%2B15550100` (also `tether:call?number=…`, `tether://dial/<number>`) | Use it from Shortcuts (Open URL) or a link; iOS asks "Open in …?" first | Any |
 
@@ -103,7 +103,7 @@ there is no way to put Tether in the button list of the Contacts app or to make 
 
 ## Phone tools
 
-Link tab › **Phone tools** (shown when the Android phone's Tether supports it):
+connection status bar › **Phone tools** (shown when the Android phone's Tether supports it):
 
 - **Carrier codes**: type a code such as a balance check (`*123#`) here or on the **Keypad** (the call button sends it
   as a carrier code, not a call), pick the SIM and send. The exchange opens as a conversation: your code, the
@@ -119,7 +119,7 @@ Link tab › **Phone tools** (shown when the Android phone's Tether supports it)
 
 Use the Android phone's mobile data on the iPhone:
 
-- **Wi-Fi hotspot** (Link tab): turn it on, then join it in the iPhone's Settings › Wi-Fi. Fastest.
+- **Wi-Fi hotspot** (connection status bar): turn it on, then join it in the iPhone's Settings › Wi-Fi. Fastest.
 - **Bluetooth tethering**: turn it on, then on the iPhone pick the Android phone under Settings › Bluetooth (pair
   it once when asked). Slower, but no Wi-Fi needed. While it is on, Tether's own link also uses the classic
   Bluetooth connection, see [TROUBLESHOOTING.md](TROUBLESHOOTING.md#bluetooth-tethering).
@@ -130,9 +130,9 @@ Android does not send hotspot or tethered traffic through a VPN app. *Share VPN*
 does: apps on the iPhone that use it go out through the Android phone's VPN.
 
 1. Turn the VPN on in its own app on the Android phone, and the hotspot on.
-2. Turn on **Share VPN** in the Link tab.
+2. Turn on **Share VPN** in the connection status bar.
 3. Once, on the iPhone: Settings › Wi-Fi › the hotspot network › Configure Proxy › Automatic, URL as shown under
-   Share VPN in the Link tab.
+   Share VPN in the connection status bar.
 
 The proxy listens only on the hotspot and tethering interfaces, never on the phone's own Wi-Fi or mobile network.
 iOS has no proxy setting for Bluetooth tethering, so Share VPN works with the hotspot.
