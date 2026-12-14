@@ -9,7 +9,7 @@ and call history. The SIM phone stays in a bag; you use the other phone.
 | Application id | `app.tether.client` (name "Tether Client"); installs next to `app.tether.android` without touching it |
 | Android | 10 (API 29) or later: Bluetooth LE central with L2CAP channels (`createInsecureL2capChannel`); GATT pipe as fallback |
 | Client kind | `"android"` in `sync` (protocol §5, §5.1) |
-| Languages | English and Persian |
+| Languages | English and Persian; Turkish best effort. On Android 13+ chosen per app in Settings › Apps › Tether Client › Language (`res/xml/locales_config.xml`) |
 
 ## What it does
 

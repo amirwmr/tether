@@ -260,6 +260,11 @@ Contacts در تنظیمات آیفون اضافه شده باشد.
 اگر نسخهٔ ۱.۳.۴ هنگام باز کردن گفتگو یا دریافت پیامک بسته می‌شود، Tether Client را به نسخه‌ای به‌روزرسانی
 کنید که [رفع مشکل ۷۹](https://github.com/amirwmr/tether/issues/79) را دارد.
 
+### زبان Tether Client
+
+در اندروید ۱۳ و بعد، زبان Tether Client را جدا از زبان گوشی در تنظیمات › برنامه‌ها › Tether Client › زبان
+(Settings › Apps › Tether Client › Language) انتخاب کنید: انگلیسی، فارسی یا ترکی.
+
 ## ۷. اشتراک اینترنت با بلوتوث (Bluetooth tethering)
 
 از تب Link می‌توانید هات‌اسپات یا Bluetooth tethering گوشی اندرویدی را روشن کنید تا آیفون از اینترنت آن استفاده کند.

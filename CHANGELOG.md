@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Android client
+
+- Tether Client appears in Android 13's per-app language list (Settings › Apps › Tether Client › Language), with
+  English, Persian and Turkish, as the Android app does (#51). No setting of its own in the app.
+
 ## 1.3.8 — 2026-12-09
 
 ### iPhone
