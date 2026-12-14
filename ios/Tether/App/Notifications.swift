@@ -4,7 +4,8 @@ import TetherCore
 import UIKit
 import UserNotifications
 
-/// Local notifications for new SMS: OTP codes get a Copy button, every message gets an inline Reply.
+/// Local notifications for new SMS: OTP codes get a Copy button, every message gets an inline Reply. Missed and
+/// declined calls get the ready replies and a Reply (#71).
 final class Notifications: NSObject, UNUserNotificationCenterDelegate {
     static let shared = Notifications()
     private let center = UNUserNotificationCenter.current()
@@ -13,6 +14,11 @@ final class Notifications: NSObject, UNUserNotificationCenterDelegate {
     static let otpCategory = "SMS_OTP"
     static let copyAction = "COPY_CODE"
     static let replyAction = "REPLY"
+    static let missedCategory = "CALL_MISSED"
+    static let declinedCategory = "CALL_DECLINED"
+    /// One action per ready reply ("QUICK_REPLY_0" …), and a text field for one written in the notification.
+    static let quickReplyPrefix = "QUICK_REPLY_"
+    static let callReplyAction = "CALL_REPLY"
     /// True in the build variant signed with com.apple.developer.usernotifications.communication
     /// (tools/reinstall-ios.sh tries that first): iOS then shows the sender's picture large on the left with the
     /// app's icon as a small badge, like Messages. Without it iOS always puts the app icon on the left.
@@ -23,6 +29,14 @@ final class Notifications: NSObject, UNUserNotificationCenterDelegate {
 
     func setUp() {
         center.delegate = self
+        registerCategories()
+        // Simulator screenshots (-TetherDemoQuiet) must not be covered by the permission alert.
+        if ProcessInfo.processInfo.arguments.contains("-TetherDemoQuiet") || AppModel.runningTests { return }
+        center.requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
+    }
+
+    /// The notifications' buttons. Called again when the ready replies are edited: their buttons show their text.
+    func registerCategories() {
         let reply = UNTextInputNotificationAction(identifier: Self.replyAction, title: String(localized: "Reply"),
                                                   options: [], textInputButtonTitle: String(localized: "Send"),
                                                   textInputPlaceholder: String(localized: "Message"))
@@ -30,10 +44,25 @@ final class Notifications: NSObject, UNUserNotificationCenterDelegate {
         center.setNotificationCategories([
             UNNotificationCategory(identifier: Self.smsCategory, actions: [reply], intentIdentifiers: []),
             UNNotificationCategory(identifier: Self.otpCategory, actions: [copy, reply], intentIdentifiers: []),
+            UNNotificationCategory(identifier: Self.missedCategory, actions: Self.callReplyActions(), intentIdentifiers: []),
+            UNNotificationCategory(identifier: Self.declinedCategory, actions: Self.callReplyActions(), intentIdentifiers: []),
         ])
-        // Simulator screenshots (-TetherDemoQuiet) must not be covered by the permission alert.
-        if ProcessInfo.processInfo.arguments.contains("-TetherDemoQuiet") || AppModel.runningTests { return }
-        center.requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
+    }
+
+    /// The ready replies, each a button that sends it, then Reply with a text field.
+    static func callReplyActions(_ replies: [String] = QuickReplies.current) -> [UNNotificationAction] {
+        replies.enumerated().map { i, r in UNNotificationAction(identifier: quickReplyPrefix + String(i), title: r, options: []) }
+            + [UNTextInputNotificationAction(identifier: callReplyAction, title: String(localized: "Reply"), options: [],
+                                             textInputButtonTitle: String(localized: "Send"),
+                                             textInputPlaceholder: String(localized: "Message"))]
+    }
+
+    /// The text an action of a missed or declined call's notification sends: a ready reply, or the one written.
+    static func callReplyText(action: String, userText: String?, replies: [String] = QuickReplies.current) -> String? {
+        if action == callReplyAction { return userText }
+        guard action.hasPrefix(quickReplyPrefix), let i = Int(action.dropFirst(quickReplyPrefix.count)), replies.indices.contains(i)
+        else { return nil }
+        return replies[i]
     }
 
     /// Shown as a communication notification, the way Messages does it: the sender's photo (or monogram)
@@ -96,7 +125,22 @@ final class Notifications: NSObject, UNUserNotificationCenterDelegate {
         content.body = [name, sim].compactMap { $0 }.joined(separator: " · ")
         content.sound = .default
         content.threadIdentifier = "missed-calls"
+        content.categoryIdentifier = Self.missedCategory
+        content.userInfo = ["addr": c.num, "sub": c.sub ?? -1]
         center.add(UNNotificationRequest(identifier: "missed-\(c.id)", content: content, trigger: nil))
+    }
+
+    /// A call declined on this iPhone: silent (it was declined on purpose), with the ready replies and Reply (#71).
+    func showDeclinedCall(number: String, name: String, sub: Int?, sim: String?) {
+        let content = UNMutableNotificationContent()
+        content.title = String(localized: "Declined Call")
+        content.body = [name, sim].compactMap { $0 }.joined(separator: " · ")
+        content.sound = nil
+        content.interruptionLevel = .passive
+        content.threadIdentifier = "declined-calls"
+        content.categoryIdentifier = Self.declinedCategory
+        content.userInfo = ["addr": number, "sub": sub ?? -1]
+        center.add(UNNotificationRequest(identifier: "declined-\(UUID().uuidString)", content: content, trigger: nil))
     }
 
     /// Removes delivered notifications of a conversation (it was read on another device).
@@ -136,6 +180,20 @@ final class Notifications: NSObject, UNUserNotificationCenterDelegate {
                     if let thread = info["thread"] as? Int64 { AppModel.shared.markRead(thread: thread) }
                     // On disk before iOS may suspend us: the outbox survives even if the app is then killed.
                     AppModel.shared.persistNow()
+                    completionHandler()
+                }
+                return
+            }
+        case let action where action == Self.callReplyAction || action.hasPrefix(Self.quickReplyPrefix):
+            // A text to the caller of a missed or declined call, on the SIM the call came in on (#71).
+            if let text = Self.callReplyText(action: action, userText: (response as? UNTextInputNotificationResponse)?.userText),
+               let addr = info["addr"] as? String {
+                let sub = (info["sub"] as? Int).flatMap { $0 >= 0 ? $0 : nil }
+                let id = response.notification.request.identifier
+                Task { @MainActor in
+                    AppModel.shared.textBack(to: addr, body: text, sub: sub)
+                    AppModel.shared.persistNow()
+                    UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [id])
                     completionHandler()
                 }
                 return

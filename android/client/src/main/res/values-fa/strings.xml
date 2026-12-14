@@ -350,4 +350,12 @@
     <!-- Link › Messages › SIM for texts (#97) -->
     <string name="text_sim">سیم‌کارت پیامک‌ها</string>
     <string name="text_sim_help">پیام جدید با این سیم‌کارت شروع می‌شود. هر گفتگو با همان سیم‌کارتی شروع می‌شود که طرف مقابل آخرین بار به آن پیام داده است؛ یعنی پاسخ با همان سیم‌کارتی می‌رود که پیام با آن رسیده، یا با سیم‌کارتی که خودتان در همان گفتگو انتخاب کرده‌اید. «پیش‌فرض گوشی» یعنی سیم‌کارت پیش‌فرض پیامک در گوشی اندروید.</string>
+    <!-- Decline a call with a text (#71) -->
+    <string name="decline_with_text">رد کردن با پیام</string>
+    <string name="write_reply">نوشتن…</string>
+    <string name="quick_replies">پیام‌های آماده</string>
+    <string name="quick_replies_help">هنگام رد کردن تماس با پیام و در اعلان تماس بی‌پاسخ پیشنهاد می‌شوند. فقط روی همین گوشی می‌مانند؛ پیامی که خالی بماند به متن پیش‌فرض برمی‌گردد.</string>
+    <string name="quick_reply_1">الان نمی‌تونم صحبت کنم، زود بهت زنگ می‌زنم.</string>
+    <string name="quick_reply_2">دارم رانندگی می‌کنم، بعداً زنگ می‌زنم.</string>
+    <string name="quick_reply_3">لطفاً پیام بده.</string>
 </resources>

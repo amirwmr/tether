@@ -22,6 +22,12 @@ what you do on the Android phone shows up on the iPhone, and the other way round
   progress cannot be read, the tone starts 3 seconds after you dial). When the number is busy or the network
   fails the call, the iPhone plays the busy or failure tone for 3 seconds and shows **Busy** or **Call failed** (with an
   Android phone app newer than 1.2.6); hang up to stop it at once.
+- **Decline with a text**: a call declined on the iPhone's call screen leaves a silent **Declined Call**
+  notification; its buttons send one of three ready replies, or **Reply** writes one. Tether's own call screen has
+  **Message** while a call rings, and missed-call notifications have the same buttons. The text goes to the caller
+  on the SIM the call came in on. Edit the replies in **Link › Ready replies** (kept on this iPhone; an empty one is
+  its default again). Tether Client: **Message** on the ringing call screen and in the call notification, **Reply**
+  on missed calls, replies in **Link › Calls › Ready replies**.
 - **Call waiting**: a second call rings as usual; answering it holds the first.
 - **Move the call here**: a call answered on the Android phone itself shows on the iPhone with *Move here*, which
   moves its audio to the iPhone.

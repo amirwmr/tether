@@ -420,6 +420,8 @@ final class AppModel {
 
     /// Unit tests only: sees each message `send` hands to the link (type, body, expects a reply, request id).
     @PerceptionIgnored var sentForTests: ((String, any Encodable, Bool, Int) -> Void)?
+    /// Tests: a call declined here ([declinedHere]), which otherwise posts the "Declined Call" notification.
+    @PerceptionIgnored var declinedForTests: ((CallInfo) -> Void)?
 
     private func persist() { if !AppModel.demoMode && !AppModel.runningTests { store.save(data) } }
     /// Saved at once (the outbox of a text sent from a notification must survive the app being suspended).
@@ -429,7 +431,7 @@ final class AppModel {
     func resetForTests(_ snapshot: Snapshot = Snapshot()) {
         precondition(AppModel.runningTests)
         if linkState.isConnected { linkChanged(.searching) }
-        linkState = .unpaired; hasLiveStatus = false; sentForTests = nil; pendingRead = [:]
+        linkState = .unpaired; hasLiveStatus = false; sentForTests = nil; declinedForTests = nil; pendingRead = [:]
         activeCalls = [:]; remoteCalls = []; extensionPort.inCall = false
         data = snapshot
         pendingIds = SyncIds(sms: [], calls: []); incomingContacts = []; contactsPageStart = true

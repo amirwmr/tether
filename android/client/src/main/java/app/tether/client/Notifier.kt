@@ -19,11 +19,15 @@ import android.os.Build
 import app.tether.client.ui.CallActivity
 import app.tether.client.ui.MainActivity
 import app.tether.client.ui.ThreadActivity
+import app.tether.client.ui.declineWithText
+import app.tether.client.ui.quickReplies
+import app.tether.client.ui.textBack
 import app.tether.client.ui.textSim
 import app.tether.core.CallEntry
 import app.tether.core.Sms
 
-/** Notifications: the link service, incoming calls (full screen, ringing), texts with reply, missed calls. */
+/** Notifications: the link service, incoming calls (full screen, ringing, decline with a text), texts with reply, missed
+ * calls (call back, reply). */
 class Notifier(private val app: ClientApp) {
     private val nm = app.getSystemService(NotificationManager::class.java)
     /** Texts shown per conversation (a notification shows the unread ones of its thread). */
@@ -122,6 +126,8 @@ class Notifier(private val app: ClientApp) {
         val answer = pi(Intent(app, CallActivity::class.java).putExtra(CallActivity.EXTRA_LOCAL, local).putExtra(CallActivity.EXTRA_ANSWER, true)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), local.hashCode() + 1)
         val decline = br(ACTION_DECLINE, local.hashCode() + 2) { putExtra(CallActivity.EXTRA_LOCAL, local) }
+        // Decline with a text (#71): the ready replies as choices, or one typed in the notification.
+        val text = replyAction(app.getString(R.string.message), br(ACTION_DECLINE_TEXT, local.hashCode() + 3, mutable = true) { putExtra(CallActivity.EXTRA_LOCAL, local) })
         val b = Notification.Builder(app, if (silent) CH_ONGOING else CH_CALLS)
             .setSmallIcon(R.drawable.ic_tether)
             .setContentTitle(who)
@@ -132,8 +138,10 @@ class Notifier(private val app: ClientApp) {
             .setContentIntent(full)
         if (Build.VERSION.SDK_INT >= 31) {
             b.setStyle(Notification.CallStyle.forIncomingCall(Person.Builder().setName(who).setImportant(true).build(), decline, answer))
+            b.addAction(text)
         } else {
             b.addAction(Notification.Action.Builder(null, app.getString(R.string.decline), decline).build())
+            b.addAction(text)
             b.addAction(Notification.Action.Builder(null, app.getString(R.string.answer), answer).build())
         }
         val n = b.build()
@@ -154,6 +162,8 @@ class Notifier(private val app: ClientApp) {
             .setCategory(if (Build.VERSION.SDK_INT >= 31) Notification.CATEGORY_MISSED_CALL else Notification.CATEGORY_CALL)
             .setContentIntent(pi(Intent(app, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, MainActivity.TAB_RECENTS), 1))
             .addAction(Notification.Action.Builder(null, app.getString(R.string.call_back), call).build())
+            .addAction(replyAction(app.getString(R.string.reply), br(ACTION_TEXT_BACK, c.id.toInt(), mutable = true) {
+                putExtra(EXTRA_NUMBER, c.num); putExtra(EXTRA_CALL, c.id); c.sub?.let { putExtra(EXTRA_SUB, it) } }))
             // Its own group with a summary: Android bundles an app's ungrouped notifications (texts, missed calls) as one.
             .setGroup(GROUP_MISSED).setGroupAlertBehavior(Notification.GROUP_ALERT_CHILDREN)
             .setAutoCancel(true)
@@ -161,6 +171,12 @@ class Notifier(private val app: ClientApp) {
         syncSummary(TAG_MISSED, GROUP_MISSED, CH_MISSED, R.string.missed_calls_n,
             pi(Intent(app, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, MainActivity.TAB_RECENTS), 5))
     }
+
+    /** An action with a text field and the ready replies as one-tap choices (#71). */
+    private fun replyAction(title: String, intent: PendingIntent) = Notification.Action.Builder(null, title, intent)
+        .addRemoteInput(RemoteInput.Builder(KEY_REPLY).setLabel(app.getString(R.string.write_reply))
+            .setChoices(app.quickReplies.toTypedArray()).build())
+        .build()
 
     /**
      * The summary of a group of this app's notifications ([tag]): Android 15+ folds a group without one into the app's
@@ -249,6 +265,14 @@ class Notifier(private val app: ClientApp) {
         for (t in shown.keys.toList()) { val l = shown[t]!!; if (l.removeAll { it.id in gone } && l.isEmpty()) clearSms(t) }
     }
 
+    /** The missed-call notification of [id] once it was answered with a text. */
+    fun clearMissed(id: Long) {
+        if (id < 0) return
+        nm.cancel(TAG_MISSED, id.toInt())
+        syncSummary(TAG_MISSED, GROUP_MISSED, CH_MISSED, R.string.missed_calls_n,
+            pi(Intent(app, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, MainActivity.TAB_RECENTS), 5))
+    }
+
     fun clearAll() { shown.clear(); remoteShown.clear(); nm.cancelAll() }
 
     /** Calls on another device shown now, with the text shown (re-posted only when it changes). */
@@ -288,6 +312,7 @@ class Notifier(private val app: ClientApp) {
         const val ACTION_DECLINE = "app.tether.client.DECLINE"; const val ACTION_REPLY = "app.tether.client.REPLY"
         const val ACTION_READ = "app.tether.client.READ"; const val ACTION_CALL_BACK = "app.tether.client.CALL_BACK"
         const val ACTION_COPY_CODE = "app.tether.client.COPY_CODE"
+        const val ACTION_DECLINE_TEXT = "app.tether.client.DECLINE_TEXT"; const val ACTION_TEXT_BACK = "app.tether.client.TEXT_BACK"; const val EXTRA_CALL = "call"
         const val EXTRA_SMS = "sms"; const val EXTRA_SMS_DATE = "smsDate"
         const val EXTRA_THREAD = "thread"; const val EXTRA_NUMBER = "number"; const val EXTRA_SUB = "sub"; const val KEY_REPLY = "reply"
     }
@@ -302,6 +327,19 @@ class NotificationActions : BroadcastReceiver() {
             Notifier.ACTION_DECLINE -> intent.getStringExtra(CallActivity.EXTRA_LOCAL)?.let { local ->
                 app.telecom.connection(local)?.onReject() ?: app.calls.performEnd(local)
                 app.notifier.cancelIncoming(local)
+            }
+            // Decline with a text from the incoming call's notification: the reply picked or typed there.
+            Notifier.ACTION_DECLINE_TEXT -> {
+                val local = intent.getStringExtra(CallActivity.EXTRA_LOCAL) ?: return
+                val text = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(Notifier.KEY_REPLY)?.toString() ?: return
+                app.calls.calls.firstOrNull { it.local == local }?.let { app.declineWithText(it, text) } ?: app.notifier.cancelIncoming(local)
+            }
+            // A text to the caller of a missed call, on the SIM the call came in on.
+            Notifier.ACTION_TEXT_BACK -> {
+                val text = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(Notifier.KEY_REPLY)?.toString() ?: return
+                val number = intent.getStringExtra(Notifier.EXTRA_NUMBER) ?: return
+                app.textBack(number, text, sub)
+                app.notifier.clearMissed(intent.getLongExtra(Notifier.EXTRA_CALL, -1))
             }
             Notifier.ACTION_REPLY -> {
                 val text = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(Notifier.KEY_REPLY)?.toString() ?: return

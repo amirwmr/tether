@@ -219,6 +219,7 @@ struct LinkView: View {
                 }
 
                 PhoneLinksSection()
+                QuickRepliesSection()
 
                 Section {
                     NavigationLink {
@@ -742,6 +743,30 @@ struct PhoneLinksSection: View {
             Text("Numbers in other apps")
         } footer: {
             Text("Copy contacts puts the Android phone's contacts in a \"Tether\" group in this iPhone's Contacts, kept up to date, so the Phone app, Siri and caller ID show their names; numbers already in your own contacts are left out. Switching it off deletes exactly those copies. Calls made here also appear in the Phone app's Recents; tapping one calls back through the Android phone. To call numbers you tap in other apps, choose this app in Settings › Apps › Default Apps › Calling (needs a paid Apple developer account), or use the \"Call with\" shortcut in the Shortcuts app.")
+        }
+    }
+}
+
+/// Link › Ready replies (#71): the texts offered when declining a call with a message and on the notifications of
+/// missed and declined calls. Kept on this iPhone; an empty one is its default again (in the app's language).
+struct QuickRepliesSection: View {
+    @State private var replies = QuickReplies.current
+
+    var body: some View {
+        Section {
+            ForEach(0..<QuickReplies.count, id: \.self) { i in
+                TextField(QuickReplies.defaults[i], text: $replies[i])
+                    .accessibilityIdentifier("link.quickReply.\(i)")
+            }
+        } header: {
+            Text("Ready replies")
+        } footer: {
+            Text("Offered when you decline a call with a message, and on the notifications of missed and declined calls. Kept on this iPhone only; one left empty goes back to its default.")
+        }
+        .onChangeCompat(of: replies) { _ in
+            let d = QuickReplies.defaults
+            QuickReplies.saved = replies.indices.map { QuickReplies.toSave(replies[$0], default: d[$0]) }
+            Notifications.shared.registerCategories()   // the notifications' buttons show the replies
         }
     }
 }

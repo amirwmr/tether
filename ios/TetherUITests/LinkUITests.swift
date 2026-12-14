@@ -239,4 +239,28 @@ final class LinkUITests: TetherUITestCase {
         let data = scrollTo(app.switches["Mobile data"])
         XCTAssertFalse(data.isEnabled, "Mobile data can be switched without the Android phone")
     }
+
+    /// Link › Ready replies (#71): the three defaults; an edited one is offered on the call screen, and an emptied one
+    /// goes back to its default.
+    func testReadyRepliesAreEditedAndOffered() {
+        launch(["-TetherDemoCall", "-TetherDemoRinging", "-TetherDemoBanner"])
+        openTab("Link")
+        let second = scrollTo(element("link.quickReply.1"))
+        XCTAssertEqual(second.value as? String, "I'm driving. I'll call you later.")
+        second.tap()
+        second.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 40) + "In class, call you at 5")
+        tap(element("call.return"))
+        tap(element("incall.message"))
+        wait(button("In class, call you at 5"), "the edited reply is not offered")
+        dismissDialog(button("In class, call you at 5"))
+        // Back to the default (an empty reply), so the other tests see the defaults.
+        launch(["-TetherDemoCall", "-TetherDemoRinging", "-TetherDemoBanner"])
+        openTab("Link")
+        let field = scrollTo(element("link.quickReply.1"))
+        field.tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 40))
+        tap(element("call.return"))
+        tap(element("incall.message"))
+        wait(button("I'm driving. I'll call you later."), "an emptied reply did not go back to its default")
+    }
 }

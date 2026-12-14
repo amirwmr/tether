@@ -143,6 +143,8 @@ extension AppModel {
             if let tone: CallEndTone = args.contains("-TetherDemoBusy") ? .busy : args.contains("-TetherDemoCallFailed") ? .congestion : nil {
                 callScreen?.state = "ended"; callScreen?.incoming = false; callScreen?.connectedAt = nil; callScreen?.endTone = tone
             }
+            // -TetherDemoRinging: Sara's call still ringing (Decline, Message, Accept).
+            if args.contains("-TetherDemoRinging") { callScreen?.state = "ringing"; callScreen?.connectedAt = nil }
             showCallScreen = !args.contains("-TetherDemoBanner")
             if args.contains("-TetherDemoRoutes") {   // the audio menu with a headset and a car (no Bluetooth in the simulator)
                 callScreen?.routes = AudioRoutes.options(inputs: [

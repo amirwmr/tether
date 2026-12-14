@@ -1299,6 +1299,7 @@ class MainActivity : Activity() {
         val c = card()
         c.addView(label(upper(getString(R.string.calls_title)), R.color.accent, 12f, bold = true))
         callSimRow()?.let { c.addView(it) }
+        c.addView(quickRepliesRow())
         val t = app.telecom
         c.addView(Switch(this).apply {
             text = getString(R.string.use_phone_app); textSize = 16f; setTextColor(col(R.color.text)); isChecked = t.usePhoneApp

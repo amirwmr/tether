@@ -73,7 +73,8 @@ other clients and tools on the same link.
 - **Calls** through the iPhone's own call screen (CallKit): incoming ringing, answer, decline, dial, hang up, hold,
   mute, keypad tones, speaker, call waiting, "move the call here" between devices. Call audio is bridged both ways
   (Opus, wideband) on Android phones that allow it, see [Compatibility](#compatibility). An **Audio** menu moves a
-  call to a Bluetooth headset or the car and back.
+  call to a Bluetooth headset or the car and back. **Decline with a text**: a ready reply (or one written) goes to the
+  caller on the SIM the call came in on.
   **Link › Test your first call** on either client guides you through checking locked-screen ringing and audio both ways.
 - **Numbers from other apps**: a "Call with" action for Shortcuts and Siri (also finds a number in shared text),
   `tether://dial` links, call-backs from the Phone app's Recents, and on iOS 18.2+ with a paid developer account,

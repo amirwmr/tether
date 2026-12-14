@@ -46,6 +46,8 @@ final class CallController: NSObject {
     private var cids: [UUID: String] = [:]
     private var lastState: [String: String] = [:]
     private var info: [UUID: CallInfo] = [:]
+    /// Calls declined with a text from the call screen: no "Declined Call" notification for them.
+    private var textedOnDecline: Set<UUID> = []
     /// Outgoing call started on the iPhone, waiting for the Android phone to report its call id.
     private var pendingOutgoing: UUID?
     private var pendingSub: Int?
@@ -645,7 +647,9 @@ final class CallController: NSObject {
 
     /// Hang up from our call screen: done here at once (the Android phone is told, audio stops, the screen closes),
     /// then CallKit is told; if CallKit refuses (it may not know the call yet), its call is ended by report.
-    func end(_ uuid: UUID) {
+    /// [texted]: declined with a text from the call screen (#71), so no "Declined Call" notification offers one again.
+    func end(_ uuid: UUID, texted: Bool = false) {
+        if texted { textedOnDecline.insert(uuid) }
         #if DEBUG
         if AppModel.demoLinked {
             performEnd(uuid)
@@ -797,9 +801,12 @@ extension CallController {
         // The ringback of this call or of its dial; another call's (dialing while this one was held) goes on.
         let followed = model.audio.ringbackGate.cid
         if followed == nil || followed == cids[uuid] { model.audio.ringbackStop() }
+        let texted = textedOnDecline.remove(uuid) != nil
         if let cid = cids[uuid] {
             let ringing = lastState[cid] == "ringing"
             model.send(ringing ? MsgType.callReject : MsgType.callEnd, CallRef(cid: cid))
+            // Declined here: CallKit's screen has no "decline with a message", so a silent notification offers it (#71).
+            if ringing, !texted, let c = info[uuid], c.isIncoming { model.declinedHere(c) }
             hungUp.hungUp(cid)
             answers.forget(cid)
             uuids[cid] = nil

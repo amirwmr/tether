@@ -347,4 +347,12 @@
     <!-- Link › Messages › SIM for texts (#97) -->
     <string name="text_sim">Mesajlar için SIM</string>
     <string name="text_sim_help">Yeni mesaj bu SIM ile başlar. Bir sohbet, karşı tarafın en son yazdığı SIM ile başlar; yani yanıt, mesajın geldiği SIM\'den ya da o sohbette sizin seçtiğiniz SIM\'den gider. Telefonun varsayılanı: Android telefonun mesajlar için varsayılan SIM\'i.</string>
+    <!-- Decline a call with a text (#71) -->
+    <string name="decline_with_text">Mesajla reddet</string>
+    <string name="write_reply">Yaz…</string>
+    <string name="quick_replies">Hazır yanıtlar</string>
+    <string name="quick_replies_help">Bir aramayı mesajla reddederken ve cevapsız arama bildirimlerinde sunulur. Yalnızca bu telefonda tutulur; boş bırakılan varsayılanına döner.</string>
+    <string name="quick_reply_1">Şu an konuşamıyorum, birazdan seni ararım.</string>
+    <string name="quick_reply_2">Araba kullanıyorum, sonra ararım.</string>
+    <string name="quick_reply_3">Lütfen mesaj at.</string>
 </resources>

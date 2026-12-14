@@ -388,3 +388,12 @@
 /* Link › Messages › SIM for texts */
 "SIM for texts" = "سیم‌کارت پیامک‌ها";
 "A new message starts on this SIM. A conversation starts on the SIM its other side last wrote to, so a reply goes out on the SIM the text came in on, or on the SIM you chose in that conversation. Phone's default: the Android phone's default for texts." = "پیام جدید با این سیم‌کارت شروع می‌شود. هر گفتگو با همان سیم‌کارتی شروع می‌شود که طرف مقابل آخرین بار به آن پیام داده است؛ یعنی پاسخ با همان سیم‌کارتی می‌رود که پیام با آن رسیده، یا با سیم‌کارتی که خودتان در همان گفتگو انتخاب کرده‌اید. «پیش‌فرض گوشی» یعنی سیم‌کارت پیش‌فرض پیامک در گوشی اندروید.";
+/* Decline a call with a text (#71) */
+"Decline with a message" = "رد کردن با پیام";
+"Write…" = "نوشتن…";
+"Declined Call" = "تماس ردشده";
+"Ready replies" = "پیام‌های آماده";
+"Offered when you decline a call with a message, and on the notifications of missed and declined calls. Kept on this iPhone only; one left empty goes back to its default." = "هنگام رد کردن تماس با پیام و در اعلان تماس‌های بی‌پاسخ و ردشده پیشنهاد می‌شوند. فقط روی همین آیفون می‌مانند؛ پیامی که خالی بماند به متن پیش‌فرض برمی‌گردد.";
+"Can't talk right now. I'll call you back soon." = "الان نمی‌تونم صحبت کنم، زود بهت زنگ می‌زنم.";
+"I'm driving. I'll call you later." = "دارم رانندگی می‌کنم، بعداً زنگ می‌زنم.";
+"Please text me." = "لطفاً پیام بده.";

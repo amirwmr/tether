@@ -20,7 +20,8 @@ import app.tether.client.calls.MicPolicy
 import app.tether.client.link.LinkService
 
 /**
- * The call screen (self-managed calls show the app's own): who, SIM, state and time; answer / decline while ringing;
+ * The call screen (self-managed calls show the app's own): who, SIM, state and time; answer / decline (or decline
+ * with a text) while ringing;
  * mute, audio route (earpiece, speaker, Bluetooth, wired), hold, keypad and end. The screen goes off at the ear.
  */
 class CallActivity : Activity() {
@@ -123,6 +124,10 @@ class CallActivity : Activity() {
         val conn = app.telecom.connection(c.local)
         if (c.state == "ringing" && c.incoming) {
             root.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
+            // Decline with a text (#71): a ready reply or one written here, on the SIM the call came in on.
+            root.addView(button(getString(R.string.message), Look.TONAL, iconId = R.drawable.ic_chat) { declineWithTextDialog(c) }
+                .apply { contentDescription = getString(R.string.decline_with_text) },
+                LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(16) })
             root.addView(actionRow(
                 roundAction(R.drawable.ic_call_end, getString(R.string.decline), R.color.bad, sizeDp = 72) { conn?.onReject() ?: app.calls.performEnd(c.local) },
                 roundAction(R.drawable.ic_call, getString(R.string.answer), R.color.ok, sizeDp = 72) { conn?.onAnswer() },

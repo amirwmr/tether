@@ -13,6 +13,10 @@ struct InCallView: View {
     @State private var keypad = false
     #endif
     @State private var typed = ""
+    /// Decline with a text (#71): the ready replies, then a reply written here.
+    @State private var replying = false
+    @State private var writing = false
+    @State private var written = ""
 
     var body: some View { WithPerceptionTracking { bodyContent } }
 
@@ -164,12 +168,33 @@ struct InCallView: View {
             }
             Spacer()
             VStack(spacing: 10) {
+                CallButton(color: Color(.systemGray), icon: "message.fill") { replying = true }
+                    .accessibilityIdentifier("incall.message")
+                    .accessibilityLabel(Text("Decline with a message"))
+                Text("Message").font(.footnote)
+            }
+            Spacer()
+            VStack(spacing: 10) {
                 CallButton(color: .green, icon: "phone.fill") { model.calls.answer(call.uuid) }
                     .accessibilityIdentifier("incall.accept")
                 Text("Accept").font(.footnote)
             }
         }
         .padding(.horizontal, 12)
+        // The text goes out on the SIM the call came in on; the call is declined first (#71).
+        .confirmationDialog("Decline with a message", isPresented: $replying, titleVisibility: .visible) {
+            ForEach(Array(QuickReplies.current.enumerated()), id: \.offset) { _, reply in
+                Button(reply) { model.declineWithText(call, text: reply) }
+            }
+            Button("Write…") { written = ""; writing = true }
+            Button("Cancel", role: .cancel) {}
+        }
+        .alert("Decline with a message", isPresented: $writing) {
+            TextField("Message", text: $written)
+                .accessibilityIdentifier("incall.message.text")
+            Button("Send") { model.declineWithText(call, text: written) }
+            Button("Cancel", role: .cancel) {}
+        }
     }
 
     @ViewBuilder private func bottomRow(_ call: CallScreen) -> some View {

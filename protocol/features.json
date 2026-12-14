@@ -534,6 +534,17 @@
       ]
     },
     {
+      "id": "decline-with-text",
+      "area": "calls",
+      "tests": [
+        {"file": "ios/TetherTests/DeclineWithTextTests.swift", "tests": ["DeclineWithTextTests"]},
+        {"file": "ios/TetherUITests/CallScreenUITests.swift", "tests": ["testRingingCallDeclinesWithAReadyReply", "testRingingCallDeclinesWithAWrittenReply", "testCancelKeepsTheCallRinging"]},
+        {"file": "ios/TetherUITests/LinkUITests.swift", "tests": ["testReadyRepliesAreEditedAndOffered"]},
+        {"file": "android/client/src/test/java/app/tether/client/QuickRepliesTest.kt", "tests": ["QuickRepliesTest"]},
+        {"file": "android/client/src/test/java/app/tether/client/screens/DeclineWithTextTest.kt", "tests": ["DeclineWithTextTest"]}
+      ]
+    },
+    {
       "id": "ringback-on-alerting",
       "area": "calls",
       "tests": [

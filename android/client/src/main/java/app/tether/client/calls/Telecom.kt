@@ -25,6 +25,7 @@ import app.tether.client.model.Call
 import app.tether.client.model.Problem
 import app.tether.client.model.UssdCodes
 import app.tether.client.ui.callSim
+import app.tether.client.ui.declineWithText
 import java.util.UUID
 
 /**
@@ -461,15 +462,22 @@ class TetherConnection(private val app: ClientApp, val local: String, val inPhon
     init {
         if (!inPhoneApp) connectionProperties = PROPERTY_SELF_MANAGED
         audioModeIsVoip = true
-        connectionCapabilities = CAPABILITY_MUTE
+        connectionCapabilities = capabilities(hold = false)
     }
+
+    /**
+     * In the Phone app, its own "decline with a message" (its quick responses) comes back here as [onReject] with the
+     * text (#71), which goes out on the call's SIM; without this capability the Phone app offers none for this account.
+     */
+    private fun capabilities(hold: Boolean) = CAPABILITY_MUTE or (if (hold) CAPABILITY_HOLD or CAPABILITY_SUPPORT_HOLD else 0) or
+        if (inPhoneApp) CAPABILITY_CAN_SEND_RESPONSE_VIA_CONNECTION else 0
 
     fun show(c: Call) {
         setAddress(Uri.fromParts(PhoneAccount.SCHEME_TEL, c.num, null), TelecomManager.PRESENTATION_ALLOWED)
         val name = app.state.name(c.num) ?: c.name
         val sim = app.state.simName(c.sub)
         setCallerDisplayName(listOfNotNull(name ?: app.format(c.num), sim).joinToString(" · "), TelecomManager.PRESENTATION_ALLOWED)
-        connectionCapabilities = CAPABILITY_MUTE or if (c.hold) CAPABILITY_HOLD or CAPABILITY_SUPPORT_HOLD else 0
+        connectionCapabilities = capabilities(c.hold)
     }
 
     override fun onShowIncomingCallUi() { app.notifier.showIncomingCall(local) }
@@ -493,6 +501,11 @@ class TetherConnection(private val app: ClientApp, val local: String, val inPhon
     }
 
     override fun onReject() = end(DisconnectCause.REJECTED)
+    override fun onReject(replyMessage: String?) {
+        val call = app.calls.calls.firstOrNull { it.local == local }
+        if (moving || call == null || replyMessage.isNullOrBlank()) { onReject(); return }
+        app.declineWithText(call, replyMessage)
+    }
     override fun onDisconnect() = end(DisconnectCause.LOCAL)
     override fun onAbort() = end(DisconnectCause.LOCAL)
 

@@ -357,3 +357,12 @@
 /* Link › Messages › SIM for texts */
 "SIM for texts" = "Mesajlar için SIM";
 "A new message starts on this SIM. A conversation starts on the SIM its other side last wrote to, so a reply goes out on the SIM the text came in on, or on the SIM you chose in that conversation. Phone's default: the Android phone's default for texts." = "Yeni mesaj bu SIM ile başlar. Bir sohbet, karşı tarafın en son yazdığı SIM ile başlar; yani yanıt, mesajın geldiği SIM'den ya da o sohbette sizin seçtiğiniz SIM'den gider. Telefonun varsayılanı: Android telefonun mesajlar için varsayılan SIM'i.";
+/* Decline a call with a text (#71) */
+"Decline with a message" = "Mesajla reddet";
+"Write…" = "Yaz…";
+"Declined Call" = "Reddedilen arama";
+"Ready replies" = "Hazır yanıtlar";
+"Offered when you decline a call with a message, and on the notifications of missed and declined calls. Kept on this iPhone only; one left empty goes back to its default." = "Bir aramayı mesajla reddederken ve cevapsız ya da reddedilen arama bildirimlerinde sunulur. Yalnızca bu iPhone'da tutulur; boş bırakılan varsayılanına döner.";
+"Can't talk right now. I'll call you back soon." = "Şu an konuşamıyorum, birazdan seni ararım.";
+"I'm driving. I'll call you later." = "Araba kullanıyorum, sonra ararım.";
+"Please text me." = "Lütfen mesaj at.";

@@ -352,4 +352,12 @@
     <!-- Link › Messages › SIM for texts (#97) -->
     <string name="text_sim">SIM for texts</string>
     <string name="text_sim_help">A new message starts on this SIM. A conversation starts on the SIM its other side last wrote to, so a reply goes out on the SIM the text came in on, or on the SIM you chose in that conversation. Phone\'s default: the Android phone\'s default for texts.</string>
+    <!-- Decline a call with a text (#71) -->
+    <string name="decline_with_text">Decline with a message</string>
+    <string name="write_reply">Write…</string>
+    <string name="quick_replies">Ready replies</string>
+    <string name="quick_replies_help">Offered when you decline a call with a message, and on missed-call notifications. Kept on this phone only; one left empty goes back to its default.</string>
+    <string name="quick_reply_1">Can\'t talk right now. I\'ll call you back soon.</string>
+    <string name="quick_reply_2">I\'m driving. I\'ll call you later.</string>
+    <string name="quick_reply_3">Please text me.</string>
 </resources>

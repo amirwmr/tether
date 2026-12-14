@@ -61,6 +61,12 @@ and call history. The SIM phone stays in a bag; you use the other phone.
   a call starts. Call statistics go to the Link log at the end of each call.
   The playout matches the iPhone's tuning of 2026-11-23: arrivals stamped off the link, depth from the arrival
   spread around the far clock's drift (first 2 s left out), frames dropped for lateness filled by Opus concealment.
+- **Decline with a text** (#71): **Message** on the ringing call screen and in the call notification (three ready
+  replies as choices, or one written), and **Reply** on the missed-call notification. The call is declined first
+  (`call.reject`), then the text goes out with `sms.send` on the SIM the call came in on, through the outbox while out
+  of reach (`model/QuickReplies.kt`, `ui/QuickReplyUi.kt`). The replies are edited in Link › Calls › Ready replies
+  and kept on this phone. Calls in the Phone app: its own quick responses come back as `onReject(String)`
+  (`CAPABILITY_CAN_SEND_RESPONSE_VIA_CONNECTION`) and are sent the same way.
 - **Keypad** with DTMF during calls; **Recents** grouped by day (day cards, a count for calls in a row from one number,
   a date bubble while scrolling; `model/RecentsLayout.kt`), with search, delete (one, picked calls or a whole day), clear and a missed-call badge; **Contacts** with
   Favourites (search, add, edit, star, block); **Messages** (a list with unread counts and dividers, and selecting several to mark read, mute, block or delete; conversations under a heading per day, pinned while
