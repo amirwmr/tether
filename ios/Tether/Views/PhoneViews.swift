@@ -27,7 +27,7 @@ struct RecentsView: View {
                 HStack(spacing: 12) {
                     Image(systemName: icon(e.type)).foregroundStyle(e.type == 3 || e.type == 5 ? .red : .secondary).frame(width: 22)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(e.name ?? model.displayName(e.num))
+                        Text(model.title(e))
                             .font(.body.weight(.semibold))
                             .foregroundStyle(e.type == 3 ? .red : .primary)
                         HStack(spacing: 6) {

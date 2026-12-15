@@ -238,6 +238,9 @@ final class AppModel {
     func photo(for number: String) -> String? { photoIndex[PhoneNumber.matchKey(number)] }
     /// A contact's name, else the number in a left-to-right isolate (so "+98…" keeps its plus sign in Persian layout).
     func displayName(_ number: String) -> String { name(for: number) ?? (number.isEmpty ? String(localized: "Unknown") : "\u{2066}\(formatted(number))\u{2069}") }
+    /// A Recents row's title: the contact's name now, else the name the call log kept, else the number (as the Android
+    /// client does; the call log's name can be stale, and older Android apps sent it blank).
+    func title(_ e: CallEntry) -> String { name(for: e.num) ?? e.name ?? displayName(e.num) }
     /// Country national numbers belong to: the default SIM's (from the Android phone), else this iPhone's region.
     var numberRegion: String? {
         let sim = sims.first(where: { $0.sub == status?.defaultSub && $0.country != nil }) ?? sims.first(where: { $0.country != nil })
@@ -915,7 +918,7 @@ final class AppModel {
                 let known = data.recents.map(\.id).max() ?? 0
                 let fresh = Int64(Date().addingTimeInterval(-600).timeIntervalSince1970 * 1000)
                 for c in b.items where (c.type == 3) && c.id > known && c.date > fresh && !isBlocked(c.num) && !data.recents.isEmpty && !firstCallSync {
-                    Notifications.shared.showMissedCall(c, from: c.name ?? displayName(c.num), sim: simName(c.sub))
+                    Notifications.shared.showMissedCall(c, from: title(c), sim: simName(c.sub))
                 }
                 var byId = Dictionary(uniqueKeysWithValues: data.recents.map { ($0.id, $0) })
                 for c in b.items { byId[c.id] = c }
