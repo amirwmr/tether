@@ -213,6 +213,10 @@
     <string name="action_read">Read</string>
     <string name="read_all">Read all</string>
     <string name="read_all_title">Mark all as read?</string>
+    <plurals name="keypad_more_contacts">
+        <item quantity="one">%d more contact</item>
+        <item quantity="other">%d more contacts</item>
+    </plurals>
     <plurals name="read_all_message">
         <item quantity="one">%d unread message will be marked as read here, on the Android phone and on your other devices.</item>
         <item quantity="other">%d unread messages will be marked as read here, on the Android phone and on your other devices.</item>

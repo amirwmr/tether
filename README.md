@@ -77,7 +77,8 @@ other clients and tools on the same link.
   **Link › Test your first call** on either client guides you through checking locked-screen ringing and audio both ways.
 - **Numbers from other apps**: a "Call with" action for Shortcuts and Siri (also finds a number in shared text),
   `tether://dial` links, call-backs from the Phone app's Recents, and on iOS 18.2+ with a paid developer account,
-  the default calling app for `tel:` links. Numbers are grouped like phones show them, on the keypad as you type.
+  the default calling app for `tel:` links. Numbers are grouped like phones show them, on the keypad as you type, and the keypad suggests contacts by
+  number or by name spelled on the keys (Latin and Persian letters).
 - **Messages** (SMS): every conversation, live new texts, send from either SIM, read state shared with the Android
   phone, delete, mute, block, one-time codes with a Copy button, links and phone numbers recognised. On the iPhone:
   select several conversations to delete or read them, Read All and an Unread filter; select part of a text, forward

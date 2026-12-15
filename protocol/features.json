@@ -579,6 +579,12 @@
         {"file": "android/app/src/test/java/app/tether/adb/AdbPairingTest.kt", "tests": ["AdbPairingTest"]},
         {"file": "android/app/src/test/java/app/tether/adb/HelperLifeTest.kt", "tests": ["HelperLifeTest"]}
       ]
-    }
+    },
+    {"id": "keypad-contact-suggestions", "area": "clients", "tests": [
+      {"file": "ios/TetherCore/Tests/TetherCoreTests/KeypadMatchTests.swift", "tests": ["KeypadMatchTests"]},
+      {"file": "android/client/src/test/java/app/tether/client/KeypadMatchTest.kt", "tests": ["KeypadMatchTest"]},
+      {"file": "ios/TetherUITests/PhoneUITests.swift", "tests": ["testKeypadSuggestsAContactSpelledOnTheKeys", "testKeypadSuggestsByNumberWithTheOthersInAMenu", "testKeypadSuggestsAPersianNameSpelledOnTheKeys"]},
+      {"file": "android/client/src/test/java/app/tether/client/screens/MainScreenTest.kt", "tests": ["theKeypadSuggestsAContactSpelledOnTheKeys", "theKeypadSuggestsByNumberWithTheOthersInAMenu", "theKeypadSuggestsAPersianNameSpelledOnTheKeys"]}
+    ]}
   ]
 }

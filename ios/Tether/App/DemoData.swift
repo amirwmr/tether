@@ -52,7 +52,9 @@ extension AppModel {
                            box: r.0 ? 1 : 2, read: true, sub: k == 6 ? 3 : 2))
             id += 1
         }
-        let contacts = [Contact(id: 50, name: "Bank Mellat", phones: [Phone(n: "+15550105")])] + people.enumerated().map { Contact(id: Int64($0.offset), name: $0.element.0, phones: [Phone(n: $0.element.1)], starred: $0.offset < 2) }
+        var contacts = [Contact(id: 50, name: "Bank Mellat", phones: [Phone(n: "+15550105")])] + people.enumerated().map { Contact(id: Int64($0.offset), name: $0.element.0, phones: [Phone(n: $0.element.1)], starred: $0.offset < 2) }
+        // A contact with a Persian name, for the Keypad's suggestions spelled with the Persian letters on the keys.
+        if args.contains("-TetherDemoPersianContact") { contacts.append(Contact(id: 60, name: "علی رضایی", phones: [Phone(n: "+15550106")])) }
         // Unknown numbers (not in contacts) show grouped: a test number, a short code, a USSD code.
         let unknown = ["+10000000001", "+10000000002", "*140#"]
         let recents = people.enumerated().map { CallEntry(id: Int64($0.offset), num: $0.element.1, date: now - Int64($0.offset) * 3_600_000, dur: 95, type: [1, 2, 3, 1][$0.offset], sub: $0.offset % 2 == 0 ? 3 : 2) }

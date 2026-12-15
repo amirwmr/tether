@@ -132,6 +132,8 @@ struct KeypadView: View {
     @State private var number = ""
     @State private var longPressedZero = false
     @State private var sub: Int?
+    /// Contacts for what is typed, best first (KeypadMatch): worked out once per key press, not on every redraw.
+    @State private var suggestions: [KeypadMatch.Suggestion] = []
 
     private let keys: [[(String, String)]] = [
         [("1", ""), ("2", "ABC"), ("3", "DEF")],
@@ -157,6 +159,34 @@ struct KeypadView: View {
                 }
             if let name = model.name(for: number), !number.isEmpty {
                 Text(name).font(.subheadline).foregroundStyle(.secondary)
+            } else if let best = suggestions.first {
+                // Contacts for the typed keys (their number, or their name spelled on the keys): the best one, and
+                // the others in a menu, in the line the name takes, so the keys never move while typing.
+                HStack(spacing: 10) {
+                    Button { number = PhoneNumber.digits(best.number) } label: {
+                        HStack(spacing: 6) {
+                            highlighted(best).lineLimit(1)
+                            Text(model.formatted(best.number)).foregroundStyle(.secondary).lineLimit(1)
+                                .environment(\.layoutDirection, .leftToRight)
+                        }
+                        .font(.subheadline)
+                    }
+                    .accessibilityIdentifier("keypad.suggestion")
+                    if suggestions.count > 1 {
+                        Menu {
+                            ForEach(suggestions.dropFirst().prefix(20), id: \.contactId) { s in
+                                Button { number = PhoneNumber.digits(s.number) } label: { Text(verbatim: "\(s.name)  \(model.formatted(s.number))") }
+                            }
+                        } label: {
+                            Text(verbatim: "+\(suggestions.count - 1)").font(.subheadline.weight(.semibold))
+                                .padding(.horizontal, 8).padding(.vertical, 2)
+                                .background(Color(.secondarySystemBackground), in: Capsule())
+                        }
+                        .accessibilityIdentifier("keypad.moreSuggestions")
+                        .accessibilityLabel(Text("\(suggestions.count - 1) more contacts"))
+                    }
+                }
+                .padding(.horizontal, 24)
             } else {
                 Button { if let s = UIPasteboard.general.string { number = PhoneNumber.digits(s) } } label: {
                     Label("Paste", systemImage: "doc.on.clipboard").font(.caption)
@@ -214,8 +244,21 @@ struct KeypadView: View {
             if number.isEmpty, let i = args.firstIndex(of: "-TetherDemoKeypad"), i + 1 < args.count { number = args[i + 1] }
             #endif
             takeRouted()
+            suggest()
         }
         .onChangeCompat(of: router.keypadNumber) { _ in takeRouted() }
+        .onChangeCompat(of: number) { _ in suggest() }
+    }
+
+    private func suggest() { suggestions = number.isEmpty ? [] : model.keypadIndex.suggestions(number) }
+
+    /// The contact's name with the letters the keys spelled in the accent colour.
+    private func highlighted(_ s: KeypadMatch.Suggestion) -> Text {
+        let u = s.name.utf16
+        guard let r = s.nameRange, r.lowerBound >= 0, r.upperBound <= u.count,
+              let a = String(u.prefix(r.lowerBound)), let b = String(u.dropFirst(r.lowerBound).prefix(r.count)),
+              let c = String(u.dropFirst(r.upperBound)) else { return Text(verbatim: s.name) }
+        return Text(verbatim: a) + Text(verbatim: b).foregroundColor(.accentColor).bold() + Text(verbatim: c)
     }
 
     /// A number from a link the owner did not call yet (cancelled, or the Android phone was not connected).

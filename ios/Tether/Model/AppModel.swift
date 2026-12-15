@@ -155,6 +155,14 @@ final class AppModel {
 
     private(set) var nameIndex: [String: String] = [:]
     private(set) var photoIndex: [String: String] = [:]
+    /// The contacts prepared for the Keypad's suggestions, built on first use after the contacts change.
+    @PerceptionIgnored private var keypadIndexCache: KeypadMatch.Index?
+    var keypadIndex: KeypadMatch.Index {
+        if let i = keypadIndexCache { return i }
+        let i = KeypadMatch.Index(data.contacts)
+        keypadIndexCache = i
+        return i
+    }
 
     private init() {
         data = AppModel.demoMode || AppModel.runningTests ? Snapshot() : store.load()
@@ -408,6 +416,7 @@ final class AppModel {
         }
         nameIndex = n
         photoIndex = p
+        keypadIndexCache = nil
     }
 
     /// Every control message this app sends goes out here (the call controller's too); returns the request id.
@@ -589,7 +598,7 @@ final class AppModel {
     /// Favourites: star / unstar on the Android phone (shown at once; the phone's answer re-syncs contacts).
     func setStarred(_ id: Int64, _ on: Bool) {
         guard requireLink() else { return }
-        if let i = data.contacts.firstIndex(where: { $0.id == id }) { data.contacts[i].starred = on }
+        if let i = data.contacts.firstIndex(where: { $0.id == id }) { data.contacts[i].starred = on; keypadIndexCache = nil }
         send(MsgType.contactStar, ContactStar(id: id, on: on), expectReply: true)
     }
 
