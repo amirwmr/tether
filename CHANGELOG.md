@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Call audio
+
+- Android phone: call audio on phones whose VoLTE calls an app carries itself, such as phh IMS on LineageOS and other
+  custom ROMs (a Galaxy S8 on LineageOS 23.2). None of the usual methods reached those calls: the interception API is
+  refused, the phone has no telephony devices, and the far end hears the app's own microphone recording. The helper
+  now finds the app that records and plays the call, and reroutes its audio with two audio policies (new method
+  `app_call`): its playback goes to the iPhone instead of the earpiece, and its recording is fed with the iPhone's
+  voice. phh IMS pins its recording to the built-in microphone, which a reroute never overrides, so the microphone is
+  taken out of Android's device list for the length of the call and put back at its end (also at the helper's next
+  start, after a crash). Calls the modem carries keep the usual methods.
+
 ## 1.3.8 — 2026-12-09
 
 ### iPhone

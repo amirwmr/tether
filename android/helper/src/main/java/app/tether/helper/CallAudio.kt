@@ -165,8 +165,12 @@ object CallAudio {
 
     // ---------------------------------------------------------------- capture
 
-    fun openCapture(method: String, rate: Int): Capture {
+    /** [carrier]: for `app_call`, the uid of the app carrying the call (AppCall.carrier). */
+    fun openCapture(method: String, rate: Int, carrier: Int = -1): Capture {
+        var policy: Any? = null
         val rec: AudioRecord = when (method) {
+            // The app that carries the call (AppCall): its playback looped back here instead of to the earpiece.
+            AppCall.METHOD -> appCallPolicy(carrier, rate, players = true).let { (p, r) -> policy = p; r as AudioRecord }
             "intercept" -> AudioManager::class.java
                 .getMethod("getCallDownlinkExtractionAudioRecord", AudioFormat::class.java)
                 .invoke(am, format(rate)) as AudioRecord
@@ -186,12 +190,13 @@ object CallAudio {
         val agc = if (method == "callfwd") CallForward.Agc() else null
         if (agc != null) CallFwdLevel.reset()
         if (rec.state != AudioRecord.STATE_INITIALIZED) {
-            rec.release(); error("AudioRecord not initialized")
+            rec.release(); policy?.let { unregisterPolicy(it) }; error("AudioRecord not initialized")
         }
         rec.startRecording()
         if (rec.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
-            rec.release(); error("startRecording failed")
+            rec.release(); policy?.let { unregisterPolicy(it) }; error("startRecording failed")
         }
+        val capPolicy = policy
         return object : Capture {
             override val name = method
             private var readFrames = 0L
@@ -219,7 +224,7 @@ object CallAudio {
                 return max - left
             }
             override fun halt() { runCatching { rec.stop() } }
-            override fun stop() { runCatching { rec.stop() }; runCatching { rec.release() } }
+            override fun stop() { runCatching { rec.stop() }; runCatching { rec.release() }; capPolicy?.let { unregisterPolicy(it) } }
         }
     }
 
@@ -310,8 +315,9 @@ object CallAudio {
      * playing when this returns, and Android has had time to report its route ([Inject.routedType]: the
      * caller judges it, see [InjectChoice]). A `telephony_tx` track routed anywhere but Telephony Tx is never returned.
      */
-    fun openInject(method: String, rate: Int, bufferMs: Int = 40): Inject {
-        if (method != "telephony_tx") return openInjectOnce(method, rate, bufferMs, lowLatency = false)
+    /** [carrier]: for `app_call`, the uid of the app carrying the call (AppCall.carrier). */
+    fun openInject(method: String, rate: Int, bufferMs: Int = 40, carrier: Int = -1): Inject {
+        if (method != "telephony_tx") return openInjectOnce(method, rate, bufferMs, lowLatency = false, carrier = carrier)
         // No low-latency (fast) track first: some Qualcomm HALs refuse a fast track on Telephony Tx and the policy then
         // plays it on the phone's own speaker instead (issue #15). Where the normal track is sent elsewhere, or Android
         // reports no route for it, the fast track (what 1.1.0 used, issue #14) gets the same check.
@@ -330,7 +336,7 @@ object CallAudio {
     /** A `telephony_tx` track that Android routed somewhere other than the call's uplink (already released). */
     class MisroutedException(msg: String) : IllegalStateException(msg)
 
-    private fun openInjectOnce(method: String, rate: Int, bufferMs: Int, lowLatency: Boolean): Inject {
+    private fun openInjectOnce(method: String, rate: Int, bufferMs: Int, lowLatency: Boolean, carrier: Int = -1): Inject {
         var policy: Any? = null
         val track: AudioTrack = when (method) {
             "intercept" -> AudioManager::class.java
@@ -343,6 +349,11 @@ object CallAudio {
             // Samsung's call-forwarding mode (CallForward): voice-communication audio goes to the far end. Android still
             // reports the earpiece as its route, so the telephony_tx route check below never applies to it.
             "callfwd" -> buildTrack(rate, AudioAttributes.USAGE_VOICE_COMMUNICATION, lowLatency = false)
+            // The app that carries the call (AppCall): its recording fed from this track instead of the microphone.
+            AppCall.METHOD -> appCallPolicy(carrier, rate, players = false).let { (p, t) -> policy = p; t as AudioTrack }.also {
+                // The calling app's recording is pinned to the built-in mic (phh IMS): without it, it takes the reroute.
+                ShellEnv.log("app_call: built-in mic ${MicUnplug.unplug()}")
+            }
             "policy_mix" -> {
                 val dev = telephonyDevice(true) ?: error("no telephony output device")
                 policy = registerUplinkPolicy(dev, rate)
@@ -403,6 +414,7 @@ object CallAudio {
                 runCatching { track.stop() }
                 runCatching { track.release() }
                 p?.let { unregisterPolicy(it) }
+                if (method == AppCall.METHOD) ShellEnv.log("app_call: built-in mic ${MicUnplug.replug()}")
             }
         }
     }
@@ -446,6 +458,148 @@ object CallAudio {
         val res = AudioManager::class.java.getMethod("registerAudioPolicy", policy.javaClass).invoke(am, policy) as Int
         if (res != 0) error("registerAudioPolicy returned $res")
         return policy
+    }
+
+    /**
+     * Whether the `app_call` recording reroute reaches a recording, without a call: the helper records with the
+     * VOICE_COMMUNICATION source as a calling app would, while a 1 kHz tone plays into the reroute. [mode]: the audio
+     * mode set meanwhile (3 = IN_COMMUNICATION, as phh IMS sets it). From the shell: `appcalltest [mode]`.
+     */
+    fun appCallLoopTest(mode: Int, recordFirst: Boolean = false, pinMic: Boolean = false, unplugMic: Boolean = false): JSONObject {
+        val o = JSONObject(); val rate = 16000
+        val oldMode = am.mode
+        if (mode != 0) runCatching { am.mode = mode }
+        val uid = android.os.Process.myUid()
+        var track: AudioTrack? = null; var policy: Any? = null; var rec: AudioRecord? = null
+        try {
+            // A calling app that is already recording when the reroute starts (phh IMS starts with the call).
+            if (recordFirst) rec = buildRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, rate).also {
+                // phh IMS pins its recording to the built-in mic (preferred device), which a dynamic policy never overrides.
+                if (pinMic) it.setPreferredDevice(am.getDevices(AudioManager.GET_DEVICES_INPUTS).first { d -> d.type == AudioDeviceInfo.TYPE_BUILTIN_MIC })
+                it.startRecording(); Thread.sleep(500)
+            }
+            o.put("before", rec?.routedDevice?.let { "${it.type}:${it.productName}" } ?: "none")
+            appCallPolicy(uid, rate, players = false).let { (p, t) -> policy = p; track = t as AudioTrack }
+            val tone = ShortArray(rate / 50) { (8000 * Math.sin(2 * Math.PI * 1000 * it / rate)).toInt().toShort() }
+            track!!.play()
+            if (unplugMic) o.put("unplug", MicUnplug.unplug())
+            val feeder = Thread { while (track?.playState == AudioTrack.PLAYSTATE_PLAYING) track?.write(tone, 0, tone.size) }.apply { start() }
+            Thread.sleep(200)
+            if (rec == null) rec = buildRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, rate).also { it.startRecording() }
+            val buf = ShortArray(rate / 50); var sum = 0.0; var n = 0L
+            repeat(100) { val r = rec!!.read(buf, 0, buf.size); for (i in 0 until maxOf(r, 0)) { sum += buf[i].toDouble() * buf[i]; n++ } }
+            o.put("mode", am.mode).put("recordRoutedTo", rec!!.routedDevice?.let { "${it.type}:${it.productName}" } ?: "none")
+                .put("trackRoutedTo", track!!.routedDevice?.let { "${it.type}:${it.productName}" } ?: "none")
+                .put("rmsDb", if (n > 0) 10 * Math.log10(sum / n / (32768.0 * 32768.0) + 1e-12) else -999.0)
+            runCatching { track!!.pause() }; feeder.join(500)
+        } catch (t: Throwable) { o.put("error", describe(t)) } finally {
+            runCatching { rec?.stop(); rec?.release() }; runCatching { track?.release() }; policy?.let { unregisterPolicy(it) }
+            if (unplugMic) o.put("replug", MicUnplug.replug())
+            runCatching { am.mode = oldMode }
+        }
+        return o
+    }
+
+    /**
+     * The built-in microphone taken away from the audio policy for the length of a call an app carries (AppCall):
+     * phh IMS pins its recording to it as its preferred device, and a pinned recording ignores the `app_call` reroute.
+     * With the microphone gone the policy moves the recording to the reroute; [replug] gives it back, also at the
+     * helper's start after a crash ([restoreLocalCallAudio]: a marker file keeps the microphone's address).
+     */
+    object MicUnplug {
+        private const val IN_BUILTIN_MIC = 0x80000004.toInt()
+        private val marker = java.io.File("/data/local/tmp/tether-mic-unplugged")
+        @Volatile private var unplugged: Pair<Any, String>? = null
+        private val sys by lazy { Class.forName("android.media.AudioSystem") }
+        private fun attrs(addr: String, name: String): Any = Class.forName("android.media.AudioDeviceAttributes")
+            .getConstructor(Int::class.javaPrimitiveType, String::class.java, String::class.java).newInstance(IN_BUILTIN_MIC, addr, name)
+        private fun set(a: Any, state: Int): Int = sys.getMethod("setDeviceConnectionState", a.javaClass, Int::class.javaPrimitiveType, Int::class.javaPrimitiveType)
+            .invoke(null, a, state, 0) as Int
+
+        @Synchronized fun unplug(): String {
+            val mic = am.getDevices(AudioManager.GET_DEVICES_INPUTS).firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_MIC } ?: return "no built-in mic"
+            val a = attrs(mic.address, mic.productName.toString())
+            runCatching { marker.writeText(AppCall.micMarker(mic.address, mic.productName.toString())) }
+            val r = runCatching { set(a, 0) }.getOrElse { marker.delete(); return "refused: ${describe(it)}" }
+            if (r == 0) unplugged = a to mic.address else marker.delete()
+            return "unplug ${mic.address}: $r"
+        }
+
+        @Synchronized fun replug(): String {
+            val (a, addr) = unplugged ?: runCatching { AppCall.parseMicMarker(marker.readText()) }.getOrNull()
+                ?.let { (addr, name) -> attrs(addr, name) to addr } ?: return "not unplugged"
+            val r = runCatching { set(a, 1) }.getOrElse { return "refused: ${describe(it)}" }
+            if (r == 0) { unplugged = null; marker.delete() }
+            return "replug $addr: $r"
+        }
+    }
+
+    /** The active recordings (source) and voice players (usage) with their uids, for AppCall.carrier. */
+    fun voiceStreams(): Pair<List<AppCall.Stream>, List<AppCall.Stream>> {
+        val recs = runCatching {
+            am.activeRecordingConfigurations.map { c ->
+                AppCall.Stream(c.javaClass.getMethod("getClientUid").invoke(c) as Int, c.clientAudioSource)
+            }
+        }.getOrDefault(emptyList())
+        val plays = runCatching {
+            am.activePlaybackConfigurations.map { c ->
+                AppCall.Stream(c.javaClass.getMethod("getClientUid").invoke(c) as Int, c.audioAttributes.usage)
+            }
+        }.getOrDefault(emptyList())
+        return recs to plays
+    }
+
+    /**
+     * One dynamic policy with one loopback mix for the app [uid] that carries the call (AppCall): [players] its
+     * playback into an AudioRecord sink (the far end for the iPhone), else its recording fed from an AudioTrack source
+     * (the iPhone's voice for the far end). Returns the registered policy and the record or track.
+     */
+    private fun appCallPolicy(uid: Int, rate: Int, players: Boolean): Pair<Any, Any> {
+        if (uid < 0) error("no app carries the call")
+        val ruleB = Class.forName("android.media.audiopolicy.AudioMixingRule\$Builder")
+        val ruleClass = Class.forName("android.media.audiopolicy.AudioMixingRule")
+        val mixClass = Class.forName("android.media.audiopolicy.AudioMix")
+        val mixB = Class.forName("android.media.audiopolicy.AudioMix\$Builder")
+        val polB = Class.forName("android.media.audiopolicy.AudioPolicy\$Builder")
+        val addRule = ruleB.getMethod("addMixRule", Int::class.javaPrimitiveType, Any::class.java)
+        val errors = ArrayList<String>()
+        // Recordings: by uid where Android allows it for recorders, else by the call's capture presets.
+        // Playback: that app's voice only (rules of different kinds must all match), not every sound of its uid; phh IMS
+        // runs as the system user, whose other sounds stay on this phone.
+        val voice = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION).build()
+        val ruleSets: List<List<Pair<Int, Any>>> = if (players) listOf(
+                listOf(ruleClass.getField("RULE_MATCH_UID").getInt(null) to uid, ruleClass.getField("RULE_MATCH_ATTRIBUTE_USAGE").getInt(null) to voice),
+                listOf(ruleClass.getField("RULE_MATCH_UID").getInt(null) to uid))
+            else listOf(
+                listOf(ruleClass.getField("RULE_MATCH_UID").getInt(null) to uid),
+                listOf(MediaRecorder.AudioSource.VOICE_COMMUNICATION, MediaRecorder.AudioSource.MIC).map { src ->
+                    ruleClass.getField("RULE_MATCH_ATTRIBUTE_CAPTURE_PRESET").getInt(null) to (AudioAttributes.Builder::class.java
+                        .getMethod("setCapturePreset", Int::class.javaPrimitiveType).invoke(AudioAttributes.Builder(), src) as AudioAttributes.Builder).build()
+                })
+        for (rules in ruleSets) for (fmt in listOf(outFormat(rate), format(rate))) {
+            var policy: Any? = null
+            try {
+                val rb = ruleB.getConstructor().newInstance()
+                rules.forEach { (r, v) -> addRule.invoke(rb, r, v) }
+                val mb = mixB.getConstructor(ruleClass).newInstance(ruleB.getMethod("build").invoke(rb))
+                mixB.getMethod("setFormat", AudioFormat::class.java).invoke(mb, fmt)
+                mixB.getMethod("setRouteFlags", Int::class.javaPrimitiveType).invoke(mb, mixClass.getField("ROUTE_FLAG_LOOP_BACK").getInt(null))
+                val mix = mixB.getMethod("build").invoke(mb)
+                val pb = polB.getConstructor(android.content.Context::class.java).newInstance(ShellEnv.context)
+                polB.getMethod("addMix", mixClass).invoke(pb, mix)
+                policy = polB.getMethod("build").invoke(pb)
+                val res = AudioManager::class.java.getMethod("registerAudioPolicy", policy.javaClass).invoke(am, policy) as Int
+                if (res != 0) { policy = null; error("registerAudioPolicy returned $res") }
+                val io = if (players) policy.javaClass.getMethod("createAudioRecordSink", mixClass).invoke(policy, mix)
+                    else policy.javaClass.getMethod("createAudioTrackSource", mixClass).invoke(policy, mix)
+                ShellEnv.log("app_call ${if (players) "playback" else "recording"} policy: rules ${rules.map { it.first }}, ${if (fmt.channelMask == AudioFormat.CHANNEL_OUT_MONO) "out" else "in"} format${if (errors.isEmpty()) "" else " (before: ${errors.joinToString("; ")})"}")
+                return policy!! to (io ?: error("the policy gave no ${if (players) "record" else "track"}"))
+            } catch (t: Throwable) {
+                policy?.let { unregisterPolicy(it) }
+                errors.add(describe(t))
+            }
+        }
+        error("app_call ${if (players) "playback" else "recording"} policy: ${errors.distinct().joinToString("; ")}")
     }
 
     private fun unregisterPolicy(policy: Any) {
@@ -959,6 +1113,8 @@ object CallAudio {
     fun restoreLocalCallAudio() {
         // A call-forwarding mode left on (helper crash, restart) silences every later call on this phone.
         runCatching { callFwdOffLeftover() }
+        // A helper that died in an app's call (AppCall) would leave the phone without its microphone.
+        runCatching { MicUnplug.replug().takeIf { it != "not unplugged" }?.let { ShellEnv.log("leftover: built-in mic $it") } }
         CodecMic.restore()
         if (VendorKeys.pending()) {
             runCatching { restoreKeys(silence).forEach { am.setParameters(it) } }
