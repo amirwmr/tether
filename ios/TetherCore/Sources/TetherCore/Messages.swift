@@ -107,9 +107,27 @@ public struct CallEntry: Codable, Equatable, Hashable, Sendable, Identifiable {
     public var type: Int
     public var sub: Int?
 
+    /// A blank `name` (older Android apps sent the call log's empty cached name as is) is stored as nil, so the
+    /// entry shows its number or contact instead of an empty title.
     public init(id: Int64, num: String, name: String? = nil, date: Int64, dur: Int, type: Int, sub: Int? = nil) {
-        self.id = id; self.num = num; self.name = name; self.date = date
+        self.id = id; self.num = num; self.name = CallEntry.nonBlank(name); self.date = date
         self.dur = dur; self.type = type; self.sub = sub
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(Int64.self, forKey: .id)
+        num = try c.decode(String.self, forKey: .num)
+        name = CallEntry.nonBlank(try c.decodeIfPresent(String.self, forKey: .name))
+        date = try c.decode(Int64.self, forKey: .date)
+        dur = try c.decode(Int.self, forKey: .dur)
+        type = try c.decode(Int.self, forKey: .type)
+        sub = try c.decodeIfPresent(Int.self, forKey: .sub)
+    }
+
+    private static func nonBlank(_ s: String?) -> String? {
+        guard let s, !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return s
     }
 }
 

@@ -21,6 +21,18 @@ final class DisplayTests: XCTestCase {
         XCTAssertEqual(m.displayName("+10000000001"), "Test Person")
     }
 
+    /// A Recents row shows the contact's name even when the call log's name is blank or stale, else the number.
+    func testRecentTitle() throws {
+        var s = Snapshot(); s.contacts = [Contact(id: 1, name: "Test Person", phones: [Phone(n: "+10000000001")])]
+        m.resetForTests(s)
+        let blank = try JSONDecoder().decode(CallEntry.self, from: Data(#"{"id":1,"num":"+10000000001","name":"","date":1,"dur":0,"type":2}"#.utf8))
+        XCTAssertEqual(m.title(blank), "Test Person")
+        XCTAssertEqual(m.title(CallEntry(id: 2, num: "+10000000001", name: "Old Name", date: 1, dur: 0, type: 2)), "Test Person")
+        let stranger = CallEntry(id: 3, num: "+10000000002", name: "", date: 1, dur: 0, type: 2)
+        XCTAssertTrue(m.title(stranger).filter(\.isNumber).hasSuffix("10000000002"))
+        XCTAssertEqual(m.title(CallEntry(id: 4, num: "+10000000002", name: "Cached", date: 1, dur: 0, type: 2)), "Cached")
+    }
+
     func testEmptyNumberIsUnknown() {
         XCTAssertFalse(m.displayName("").contains("\u{2066}"))
         XCTAssertFalse(m.displayName("").isEmpty)

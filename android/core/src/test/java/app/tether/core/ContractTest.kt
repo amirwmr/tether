@@ -162,6 +162,15 @@ class ContractTest {
         }
     }
 
+    @Test fun aBlankCallLogNameIsNotSent() {
+        // Android's call log gives CACHED_NAME "" for numbers it has no name for; sent, clients showed an empty title.
+        for (blank in listOf("", " ")) {
+            val o = CallEntry(1, "+10000000001", blank, 1_000, 32, 2, 1).json()
+            assertFalse("name \"$blank\" sent", o.has("name"))
+        }
+        assertEquals("Test", CallEntry(1, "+10000000001", "Test", 1_000, 32, 2, 1).json().getString("name"))
+    }
+
     @Test fun callInfoJsonMatchesFixtures() {
         // `elsewhere` / `where` are added per receiver by Hub.callJson, so they are not part of CallInfo.json().
         for ((name, v) in variants("call.state").filterKeys { it != "unknown" }) {
