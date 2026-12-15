@@ -39,6 +39,7 @@ import app.tether.client.link.BleCentral
 import app.tether.client.link.LinkService
 import app.tether.client.model.ChatCategory
 import app.tether.client.model.Conversation
+import app.tether.client.model.KeypadMatch
 import app.tether.client.model.RecentsLayout
 import app.tether.client.model.incoming
 import app.tether.client.model.Search
@@ -573,6 +574,10 @@ class MainActivity : Activity() {
     private lateinit var keypadCalls: LinearLayout
     private lateinit var keypadAdd: View
     private lateinit var keypadUssd: View
+    private lateinit var keypadMore: TextView
+    private var keypadSuggestions: List<KeypadMatch.Suggestion> = emptyList()
+    /** The contacts prepared for the suggestions, kept until the contact list changes (a new list then). */
+    private var keypadIndex: Pair<List<app.tether.core.Contact>, KeypadMatch.Index>? = null
 
     /** The keypad is built once while it is shown; a key press or a state change only updates its texts and buttons. */
     private fun keypad() {
@@ -593,8 +598,20 @@ class MainActivity : Activity() {
             onLong = { number.clear(); updateKeypad() }) { if (number.isNotEmpty()) number.deleteCharAt(number.length - 1); updateKeypad() }
         box.addView(row(View(this).apply { layoutParams = LinearLayout.LayoutParams(dp(48), dp(48)) }, keypadNumber.weight(), keypadBack),
             LinearLayout.LayoutParams(-1, dp(64)))
-        keypadWho = label("", R.color.muted, 14f).apply { gravity = Gravity.CENTER; textAlignment = View.TEXT_ALIGNMENT_CENTER; maxLines = 1 }
-        box.addView(keypadWho, LinearLayout.LayoutParams(-1, -2))
+        // Under the number: the contact it belongs to, or the contacts for the typed keys (their number, or their name
+        // spelled on the keys): the best one, tapped to take its number, and the others behind "+N".
+        keypadWho = label("", R.color.muted, 14f).apply { gravity = Gravity.CENTER; textAlignment = View.TEXT_ALIGNMENT_CENTER; maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setOnClickListener { keypadSuggestions.firstOrNull()?.let { takeSuggestion(it) } } }
+        keypadMore = chip("", false, null) {
+            val others = keypadSuggestions.drop(1).take(20)
+            android.widget.PopupMenu(this, keypadMore).apply {
+                others.forEachIndexed { i, s -> menu.add(0, i, i, "${s.name}  ${app.format(s.number)}") }
+                setOnMenuItemClickListener { item -> others.getOrNull(item.itemId)?.let { takeSuggestion(it) }; true }
+            }.show()
+        }.apply { (layoutParams as LinearLayout.LayoutParams).marginEnd = 0; (layoutParams as LinearLayout.LayoutParams).marginStart = dp(8) }
+        box.addView(row(keypadWho.apply { layoutParams = LinearLayout.LayoutParams(-2, -2) }, keypadMore,
+            gravity = Gravity.CENTER), LinearLayout.LayoutParams(-1, dp(40)))
         val grid = GridLayout(this).apply { columnCount = 3; layoutDirection = View.LAYOUT_DIRECTION_LTR }
         val keys = listOf("1" to "", "2" to "ABC", "3" to "DEF", "4" to "GHI", "5" to "JKL", "6" to "MNO", "7" to "PQRS", "8" to "TUV", "9" to "WXYZ", "*" to "", "0" to "+", "#" to "")
         for ((k, sub) in keys) {
@@ -613,6 +630,26 @@ class MainActivity : Activity() {
         return ScrollView(this).apply { addView(box) }
     }
 
+    /** A suggested contact's name, the letters the keys spelled in the accent colour, then its number. */
+    private fun suggestionText(s: KeypadMatch.Suggestion): CharSequence = android.text.SpannableStringBuilder(s.name).apply {
+        s.nameRange?.let { r ->
+            if (r.first >= 0 && r.last < s.name.length) {
+                setSpan(android.text.style.ForegroundColorSpan(col(R.color.accent)), r.first, r.last + 1, 0)
+                setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), r.first, r.last + 1, 0)
+            }
+        }
+        val at = length
+        append("  ").append("\u2066").append(app.format(s.number)).append("\u2069")
+        setSpan(android.text.style.ForegroundColorSpan(col(R.color.muted)), at, length, 0)
+    }
+
+    private fun keypadIndexFor(contacts: List<app.tether.core.Contact>): KeypadMatch.Index =
+        keypadIndex?.takeIf { it.first === contacts }?.second ?: KeypadMatch.Index(contacts).also { keypadIndex = contacts to it }
+
+    private fun takeSuggestion(s: KeypadMatch.Suggestion) {
+        number.clear(); number.append(dialable(s.number)); updateKeypad()
+    }
+
     /** The carrier-code screen, with [code] typed in (sent at once when it is a code) on SIM [sub]. */
     private fun openUssd(code: String, sub: Int?) {
         startActivity(Intent(this, UssdActivity::class.java).putExtra(UssdActivity.EXTRA_CODE, code).apply { sub?.let { putExtra(UssdActivity.EXTRA_SUB, it) } }
@@ -623,7 +660,15 @@ class MainActivity : Activity() {
         val n = number.toString()
         keypadNumber.text = if (n.isEmpty()) "" else app.format(n)
         val name = app.state.name(n)
-        keypadWho.text = name ?: ""
+        keypadSuggestions = if (n.isEmpty() || name != null) emptyList() else keypadIndexFor(app.state.contacts).suggestions(n)
+        val best = keypadSuggestions.firstOrNull()
+        keypadWho.text = name ?: best?.let { suggestionText(it) } ?: ""
+        keypadWho.isClickable = name == null && best != null
+        keypadWho.setTextColor(col(if (keypadWho.isClickable) R.color.text else R.color.muted))
+        val more = keypadSuggestions.size - 1
+        keypadMore.visibility = if (name == null && more > 0) View.VISIBLE else View.GONE
+        keypadMore.text = "+$more"
+        keypadMore.contentDescription = if (more > 0) resources.getQuantityString(R.plurals.keypad_more_contacts, more, more) else null
         keypadBack.visibility = if (n.isEmpty()) View.INVISIBLE else View.VISIBLE
         val code = UssdCodes.valid(n)
         keypadAdd.visibility = if (n.isNotEmpty() && name == null && !code) View.VISIBLE else View.INVISIBLE

@@ -233,6 +233,43 @@ class MainScreenTest {
         assertFalse(texts(a).toString(), has(a, "12"))
     }
 
+    /** Keys that spell a contact's name (T9) offer it under the number; a tap puts its number on the keypad. */
+    @Test fun theKeypadSuggestsAContactSpelledOnTheKeys() {
+        tab(R.string.tab_keypad)
+        for (k in listOf("2, ABC", "3, DEF", "2, ABC")) tap(byDesc(a, k))
+        val s = Screens.find(a, "Ada Test")
+        assertNotNull("no suggestion for keys that spell Ada: ${texts(a)}", s)
+        assertTrue("the suggestion cannot be tapped", s!!.isClickable)
+        tap(s)
+        assertTrue(texts(a).toString(), has(a, ADA))
+        assertFalse("the contact's own number is still a suggestion", Screens.find(a, "Ada Test")!!.isClickable)
+    }
+
+    /** Keys found in several numbers: the best (a favourite) under the number, the others behind "+N". */
+    @Test fun theKeypadSuggestsByNumberWithTheOthersInAMenu() {
+        tab(R.string.tab_keypad)
+        for (k in listOf("1", "0, +", "0, +")) tap(byDesc(a, k))
+        assertTrue("the favourite is not the best suggestion: ${texts(a)}", Screens.find(a, "Ada Test") != null)
+        val more = byDesc(a, app.resources.getQuantityString(R.plurals.keypad_more_contacts, 1, 1))
+        tap(more)
+        val menu = org.robolectric.shadows.ShadowPopupMenu.getLatestPopupMenu()
+        assertNotNull("+1 opened no menu", menu)
+        assertEquals(1, menu.menu.size())
+        assertTrue(menu.menu.getItem(0).title.toString(), menu.menu.getItem(0).title.toString().startsWith("Bob Test"))
+        menu.menu.performIdentifierAction(menu.menu.getItem(0).itemId, 0)
+        assertTrue(texts(a).toString(), has(a, ClientFixture.BOB))
+    }
+
+    /** A Persian name is spelled with the Persian letters on the keys (ع 9, ل 8, ی 7). */
+    @Test fun theKeypadSuggestsAPersianNameSpelledOnTheKeys() {
+        app.state.received("contacts.batch", org.json.JSONObject().put("full", true).put("more", false).put("version", "t9").put("items", org.json.JSONArray().put(org.json.JSONObject().put("id", 9)
+            .put("name", "علی رضایی").put("starred", false).put("emails", org.json.JSONArray())
+            .put("phones", org.json.JSONArray().put(org.json.JSONObject().put("n", "+10000000009").put("type", "mobile"))))), null)
+        tab(R.string.tab_keypad)
+        for (k in listOf("9, WXYZ", "8, TUV", "7, PQRS")) tap(byDesc(a, k))
+        assertNotNull("no suggestion for keys that spell علی: ${texts(a)}", Screens.find(a, "علی رضایی"))
+    }
+
     @Test fun aCarrierCodeOnACallButtonOpensTheUssdScreen() {
         app.state.received("status", app.state.status!!.put("tools", org.json.JSONObject().put("ussd", true)), null)
         tab(R.string.tab_keypad)

@@ -211,6 +211,10 @@
     <string name="action_read">Okundu</string>
     <string name="read_all">Tümünü oku</string>
     <string name="read_all_title">Tümü okundu olarak işaretlensin mi?</string>
+    <plurals name="keypad_more_contacts">
+        <item quantity="one">%d kişi daha</item>
+        <item quantity="other">%d kişi daha</item>
+    </plurals>
     <plurals name="read_all_message">
         <item quantity="one">%d okunmamış mesaj burada, Android telefonda ve diğer cihazlarınızda okundu olarak işaretlenecek.</item>
         <item quantity="other">%d okunmamış mesaj burada, Android telefonda ve diğer cihazlarınızda okundu olarak işaretlenecek.</item>
