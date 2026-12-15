@@ -6,6 +6,7 @@ import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import app.tether.R
+import app.tether.adb.RootStart
 import app.tether.audio.CallForwardMemory
 import app.tether.audio.UplinkPreference.Method
 import app.tether.helper.CallAudio
@@ -23,6 +24,7 @@ class SettingsActivity : Screen() {
         microphone()
         uplinkMethod()
         callAudioFix()
+        rootStart()
 
         val calls = card()
         row(calls, R.drawable.ic_ui_call, Tone.NEUTRAL, getString(R.string.ui_call_screen), getString(R.string.ui_call_screen_sub),
@@ -157,6 +159,19 @@ class SettingsActivity : Screen() {
         if (!Build.MANUFACTURER.equals("samsung", ignoreCase = true)) return
         row(c, null, Tone.NEUTRAL, getString(R.string.ui_callfwd_switch), getString(R.string.ui_callfwd_switch_sub),
             end = toggle(app.hub.audio.callFwdAllowed, getString(R.string.ui_callfwd_switch)) { on -> app.hub.audio.setCallFwdAllowed(on) })
+    }
+
+    /**
+     * "Start with root" on a phone with `su` (RootStart): the call-audio helper starts with root, so without Wi-Fi too.
+     * A phone without `su` never shows it; turning it on asks the root manager once.
+     */
+    private fun rootStart() {
+        if (!rootStartOn() && !RootStart.present()) return
+        val c = card()
+        val via = app.hub.audio.helperStatus().optString("via")
+        row(c, null, Tone.NEUTRAL, getString(R.string.root_start_title),
+            getString(R.string.root_start_sub) + if (rootStartOn() && via == "adb") "\n" + getString(R.string.root_start_adb_now) else "",
+            end = toggle(rootStartOn(), getString(R.string.root_start_title)) { on -> if (on) turnOnRootStart() else turnOffRootStart() })
     }
 
     @Volatile private var moduleAsked = false

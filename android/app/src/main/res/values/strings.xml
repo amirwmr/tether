@@ -350,4 +350,13 @@
     <string name="fix_not_for">This phone\'s audio configuration has no route for your iPhone\'s voice into calls, and its audio files are not the kind Tether can change: %1$s</string>
     <string name="fix_no_root">This phone\'s audio configuration has no route for your iPhone\'s voice into calls: the other side hears this phone\'s own microphone. Rooted with Magisk (Shell allowed), Tether can add the route.</string>
     <string name="fix_no_magisk">This phone\'s audio configuration has no route for your iPhone\'s voice into calls. Tether can add one only with Magisk.</string>
+    <string name="ui_use_root">Use root</string>
+    <string name="ui_no_audio_wifi_root">The audio helper can\'t start without Wi-Fi. This phone is rooted: start it with root instead, and call audio works without Wi-Fi.</string>
+    <string name="root_start_title">Start call audio with root</string>
+    <string name="root_start_sub">For a rooted phone: the call-audio helper starts with root instead of Wireless debugging, so call audio works without Wi-Fi, also right after a restart.</string>
+    <string name="root_start_adb_now">The helper running now was started through Wireless debugging; it is started with root next time.</string>
+    <string name="root_start_confirm">Start call audio with root? Your root manager (Magisk) asks you to allow root for Tether. Tether uses it only to start its call-audio helper as Shell, the same rights Wireless debugging gives it, and to grant its own permissions. At your own risk: turn it off here, or deny Tether in Magisk.</string>
+    <string name="root_start_asking">Allow root for Tether in your root manager\'s prompt…</string>
+    <string name="root_start_on">Call audio now starts with root, Wi-Fi or not.</string>
+    <string name="root_start_failed">Not turned on: %1$s. Call audio still starts through Wireless debugging.</string>
 </resources>

@@ -182,28 +182,27 @@ class Adb private constructor(private val ctx: Context) : AbsAdbConnectionManage
             return cm.allNetworks.any { n -> cm.getNetworkCapabilities(n)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true }
         }
 
-        /** After pairing: grant ourselves what we need through adb once. */
-        fun bootstrap(ctx: Context): String {
-            val adb = get(ctx)
+        /** After pairing: grant ourselves what we need through adb once ([sh]: or through root, RootStart). */
+        fun bootstrap(ctx: Context, sh: (String) -> String = { get(ctx).shell(it) }): String {
             val pkg = ctx.packageName
             val sb = StringBuilder()
-            sb.append(adb.shell("pm grant $pkg android.permission.WRITE_SECURE_SETTINGS 2>&1"))
+            sb.append(sh("pm grant $pkg android.permission.WRITE_SECURE_SETTINGS 2>&1"))
             for (p in listOf("READ_SMS", "RECEIVE_SMS", "SEND_SMS", "READ_CONTACTS", "WRITE_CONTACTS", "READ_CALL_LOG", "WRITE_CALL_LOG",
                 "READ_PHONE_STATE", "READ_PHONE_NUMBERS", "CALL_PHONE", "ANSWER_PHONE_CALLS") +
                 (if (Build.VERSION.SDK_INT >= 31) listOf("BLUETOOTH_CONNECT", "BLUETOOTH_ADVERTISE") else emptyList()) +
                 (if (Build.VERSION.SDK_INT >= 33) listOf("POST_NOTIFICATIONS") else emptyList())) {
-                sb.append(adb.shell("pm grant $pkg android.permission.$p 2>&1"))
+                sb.append(sh("pm grant $pkg android.permission.$p 2>&1"))
             }
-            sb.append(adb.shell("cmd deviceidle whitelist +$pkg 2>&1"))
-            sb.append(allowSmsWrite(ctx))
+            sb.append(sh("cmd deviceidle whitelist +$pkg 2>&1"))
+            sb.append(allowSmsWrite(ctx, sh))
             // Scheduled texts on time: exact alarms ("Alarms & reminders", off by default from Android 14).
-            sb.append(allowExactAlarms(ctx))
+            sb.append(allowExactAlarms(ctx, sh))
             return sb.toString()
         }
 
         /** Scheduled texts on time: exact alarms ("Alarms & reminders", off by default from Android 14), through adb. */
-        fun allowExactAlarms(ctx: Context): String = if (Build.VERSION.SDK_INT < 31) "" else try {
-            get(ctx).shell("appops set ${ctx.packageName} SCHEDULE_EXACT_ALARM allow 2>&1")
+        fun allowExactAlarms(ctx: Context, sh: (String) -> String = { get(ctx).shell(it) }): String = if (Build.VERSION.SDK_INT < 31) "" else try {
+            sh("appops set ${ctx.packageName} SCHEDULE_EXACT_ALARM allow 2>&1")
         } catch (t: Throwable) {
             "appops: ${t.message}"
         }
@@ -212,8 +211,8 @@ class Adb private constructor(private val ctx: Context) : AbsAdbConnectionManage
          * Lets Tether mark messages as read although it is not the default SMS app: the WRITE_SMS app-op,
          * which only the shell may set. Cheap and idempotent, so it is repeated whenever the helper starts.
          */
-        fun allowSmsWrite(ctx: Context): String = try {
-            get(ctx).shell("appops set ${ctx.packageName} WRITE_SMS allow 2>&1")
+        fun allowSmsWrite(ctx: Context, sh: (String) -> String = { get(ctx).shell(it) }): String = try {
+            sh("appops set ${ctx.packageName} WRITE_SMS allow 2>&1")
         } catch (t: Throwable) {
             "appops: ${t.message}"
         }

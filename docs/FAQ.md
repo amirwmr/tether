@@ -86,6 +86,9 @@ cable also stops the helper (Samsung restarts adb): turn on Wi-Fi for a few seco
 again without Wi-Fi. A call that starts without the helper shows "No call audio: turn on Wi-Fi on this phone for a
 moment" on the Android phone and on the iPhone.
 
+On a rooted phone, **Settings › Start call audio with root** starts the helper with root instead: then it needs no
+Wi-Fi at all, not even after a restart ([SETUP.md](SETUP.md#rooted-phone-start-call-audio-with-root)).
+
 ### Mobile data is on, but the iPhone shows it off
 
 Up to 1.2.5 some dual-SIM phones on custom ROMs (a Poco X3 Pro, #14) switched mobile data correctly but showed the

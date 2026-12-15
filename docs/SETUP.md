@@ -49,6 +49,16 @@ with it; off Wi-Fi it cannot start again until Wi-Fi is on for a few seconds. Th
 the cable is in, and a call without the helper shows "No call audio: turn on Wi-Fi on this phone for a moment"
 (TROUBLESHOOTING.md, "Call audio stops when the Android phone leaves Wi-Fi").
 
+### Rooted phone: start call audio with root
+
+On a rooted phone (Magisk or another root manager with `su`), **Settings › Start call audio with root** starts the
+helper with root instead of through adb. It then starts without Wi-Fi, also right after a restart, and keeps running
+when Wi-Fi goes or the USB cable is pulled; none of the notes above apply. Turning it on asks your root manager to
+allow root for Tether once. Tether uses root only to start the helper as Shell (the same rights Wireless debugging
+gives it) and to grant its own permissions, so it also works without ever pairing Wireless debugging. If `su` does not
+answer, Tether falls back to adb. A phone without `su` does not show the switch; when Wi-Fi is missing on a rooted
+phone, the main screen's "No call audio" banner offers **Use root**.
+
 ### TCP debugging (Android 8 to 10, or no Wi-Fi)
 
 Android 8 to 10 have no Wireless debugging, and Wireless debugging also needs a Wi-Fi network the phone trusts. For those
