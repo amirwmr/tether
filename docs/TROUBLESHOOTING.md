@@ -131,6 +131,15 @@ iPhone. The iPhone's voice is injected into the call's uplink by the Android pho
   until you switch the setting off and on. If calls made on the Android phone itself ever
   have no sound after a bridged call, connect it to Wi-Fi for a moment so the helper starts (it switches the mode off),
   or restart the phone; the main screen says so when Tether cannot check it.
+- **VoLTE calls an app carries itself** (phh IMS on LineageOS and other custom ROMs; seen on a Galaxy S8 with LineageOS
+  23.2). The interception API is refused for them and the phone has no telephony devices, so none of the ways above
+  reaches the call. Tether then finds the app that records and plays the call and reroutes that app's own audio
+  (inject and capture method `app_call`): its playback goes to the iPhone, its recording takes the iPhone's voice. The
+  link log says `the call is carried by app uid …`. phh IMS pins its recording to the built-in microphone, so for the
+  length of the call the microphone is taken out of Android's device list (apps that record meanwhile hear the
+  iPhone's voice, not the room) and put back at the call's end, and whenever the audio helper starts. If the Android
+  phone's microphone ever stays silent after a bridged call, connect it to Wi-Fi for a moment so the helper starts, or
+  restart the phone. With VoLTE off such phones carry calls through the modem, where these ways may not reach them.
 - **The phone takes the injected voice but does not send it.** `is taken at about 14768 Hz instead of 16000 Hz` in the
   link log: the phone plays the iPhone's voice somewhere off the call's clock (seen on a Poco X3 Pro, issue #14).
   Nothing in Tether can prove where it goes from there: please send the Android phone's problem report (below).

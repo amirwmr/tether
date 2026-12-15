@@ -44,6 +44,7 @@ object HelperMain {
                 "module" -> println(MagiskModule.handle(JSONObject().put("do", args.getOrNull(1) ?: "state")).toString(2))
                 "diag" -> println(Diag.full(null).toString(2))
                 "selftest" -> println(CallAudio.selfTest().toString(2))
+                "appcalltest" -> println(CallAudio.appCallLoopTest(args.getOrNull(1)?.toIntOrNull() ?: 0, "late" in args, "pin" in args, "unplug" in args).toString(2))
                 "record" -> record(args[1], args[2].toInt(), args[3])
                 "tone" -> tone(args[1], args[2].toInt())
                 "param" -> { // param <key=value>... : set vendor audio parameters, then read each key back
@@ -412,6 +413,13 @@ object HelperMain {
                 // Each direction has its own grace for the interception API (a slow capture used to leave the
                 // injection none, issue #14), and every inject method is tried until one is routed to the call.
                 val errs = ArrayList<String>()
+                // An app that carries the call itself (AppCall: VoLTE through phh IMS): its streams may start a moment
+                // after it sets the audio mode, so look for them up to 2 s; then its own audio is rerouted, first.
+                val carrier = findCarrier(gen)
+                appCallCarrier = carrier ?: -1
+                if (carrier != null) ShellEnv.log("the call is carried by app uid $carrier: its own audio is rerouted (app_call)")
+                val capOrder = AppCall.order(carrier, capOrder)
+                val injOrder = AppCall.order(carrier, injOrder)
                 // Samsung's call-forwarding mode (CallForward): first when this phone remembers it worked, else only
                 // when every usual inject method failed to open, never on the test line.
                 // Opt-in: without it (and on other makers, and on the test line) the switches are not even read.
@@ -424,9 +432,9 @@ object HelperMain {
                 }
                 var fwdWhy: String? = null
                 var fwdPaths: Pair<Capture, Inject>? = null
-                val before = if (callFwdBlocked || !fwdHas) null else CallForward.decide(fwdInputs(), CallForward.Decision.Phase.BEFORE)
+                val before = if (callFwdBlocked || !fwdHas || carrier != null) null else CallForward.decide(fwdInputs(), CallForward.Decision.Phase.BEFORE)
                 if (before?.use == CallForward.Use.FIRST) { fwdPaths = openCallFwd(rate, errs); if (fwdPaths != null) fwdWhy = before.why }
-                var cap: Capture? = fwdPaths?.first ?: PathOpener<Capture>("capture", OpenGate(), openEnv(gen), open = { CallAudio.openCapture(it, rate) },
+                var cap: Capture? = fwdPaths?.first ?: PathOpener<Capture>("capture", OpenGate(), openEnv(gen), open = { CallAudio.openCapture(it, rate, appCallCarrier) },
                     close = { it.stop() }, describe = CallAudio::describe).run(capOrder, errs)?.path
                 val injOpener = injectOpener(gen, rate, injectMs)
                 val opened = if (fwdPaths != null) null else injOpener.run(injOrder, errs)
@@ -556,7 +564,7 @@ object HelperMain {
         private fun startInfo(): JSONObject {
             val cap = capture; val inj = inject
             // In the call-forwarding mode Android reports the earpiece while the track goes into the call: no verdict.
-            val routedCall = inj?.takeIf { CallForward.trustsRoute(it.name) }?.let { CallAudio.routedToCall(it.routedType(), testLine) }
+            val routedCall = inj?.takeIf { CallForward.trustsRoute(it.name) && AppCall.trustsRoute(it.name) }?.let { CallAudio.routedToCall(it.routedType(), testLine) }
             return JSONObject().put("id", startId).put("capture", cap?.name ?: JSONObject.NULL).put("inject", inj?.name ?: JSONObject.NULL)
                 .put("testLineFarEnd", farEnd).put("routed", inj?.routedTo() ?: JSONObject.NULL).put("routedToCall", routedCall ?: JSONObject.NULL)
                 .put("injectWhy", injectWhy).apply { injectSwitched?.let { put("injectSwitched", it) } }
@@ -583,7 +591,7 @@ object HelperMain {
 
         /** The injection side: every method judged by where Android routed its track (InjectChoice). */
         private fun injectOpener(gen: Int, rate: Int, injectMs: Int) = PathOpener<Inject>("inject", OpenGate(), openEnv(gen),
-            open = { CallAudio.openInject(it, rate, injectMs) }, close = { it.stop() },
+            open = { CallAudio.openInject(it, rate, injectMs, appCallCarrier) }, close = { it.stop() },
             // The test line (VoIP, no network behind it) keeps the interception track as before: its far end is simulated.
             judge = { m, i -> (if (testLine && m == "intercept") InjectChoice.Verdict.KEEP else InjectChoice.judge(m, InjectChoice.route(i.routedType(), testLine))) to "routed ${i.routedTo()}" },
             describe = CallAudio::describe, onlyIfNothingElse = setOf("policy_mix"))
@@ -624,6 +632,30 @@ object HelperMain {
                 } finally { audioLock.unlock() }
             }, "inject-switch").apply { start() }
             return true
+        }
+
+        /** This call's carrying app (AppCall), -1 for calls the modem carries: for the `app_call` capture and injection. */
+        @Volatile private var appCallCarrier = -1
+
+        /** The uid of an app carrying this call (AppCall), looked for up to 2 s; null for calls the modem carries. */
+        private fun findCarrier(gen: Int): Int? {
+            if (testLine) return null
+            // The helper itself and Tether's own app (it plays nothing in a bridged call, but never reroute it).
+            val ours = setOfNotNull(android.os.Process.myUid(),
+                runCatching { ShellEnv.context.packageManager.getPackageUid("app.tether.android", 0) }.getOrNull())
+            val until = System.currentTimeMillis() + 2000
+            while (running && callGen == gen) {
+                val mode = CallAudio.audioMode()
+                if (mode != AppCall.MODE_IN_COMMUNICATION) return null
+                val (recs, plays) = CallAudio.voiceStreams()
+                AppCall.carrier(mode, testLine, ours, recs, plays)?.let { return it }
+                if (System.currentTimeMillis() >= until) {
+                    ShellEnv.log("no app carries the call: recordings ${recs.map { "${it.uid}/${it.kind}" }}, players ${plays.map { "${it.uid}/${it.kind}" }}")
+                    return null
+                }
+                Thread.sleep(100)
+            }
+            return null
         }
 
         @Volatile private var farEnd = false
@@ -800,6 +832,7 @@ object HelperMain {
             inject == null -> "no uplink injection"
             guard != null -> "the redirect mode was checked on this phone before"
             keptBlind -> "this phone's VOICE_UPLINK cannot show the injected voice"
+            !AppCall.usesPhoneMic(inject?.name) -> "the calling app records the iPhone's voice (app_call): this phone's mic is out of the call"
             !plan.micMuted -> "the phone's mic is not muted"
             muteMemory == LocalMutes.Memory.UNVERIFIED -> "this phone's VOICE_UPLINK cannot show the injected voice; the vendor's mic key is known to keep it"
             else -> "checked on this phone before"
@@ -871,6 +904,14 @@ object HelperMain {
             redirectGen++; releaseMode(); guard = null
             fallbackPending = false; autoNote = null; keptBlind = false
             val errs = JSONArray()
+            if (!AppCall.usesPhoneMic(inject?.name)) {
+                // The carrying app's recording takes the iPhone's voice and the built-in mic is out of Android's devices
+                // (AppCall): no mute to set, and VOICE_UPLINK (the modem's) has nothing of this call to check.
+                if (plan.vendorMic) CallAudio.vendorMicMute(false, errs)
+                plan = LocalMutes.Plan.NONE
+                autoNote = "app_call: the calling app records the iPhone's voice; this phone's microphone is out of the call"
+                return@synchronized
+            }
             if (fwd?.on == true) {
                 // The call-forwarding mode already takes this phone's mic and earpiece out of the call.
                 if (plan.vendorMic) CallAudio.vendorMicMute(false, errs)

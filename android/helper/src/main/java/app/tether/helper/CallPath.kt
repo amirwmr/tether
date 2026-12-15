@@ -92,7 +92,13 @@ object InjectChoice {
      * → the interception API's own track is kept (it has been since 1.0 and works on the reference phone), any other
      * one only as the last resort.
      */
-    fun judge(method: String, route: Route): Verdict = when (route) {
+    fun judge(method: String, route: Route): Verdict = when {
+        // A loopback into the recording of the app that carries the call (AppCall): its route is a remote submix.
+        method == AppCall.METHOD -> Verdict.KEEP
+        else -> judgeRoute(method, route)
+    }
+
+    private fun judgeRoute(method: String, route: Route): Verdict = when (route) {
         Route.CALL -> Verdict.KEEP
         Route.ELSEWHERE -> Verdict.NEXT
         Route.UNKNOWN -> if (method == "intercept") Verdict.KEEP else Verdict.LAST_RESORT
