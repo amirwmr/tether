@@ -66,7 +66,8 @@ class MainActivity : Screen() {
         val pm = getSystemService(PowerManager::class.java)
         val audioStep = if (Build.VERSION.SDK_INT >= 30)
             Step(R.drawable.ic_ui_wifi, getString(R.string.ui_step_audio_title), getString(R.string.ui_step_audio_body),
-                getString(R.string.ui_step_audio_action), wirelessDebuggingDone(), getString(R.string.ui_step_audio_extra)) { startWirelessDebuggingPairing() }
+                getString(R.string.ui_step_audio_action), wirelessDebuggingDone() || (rootStartOn() && Adb.hasSecureSettings(this)),
+                getString(R.string.ui_step_audio_extra)) { startWirelessDebuggingPairing() }
         else
             Step(R.drawable.ic_ui_lan, getString(R.string.ui_step_audio_title), getString(R.string.adb_tcp_howto),
                 getString(R.string.action_enable), tcpDebuggingOn() && Adb.hasSecureSettings(this)) { enableTcpAdb() }

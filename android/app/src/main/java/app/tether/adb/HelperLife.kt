@@ -16,31 +16,35 @@ package app.tether.adb
  * helper that runs while the cable is in therefore stops at the next unplug, and without Wi-Fi nothing can start it
  * again: three calls that day had no audio at all. Wi-Fi for a few seconds is enough to start it; it then keeps
  * running without Wi-Fi (USB debugging on) until the next unplug.
+ *
+ * On a rooted phone with "Start with root" on ([root], RootStart) the helper is started by `su`, outside adbd: none of
+ * this applies.
  */
 object HelperLife {
     /**
      * Status `helper.why` while the helper is not running: "wifi" when it cannot start because the phone has no Wi-Fi
      * and so Android has turned Wireless debugging off ([adbWifi]; Android 11+, TCP debugging not set up); null otherwise.
      */
-    fun why(running: Boolean, sdk: Int, wifi: Boolean, adbWifi: Boolean, legacy: Boolean): String? =
+    fun why(running: Boolean, sdk: Int, wifi: Boolean, adbWifi: Boolean, legacy: Boolean, root: Boolean = false): String? =
         // Not [adbWifi]: Samsung keeps the Wireless debugging setting on while Wi-Fi is off (Galaxy A54, 2026-11-28), and
         // without Wi-Fi it cannot be reached either way.
-        if (!running && ConnectOrder.tlsSupported(sdk) && !wifi && !legacy) "wifi" else null
+        if (!running && ConnectOrder.tlsSupported(sdk) && !wifi && !legacy && !root) "wifi" else null
 
     /**
      * Status `helper.needsWifi`: the running helper stops when the phone leaves Wi-Fi, because only Wireless debugging
      * keeps adbd up ([usbDebugging] off).
      */
-    fun needsWifi(running: Boolean, sdk: Int, usbDebugging: Boolean): Boolean =
-        running && ConnectOrder.tlsSupported(sdk) && !usbDebugging
+    fun needsWifi(running: Boolean, sdk: Int, usbDebugging: Boolean, root: Boolean = false): Boolean =
+        running && ConnectOrder.tlsSupported(sdk) && !usbDebugging && !root
 
     /**
      * Status `helper.stopsOnUnplug`: the running helper lives in an adbd that unplugging the USB cable restarts (a
      * [samsung] phone, the cable in), and the phone is off Wi-Fi, so the helper could not start again afterwards.
      * TCP debugging ([legacy]) does not help: adbd restarts all the same, but then it is reachable again.
      */
-    fun stopsOnUnplug(running: Boolean, sdk: Int, usbDebugging: Boolean, usbConnected: Boolean, wifi: Boolean, samsung: Boolean, legacy: Boolean): Boolean =
-        running && ConnectOrder.tlsSupported(sdk) && usbDebugging && usbConnected && !wifi && samsung && !legacy
+    fun stopsOnUnplug(running: Boolean, sdk: Int, usbDebugging: Boolean, usbConnected: Boolean, wifi: Boolean, samsung: Boolean, legacy: Boolean,
+                      root: Boolean = false): Boolean =
+        running && ConnectOrder.tlsSupported(sdk) && usbDebugging && usbConnected && !wifi && samsung && !legacy && !root
 
     /**
      * Status `helper.noCallAudio`: "wifi" while a call is ringing, dialing or going on ([callGoing]) whose audio would be

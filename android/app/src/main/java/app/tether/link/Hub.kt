@@ -1,5 +1,6 @@
 package app.tether.link
 
+import app.tether.adb.RootStart
 import app.tether.data.ScheduleRules
 import app.tether.data.Scheduled
 import app.tether.core.LinkPolicy
@@ -905,10 +906,13 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         if (shape != lastUnlinkedWakeNote) { lastUnlinkedWakeNote = shape; LinkLog.add("no session: $note") }
     }
 
+    /** Call audio is set up: Wireless debugging paired, or "Start with root" on (RootStart). */
+    fun audioSetUp(): Boolean = app.prefs.getBoolean("adb_paired", false) || RootStart.on(app.prefs)
+
     /** The helper is started ahead of time so answering a call never waits for an ADB launch. */
     private fun keepHelperWarm() {
         if ((helper.connected || helper.tryConnect()) && !helper.isStale) return
-        if (app.prefs.getBoolean("adb_paired", false) || CallRegistry.wantsAudio()) helper.kick()
+        if (audioSetUp() || CallRegistry.wantsAudio()) helper.kick()
     }
 
     /** GATT notification on the wake characteristic: reliably wakes a suspended iPhone app. */
@@ -1295,7 +1299,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         /** Status `helper.noCallAudio` (HelperLife.noCallAudio); [why]: `helper.why`. */
         private fun noCallAudio(why: String?): String? =
             HelperLife.noCallAudio(CallRegistry.active().isNotEmpty(), helper.connected, why, helper.audioLevel(),
-                app.prefs.getBoolean("adb_paired", false))
+                audioSetUp())
 
         /** What clients and the phone's notification were last told (see [checkNoCallAudio]). */
         @Volatile private var noCallAudioSaid: String? = null
@@ -1548,7 +1552,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
             if (running) updateActive()
             if (changed) broadcastCalls()
             // Keep the helper alive between calls too, so answering never waits for a launch.
-            if (!helper.connected && app.prefs.getBoolean("adb_paired", false)) helper.kick()
+            if (!helper.connected && audioSetUp()) helper.kick()
             // A call without call audio because the helper cannot start (no Wi-Fi): the phone and the clients say so.
             runCatching { checkNoCallAudio() }.onFailure { Log.w(TAG, "no-call-audio check: ${it.message}") }
         }

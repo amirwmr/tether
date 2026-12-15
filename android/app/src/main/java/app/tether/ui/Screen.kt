@@ -23,6 +23,8 @@ import app.tether.R
 import app.tether.link.LinkLog
 import app.tether.adb.ConnectOrder
 import app.tether.adb.Adb
+import app.tether.adb.RootStart
+import app.tether.telecom.CallRegistry
 import app.tether.TetherApp
 import app.tether.update.Updater
 
@@ -290,8 +292,12 @@ abstract class Screen : Activity() {
             "blocked" -> out += Problem(R.drawable.ic_ui_mic_off, getString(R.string.ui_audio_blocked_title), getString(R.string.audio_blocked))
         }
         // Before call audio is set up, the setup step says what to do; the warning is for a set-up phone that lost it.
-        val audioSetUp = wirelessDebuggingDone() || tcpDebuggingOn()
-        if (audioSetUp && h.optString("why") == "wifi") out += Problem(R.drawable.ic_ui_mic_off, getString(R.string.ui_no_audio_title),
+        val audioSetUp = wirelessDebuggingDone() || tcpDebuggingOn() || rootStartOn()
+        // A rooted phone can start it with root instead, Wi-Fi or not (RootStart); others can set up TCP debugging.
+        if (audioSetUp && h.optString("why") == "wifi") out += if (RootStart.present())
+            Problem(R.drawable.ic_ui_mic_off, getString(R.string.ui_no_audio_title), getString(R.string.ui_no_audio_wifi_root),
+                getString(R.string.ui_use_root)) { turnOnRootStart() }
+        else Problem(R.drawable.ic_ui_mic_off, getString(R.string.ui_no_audio_title),
             getString(R.string.ui_no_audio_wifi), getString(R.string.ui_use_tcp)) { enableTcpAdb() }
         if (h.optBoolean("needsWifi")) out += Problem(R.drawable.ic_ui_wifi, getString(R.string.ui_audio_needs_wifi_title),
             getString(R.string.ui_audio_needs_wifi), getString(R.string.action_usb_debugging)) { turnOnUsbDebugging() }
@@ -310,6 +316,44 @@ abstract class Screen : Activity() {
     protected fun wirelessDebuggingDone() = Adb.hasSecureSettings(this) && app.prefs.getBoolean("adb_paired", false)
 
     protected fun tcpDebuggingOn() = app.prefs.getBoolean(Adb.PREF_LEGACY, false)
+
+    protected fun rootStartOn() = RootStart.on(app.prefs)
+
+    /**
+     * "Start with root" (RootStart): after the owner confirms, asks `su` (the root manager's prompt), grants Tether's
+     * permissions as adb pairing does, and starts the helper with root; between calls an adbd-started helper is replaced.
+     */
+    protected fun turnOnRootStart() {
+        android.app.AlertDialog.Builder(this).setMessage(getString(R.string.root_start_confirm))
+            .setPositiveButton(R.string.action_enable) { _, _ ->
+                android.widget.Toast.makeText(this, R.string.root_start_asking, android.widget.Toast.LENGTH_LONG).show()
+                Thread {
+                    val err = RootStart.check()
+                    if (err == null) {
+                        app.prefs.edit().putBoolean(RootStart.PREF, true).apply()
+                        LinkLog.add("audio helper: start with root turned on")
+                        runCatching { Adb.bootstrap(this) { RootStart.run(it, shell = false) ?: "" } }
+                        val h = app.hub.helper
+                        if (h.connected && h.startedBy != "root" && CallRegistry.active().isEmpty()) h.replace()
+                        h.ensureRunning(); app.hub.refresh()
+                    } else LinkLog.add("audio helper: start with root not turned on ($err)")
+                    main.post {
+                        android.widget.Toast.makeText(this, if (err == null) getString(R.string.root_start_on) else getString(R.string.root_start_failed, err),
+                            android.widget.Toast.LENGTH_LONG).show()
+                        render()
+                    }
+                }.start()
+            }
+            .setNegativeButton(android.R.string.cancel) { _, _ -> render() }.setOnCancelListener { render() }.show()
+    }
+
+    /** Back to starting the helper through adbd; a helper running now keeps running until it stops. */
+    protected fun turnOffRootStart() {
+        app.prefs.edit().putBoolean(RootStart.PREF, false).apply()
+        LinkLog.add("audio helper: start with root turned off")
+        Thread { app.hub.pushStatus() }.start()
+        render()
+    }
 
     protected fun tcpPort() = app.prefs.getInt(Adb.PREF_LEGACY_PORT, ConnectOrder.DEFAULT_LEGACY_PORT)
 

@@ -341,4 +341,13 @@
     <string name="fix_not_for">Bu telefonun ses yapılandırmasında iPhone\'unuzun sesini aramaya götüren bir yol yok ve ses dosyaları Tether\'in değiştirebileceği türden değil: %1$s</string>
     <string name="fix_no_root">Bu telefonun ses yapılandırmasında iPhone\'unuzun sesini aramaya götüren bir yol yok: karşı taraf bu telefonun kendi mikrofonunu duyuyor. Magisk ile root\'lanmışsa (Shell izinli) Tether bu yolu ekleyebilir.</string>
     <string name="fix_no_magisk">Bu telefonun ses yapılandırmasında iPhone\'unuzun sesini aramaya götüren bir yol yok. Tether bunu yalnızca Magisk ile ekleyebilir.</string>
+    <string name="ui_use_root">Root kullan</string>
+    <string name="ui_no_audio_wifi_root">Ses yardımcısı Wi-Fi olmadan başlayamaz. Bu telefon root\'lu: onu root ile başlatın, arama sesi Wi-Fi olmadan da çalışır.</string>
+    <string name="root_start_title">Arama sesini root ile başlat</string>
+    <string name="root_start_sub">Root\'lu bir telefon için: arama sesi yardımcısı Kablosuz hata ayıklama yerine root ile başlar; arama sesi Wi-Fi olmadan da, yeniden başlatmanın hemen ardından da çalışır.</string>
+    <string name="root_start_adb_now">Şu anda çalışan yardımcı Kablosuz hata ayıklama ile başlatıldı; bir dahaki sefere root ile başlatılır.</string>
+    <string name="root_start_confirm">Arama sesi root ile başlatılsın mı? Root yöneticiniz (Magisk) Tether\'e root izni vermenizi ister. Tether bunu yalnızca arama sesi yardımcısını Shell olarak (Kablosuz hata ayıklamanın verdiği haklarla) başlatmak ve kendi izinlerini vermek için kullanır. Sorumluluk sizde: buradan kapatın veya Magisk\'te Tether\'i reddedin.</string>
+    <string name="root_start_asking">Root yöneticinizin isteminde Tether\'e root izni verin…</string>
+    <string name="root_start_on">Arama sesi artık Wi-Fi olsun olmasın root ile başlıyor.</string>
+    <string name="root_start_failed">Açılmadı: %1$s. Arama sesi hâlâ Kablosuz hata ayıklama ile başlıyor.</string>
 </resources>
