@@ -8,11 +8,22 @@ final class ContactsUITests: TetherUITestCase {
         launch()
         openTab("Contacts")
         wait(element("contacts.list"))
-        wait(text("Favourites"), "no Favourites section")
-        wait(element("favourite.info.0"))
-        XCTAssertTrue(element("favourite.info.1").exists)
-        XCTAssertFalse(element("favourite.info.2").exists, "a contact that is not starred is a favourite")
+        XCTAssertFalse(element("favourite.call.0").exists, "Favorites appear only in Recents")
         for id in [0, 1, 2, 3, 50] { wait(element("contact.\(id)"), "contact \(id) missing") }
+    }
+
+    func testFavouritesAppearInRecentsAndDragIndividually() {
+        launch()
+        openTab("Recents")
+        let first = wait(element("favourite.call.0"))
+        let second = wait(element("favourite.call.1"))
+        let initialFirst = first.frame
+        let initialSecond = second.frame
+        first.press(forDuration: 0.8, thenDragTo: second)
+        XCTAssertTrue(first.waitForExistence(timeout: 3))
+        XCTAssertEqual(first.frame.midX, initialSecond.midX, accuracy: 3)
+        XCTAssertEqual(second.frame.midX, initialFirst.midX, accuracy: 3)
+        XCTAssertFalse(element("incall.end").exists, "Dragging must not start a call")
     }
 
     func testOpenAContact() {
@@ -49,8 +60,9 @@ final class ContactsUITests: TetherUITestCase {
 
     func testFavouriteInfoOpensTheContact() {
         launch()
-        openTab("Contacts")
-        tap(element("favourite.info.0"))
+        openTab("Recents")
+        wait(element("favourite.call.0")).press(forDuration: 1)
+        tap(wait(button("Contact details")))
         wait(element("contact.detail"))
         wait(text("Sara Ahmadi"))
         XCTAssertEqual(element("contact.star").label, "Remove from Favourites")

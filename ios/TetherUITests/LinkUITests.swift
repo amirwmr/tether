@@ -4,9 +4,37 @@ import XCTest
 /// block list, the Link log, the problem report, pairing (scanner, manual code) and unpairing.
 final class LinkUITests: TetherUITestCase {
 
+    func testStatusOpensLinkWhenConnected() {
+        launch()
+        XCTAssertEqual(app.tabBars.buttons.count, 4)
+        openLink()
+        wait(element("link.list"))
+        tap(button("Done"))
+        waitGone(element("link.list"))
+        openLink()
+        wait(element("link.list"))
+    }
+
+    func testStatusOpensLinkWhenDisconnected() {
+        launch(["-TetherDemoSearching"])
+        openLink()
+        wait(text("Searching for Android phone…"))
+        tap(button("Done"))
+        openLink()
+        wait(element("link.list"))
+    }
+
+    func testStatusOpensLinkWhenUnpaired() {
+        launch(linked: false)
+        wait(element("link.scan"))
+        tap(button("Done"))
+        openLink()
+        wait(element("link.scan"))
+    }
+
     func testLinkedSectionsRender() {
         launch()
-        openTab("Link")
+        openLink()
         wait(element("link.list"))
         wait(text("Connected over L2CAP"), "no link state")
         wait(text("Battery"), "no Phone section")
@@ -26,7 +54,7 @@ final class LinkUITests: TetherUITestCase {
 
     func testDataSimAndNetworkPickers() {
         launch()
-        openTab("Link")
+        openLink()
         let sim = scrollTo(element("link.dataSim"))
         XCTAssertTrue(sim.isEnabled)
         XCTAssertTrue(scrollTo(element("link.network.0")).isEnabled)
@@ -35,7 +63,7 @@ final class LinkUITests: TetherUITestCase {
     /// SIM for calls (#81): shown with two SIMs, the phone's default until the owner picks something else.
     func testSimForCallsSetting() {
         launch()
-        openTab("Link")
+        openLink()
         let row = scrollTo(element("link.callSim"))
         XCTAssertTrue(row.isEnabled)
         XCTAssertTrue(row.label.contains("Phone's default") || (row.value as? String) == "Phone's default", "\(row.label)")
@@ -44,7 +72,7 @@ final class LinkUITests: TetherUITestCase {
     /// SIM for texts: shown with two SIMs, the phone's default until the owner picks something else.
     func testSimForTextsSetting() {
         launch()
-        openTab("Link")
+        openLink()
         let row = scrollTo(element("link.textSim"))
         XCTAssertTrue(row.isEnabled)
         XCTAssertTrue(row.label.contains("Phone's default") || (row.value as? String) == "Phone's default", "\(row.label)")
@@ -52,7 +80,7 @@ final class LinkUITests: TetherUITestCase {
 
     func testShareVPNShowsTheProxySteps() {
         launch()
-        openTab("Link")
+        openLink()
         tap(scrollTo(button("Use it on this iPhone")))
         scrollTo(text("http://10.123.181.251:8118/proxy.pac"))
     }
@@ -73,7 +101,7 @@ final class LinkUITests: TetherUITestCase {
 
     func testCallAudioSection() {
         launch()
-        openTab("Link")
+        openLink()
         XCTAssertTrue(scrollTo(element("link.audioHelper")).label.contains("Audio helper"))
         scrollTo(element("link.phoneMic"))
         XCTAssertTrue(scrollTo(button("Run call-audio self-test")).isEnabled)
@@ -81,7 +109,7 @@ final class LinkUITests: TetherUITestCase {
 
     func testFirstCallRecordsOnlyTheChecksYouConfirm() {
         launch()
-        openTab("Link")
+        openLink()
         tap(scrollTo(element("link.firstCall")))
         wait(text("The audio helper is running. Try a call to check audio in both directions."))
         func confirm(_ id: Int) {
@@ -109,7 +137,7 @@ final class LinkUITests: TetherUITestCase {
 
     func testFirstCallExplainsMissingWiFiInPersian() {
         launch(["-TetherDemoNoWifi"], persian: true)
-        openTab("اتصال")
+        openLink()
         tap(scrollTo(element("link.firstCall")))
         wait(app.navigationBars["آزمایش اولین تماس"])
         wait(text("برای راه‌اندازی ابزار کمکی صدا، گوشی سیم‌کارت‌دار را به وای‌فای وصل کنید."))
@@ -121,7 +149,7 @@ final class LinkUITests: TetherUITestCase {
 
     func testBlockedContactsList() {
         launch()
-        openTab("Link")
+        openLink()
         tap(scrollTo(element("link.blocked")))
         wait(app.navigationBars["Blocked Contacts"])
         wait(text("Bank"), "a blocked contact is missing")
@@ -152,14 +180,14 @@ final class LinkUITests: TetherUITestCase {
 
     func testProblemReportFromTheLinkTab() {
         launch()
-        openTab("Link")
+        openLink()
         tap(scrollTo(element("link.report")))
         wait(element("report.text"), "Send a problem report did not open the report")
     }
 
     func testUnpairAsksFirst() {
         launch()
-        openTab("Link")
+        openLink()
         tap(scrollTo(element("link.unpair")))
         wait(text("Forget the Android phone and delete synced data from this iPhone?"))
         dismissDialog(app.buttons.matching(NSPredicate(format: "label == 'Unpair' AND identifier != 'link.unpair'")).firstMatch)
@@ -168,7 +196,7 @@ final class LinkUITests: TetherUITestCase {
 
     func testPairAgainOpensTheScanner() {
         launch()
-        openTab("Link")
+        openLink()
         tap(scrollTo(element("link.pairAgain")))
         wait(app.navigationBars["Scan Pairing Code"], "Pair again did not open the scanner")
         tap(element("pairing.cancel"))
@@ -179,7 +207,7 @@ final class LinkUITests: TetherUITestCase {
 
     func testPairingSearchOffersHelp() {
         launch(["-TetherDemoSearching"])
-        openTab("Link")
+        openLink()
         wait(text("Searching…"))
         wait(text("Searching for Android phone…"))
         wait(text("Open Tether on the Android phone and check that Bluetooth is enabled on both devices."))
@@ -192,7 +220,7 @@ final class LinkUITests: TetherUITestCase {
 
     func testPairingSearchOffersHelpInPersian() {
         launch(["-TetherDemoSearching"], persian: true)
-        openTab("اتصال")
+        openLink()
         wait(text("در حال جست‌وجو…"))
         wait(text("در حال جست‌وجوی گوشی اندرویدی…"))
         wait(text("تتر را روی گوشی اندرویدی باز کنید و مطمئن شوید بلوتوث هر دو دستگاه روشن است."))
@@ -204,7 +232,7 @@ final class LinkUITests: TetherUITestCase {
 
     func testSetupGuideWhenNotPaired() {
         launch(linked: false)
-        // Not paired: the app starts on the Link tab with the setup steps.
+        // Not paired: the app starts with the setup steps.
         wait(text("Connect your Android phone"), "no setup guide on first launch")
         wait(element("link.scan"))
         scrollTo(text("Set up Tether on Android"))

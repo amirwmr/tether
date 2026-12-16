@@ -357,3 +357,16 @@
 /* Link › Messages › SIM for texts */
 "SIM for texts" = "Mesajlar için SIM";
 "A new message starts on this SIM. A conversation starts on the SIM its other side last wrote to, so a reply goes out on the SIM the text came in on, or on the SIM you chose in that conversation. Phone's default: the Android phone's default for texts." = "Yeni mesaj bu SIM ile başlar. Bir sohbet, karşı tarafın en son yazdığı SIM ile başlar; yani yanıt, mesajın geldiği SIM'den ya da o sohbette sizin seçtiğiniz SIM'den gider. Telefonun varsayılanı: Android telefonun mesajlar için varsayılan SIM'i.";
+
+"Contact details" = "Kişi ayrıntıları";
+"Move earlier" = "Öne taşı";
+"Move later" = "Sonraya taşı";
+
+"Show All" = "Tümünü Göster";
+"Show Less" = "Daha Az Göster";
+
+"Pin" = "Sabitle";
+"Unpin" = "Sabitlemeyi Kaldır";
+
+"Pair with your Android phone using the connection status bar." = "Android telefonunuzla eşleştirmek için bağlantı durumu çubuğuna dokunun.";
+"The Android phone is not connected. Keep it nearby and tap the connection status bar, then call from the Keypad." = "Android telefon bağlı değil. Onu yakında tutun ve bağlantı durumu çubuğuna dokunun, sonra Tuş Takımı’ndan arayın.";

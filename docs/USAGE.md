@@ -85,12 +85,13 @@ there is no way to put Tether in the button list of the Contacts app or to make 
   confirmation shows that it is sent as a text and about how many SMS it takes (the quotes make it UCS-2, so long or
   Persian messages take several). The other side sees that text, unless their messaging app shows it as a reaction.
   Deleting a message also deletes the reaction texts shown on it.
-- Search finds names, numbers and message text.
+- Search finds names, numbers and message text. On iPhone, touch and hold a conversation to pin or unpin it.
 
 ## Contacts and Recents
 
-- Contacts: search (any notation of a number, Persian digits too), edit, add, delete numbers, favourites at the
-  top. Edits are written to the Android phone's contacts and keep each number's account and label.
+- Contacts: search (any notation of a number, Persian digits too), edit, add and delete numbers. On iPhone, favourites
+  appear in Recents and can be reordered there. Edits are written to the Android phone's contacts and keep each
+  number's account and label.
 - **Import from iPhone** (iPhone, Contacts › **+**): iOS asks what the app may read (all contacts, or on iOS 18 only
   chosen ones; *Choose More Contacts…* adds to them later). Contacts the Android phone does not have yet are listed;
   duplicates (same number, or the same e-mail address when there is no number) are skipped. Names, numbers and e-mail

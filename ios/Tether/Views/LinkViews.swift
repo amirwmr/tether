@@ -5,9 +5,11 @@ import TetherCore
 
 struct LinkView: View {
     @Environment(\.appModel) private var model
+    @Environment(\.dismiss) private var dismiss
     @State private var scanning = false
     @State private var confirmUnpair = false
     @State private var reporting = false
+    @AppStorage("deviceStatusLiveActivity") private var deviceStatusEnabled = false
     #if DEBUG
     @State private var demoActionRan = false
     #endif
@@ -60,6 +62,20 @@ struct LinkView: View {
                         } icon: {
                             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
                         }
+                    }
+                }
+
+                Section {
+                    if #available(iOS 16.2, *) {
+                        Toggle("Device Status in Dynamic Island", isOn: $deviceStatusEnabled)
+                            .onChangeCompat(of: deviceStatusEnabled) { _ in
+                                DeviceStatusActivity.shared.sync(status: model.liveStatus, connected: model.linkState.isConnected, foreground: true)
+                            }
+                        Text("Shows the Android phone on the Lock Screen and, where available, in the Dynamic Island. Status may become out of date while Tether is suspended.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    } else {
+                        Text("Device Status in Dynamic Island requires iOS 16.2 or later.")
+                            .font(.footnote).foregroundStyle(.secondary)
                     }
                 }
 
@@ -283,6 +299,7 @@ struct LinkView: View {
             #endif
             }
             .navigationTitle("Link")
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
             .navigationDestination(isPresented: $reporting) { ProblemReportView() }
             .onAppear { model.refreshNet() }
             .onChangeCompat(of: model.linkState.isConnected) { up in if up { model.refreshNet() } }

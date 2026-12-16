@@ -32,3 +32,7 @@ ios/Config/Local.xcconfig
 tools/local.env
 
 tools/private-patterns.txt
+
+# Local unsigned IPA artifacts and packaging helper
+/dist/
+/tools/build-ios-ipa.sh

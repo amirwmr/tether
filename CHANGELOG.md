@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### iPhone
+
+- Show the Android phone's status in an optional Live Activity on the Lock Screen and Dynamic Island. This is an
+  iOS-specific presentation; the Android client does not use WidgetKit.
+- Pin conversations in Messages, and call and reorder favourite contacts from Recents. The Android client keeps its
+  existing Messages and Contacts layouts.
+- Open connection settings from the status bar and use consistent navigation titles across the main screens.
+
 ## 1.3.8 — 2026-12-09
 
 ### iPhone

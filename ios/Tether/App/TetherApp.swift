@@ -37,8 +37,9 @@ final class Router {
     static let shared = Router()
     var tab: Tab = .messages
     var openThread: Int64?
+    var showLink = false
 
-    enum Tab: Hashable { case recents, contacts, keypad, messages, link }
+    enum Tab: Hashable { case recents, contacts, keypad, messages }
 
     func open(thread: Int64) {
         tab = .messages
@@ -69,8 +70,9 @@ final class Router {
     /// tel: / telprompt: (as the default calling app), tether:// call links and tether://pair links. Any web page
     /// can open these, so they never dial or pair by themselves: the owner confirms.
     func open(url: URL) {
+        if url.scheme == "tether", url.host == "status" { showLink = true; return }
         if PairingCode.isPairLink(url.absoluteString) {
-            tab = .link
+            showLink = false
             // Never log the link: it holds the pairing token.
             if let code = PairingCode.parse(url.absoluteString) { pairRequest = PairRequest(code: code) }
             else { AppModel.shared.lastError = String(localized: "That pairing code is incomplete. Show a new code on the Android phone and scan it again.") }
@@ -124,6 +126,7 @@ final class Router {
 struct TetherApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @Environment(\.scenePhase) private var phase
+    @State private var messagePath: [Int64] = []
 
     var body: some Scene {
         WindowGroup {
@@ -133,7 +136,9 @@ struct TetherApp: App {
     }
 
     private var content: some View {
-        RootView()
+        NativeChatNavigation(path: $messagePath)
+            // UIKit supplies the safe area to its hosted screens; don't inset the navigation controller first.
+            .ignoresSafeArea(.container, edges: .all)
             .environment(\.appModel, AppModel.shared)
             .environment(\.router, Router.shared)
             .onOpenURL { Router.shared.open(url: $0) }
@@ -143,6 +148,7 @@ struct TetherApp: App {
                 AppModel.shared.appActive = p == .active
                 if p == .active {
                     let m = AppModel.shared
+                    if #available(iOS 16.2, *) { DeviceStatusActivity.shared.sync(status: m.liveStatus, connected: m.linkState.isConnected, foreground: true) }
                     m.calls.checkCallKit()
                     m.requestSync()
                     Microphone.askIfNeeded(paired: m.isPaired, foreground: true)

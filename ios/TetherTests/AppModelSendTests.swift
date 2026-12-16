@@ -232,6 +232,42 @@ final class AppModelSendTests: XCTestCase {
         XCTAssertEqual(m.favourites.map(\.id), [3])
     }
 
+    func testFavouriteOrderSurvivesSnapshotAndKeepsNewContacts() throws {
+        var snapshot = Snapshot()
+        snapshot.contacts = [Contact(id: 1, name: "One", phones: [Phone(n: "111")], starred: true),
+                             Contact(id: 2, name: "Two", phones: [Phone(n: "222")], starred: true),
+                             Contact(id: 3, name: "Three", phones: [Phone(n: "333")], starred: true)]
+        m.resetForTests(snapshot)
+        m.setFavouriteOrder([3, 1, 2])
+        XCTAssertEqual(m.favourites.map(\.id), [3, 1, 2])
+        m.setFavouriteOrder([3, 3, 2]) // Ignore malformed and stale drag orders.
+        XCTAssertEqual(m.favourites.map(\.id), [3, 1, 2])
+        m.setFavouriteOrder([1, 3, 2])
+        XCTAssertEqual(m.favourites.map(\.id), [1, 3, 2])
+        let saved = try JSONDecoder().decode(Snapshot.self, from: JSONEncoder().encode(m.data))
+        m.resetForTests(saved)
+        XCTAssertEqual(m.favourites.map(\.id), [1, 3, 2])
+        XCTAssertEqual(m.favourites.first?.phones.first?.n, "111")
+    }
+
+    func testPinnedConversationsLimitOrderAndRoundTrip() throws {
+        var snapshot = Snapshot()
+        snapshot.sms = (1...10).map { sms(Int64($0), thread: Int64($0)) }
+        m.resetForTests(snapshot)
+        for id in 1...10 { m.setPinned(Int64(id), true) }
+        XCTAssertEqual(m.pinnedConversations.map(\.thread), Array(1...9).map(Int64.init))
+        m.setPinnedOrder([9, 1, 2, 3, 4, 5, 6, 7, 8])
+        m.setPinnedOrder([9, 9])
+        XCTAssertEqual(m.pinnedConversations.first?.thread, 9)
+        let saved = try JSONDecoder().decode(Snapshot.self, from: JSONEncoder().encode(m.data))
+        m.resetForTests(saved)
+        XCTAssertEqual(m.pinnedConversations.map(\.thread), [9, 1, 2, 3, 4, 5, 6, 7, 8])
+        m.setPinned(9, false)
+        m.setPinned(10, true)
+        XCTAssertEqual(m.pinnedConversations.last?.thread, 10)
+        XCTAssertEqual(m.pinnedConversations.count, 9)
+    }
+
     /// contact.result: a refusal is shown; either way the contacts are fetched again so both sides agree.
     func testContactResult() {
         linkUp(m)

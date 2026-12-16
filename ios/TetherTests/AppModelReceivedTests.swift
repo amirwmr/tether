@@ -27,6 +27,17 @@ final class AppModelReceivedTests: XCTestCase {
         XCTAssertEqual(m.messages(thread: 1).map(\.id), [1, 2])
     }
 
+    func testConversationSummariesRefreshAfterMessagesAndReadStateChange() {
+        XCTAssertTrue(m.conversations.isEmpty)
+        feed(m, wire(MsgType.smsNew, SmsNewW(item: sms(1, thread: 1, date: 1))))
+        XCTAssertEqual(m.unreadTotal, 1)
+        feed(m, wire(MsgType.smsNew, SmsNewW(item: sms(2, thread: 2, date: 2))))
+        XCTAssertEqual(m.conversations.map(\.thread), [2, 1])
+        m.markRead(thread: 1)
+        XCTAssertEqual(m.conversations.first(where: { $0.thread == 1 })?.unread, 0)
+        XCTAssertEqual(m.unreadTotal, 1)
+    }
+
     /// Read All clears every conversation's unread texts, also while the link is down.
     func testMarkAllRead() {
         feed(m, wire(MsgType.smsBatch, SmsBatchW(items: [sms(1, thread: 1), sms(2, thread: 2), sms(3, thread: 2),

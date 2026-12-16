@@ -80,7 +80,10 @@ struct Snapshot: Codable {
     /// Texts written while the link was down, sent on reconnect (kept across launches).
     var outbox: [OutboxItem]?
     /// Newest call-log id seen in Recents (missed-call badge).
+    var favouriteOrder: [Int64]?
     var recentsSeenUpTo: Int64?
+    /// Conversation pins are local to this iPhone and independent of Android favourites.
+    var pinnedThreads: [Int64]?
 }
 
 struct OutboxItem: Codable { var to: String; var body: String; var sub: Int?; var placeholder: Int64 }

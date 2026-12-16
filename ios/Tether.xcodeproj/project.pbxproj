@@ -24,12 +24,16 @@
 		3A08B345F146572418527B1D /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 6B6379D5B4B9860ABF135B01 /* InfoPlist.strings */; };
 		425531FFF60536CD8F8CD92E /* CallSimTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF1CEAD19C81FE2D6CF5F1BA /* CallSimTests.swift */; };
 		54D0515C0A7A58779C5E47F5 /* SnapshotStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44EB8871E1AD4DF58F2C4C14 /* SnapshotStoreTests.swift */; };
+		567E338CE62505595CAA38F1 /* DeviceStatusWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AA8817EBDD26B5885F3F8CB5 /* DeviceStatusWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		57085CB17AE572C13A7581F0 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 8E8CD87AE84C4513E44FBE37 /* InfoPlist.strings */; };
 		57FF2B3E613740BE96639B0E /* CallControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23BD318D5A6CCF4E6B1A32F9 /* CallControllerTests.swift */; };
 		59CA95564E77122424FD3A5B /* ThreadEndTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA9C6AACFABF4EA19DBC8BFA /* ThreadEndTests.swift */; };
 		59E68ACF2F32F076A914B45E /* Notifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E080E7A804FAA834C5B422C /* Notifications.swift */; };
+		60220B704CABC7A13ABE74EA /* DeviceStatusActivityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C37D9BE81A7C079CB82A5243 /* DeviceStatusActivityTests.swift */; };
 		603FD7C492722E6BCC58DF92 /* TetherApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59E78B07440A9F776F7720DC /* TetherApp.swift */; };
+		67905FD13AE2F1779A34F4D3 /* PinnedConversationsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD11BAF0B1F5F6231EF69E7F /* PinnedConversationsView.swift */; };
 		69CEAB8F7836904B56C3BB0E /* AppModelSendTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E35F2F4D12A4EAF7E4687F6A /* AppModelSendTests.swift */; };
+		7235DCAC415657B90039B44C /* DeviceStatusActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB9985DB68C03352AA3EAD50 /* DeviceStatusActivity.swift */; };
 		72E7279AAA55BC9E45970073 /* UssdSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1BF22F6119563FB27D2F0AB3 /* UssdSheet.swift */; };
 		7F80F6F7B995A7132B55C48C /* ContactsMirror.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08F9DE6DDF4803E0DBC2B344 /* ContactsMirror.swift */; };
 		7F9D8B9D78E0ED4BCFBF9DEA /* Reactions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E803D30C4167643F5945FF0 /* Reactions.swift */; };
@@ -37,6 +41,7 @@
 		83B205328808D1436E1B8387 /* LinkJournalTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C567AA851BD82FCD74E3DFEA /* LinkJournalTests.swift */; };
 		85066E52AC57C7ECA18EE5B8 /* TextSim.swift in Sources */ = {isa = PBXBuildFile; fileRef = 619CAFBD282E31D196562751 /* TextSim.swift */; };
 		8DC705297C3FC4B035C0F1FC /* Compat.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FEECE0003BC61F76A0EAD2 /* Compat.swift */; };
+		91058B6EFA589E179A8CC984 /* NativeChatNavigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03FDB1F9AB60A3E717A94FB2 /* NativeChatNavigation.swift */; };
 		916C565D48ECFEDC9E18052B /* ContactLabelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1D0F65D7009320B615590F /* ContactLabelTests.swift */; };
 		9A394F51878AC0F2FC796A3D /* LinkViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B780AAA1432D833E27C1DAB /* LinkViews.swift */; };
 		A1D773B6963B7F5A201EF3DB /* PersianUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19FB8821122FBA2B1EC51CFE /* PersianUITests.swift */; };
@@ -58,6 +63,8 @@
 		C576804291F0EE67B09C8D12 /* CallAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78614E20208D5CDF9156E4CC /* CallAudio.swift */; };
 		C8336A6FBBB7A8F6D9A61D16 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AD9B3C59F18C986266338486 /* Assets.xcassets */; };
 		C88E157636357DF6C84662CB /* CallIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7DDE2E11FA91B8017FCCFAF /* CallIntents.swift */; };
+		CABE19CB88A158C7C4855F29 /* DeviceStatusWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3445F78B717F94A8E19970E /* DeviceStatusWidget.swift */; };
+		CAF7F5437E35BC2B5C3A920F /* DeviceStatusAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 603715679E42219BB601139C /* DeviceStatusAttributes.swift */; };
 		CDC5C5E97CB33E31B3A938AB /* TestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = B322450F8CAE816DA2C624CA /* TestSupport.swift */; };
 		D149521248EA972BE16E9637 /* CallScreenUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45231B116440607D24380490 /* CallScreenUITests.swift */; };
 		D72AB016847427FC1CDBCA98 /* PhoneViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8299BCD38C963DC339407E1 /* PhoneViews.swift */; };
@@ -67,6 +74,7 @@
 		E93D3DA259746DD05104C371 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 4C01CCD9ED68CA7601027F9B /* Localizable.strings */; };
 		E94D17DD6D42BF34C5B5A9AC /* Signing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 888EDF1A791F4ABFC8A4EE65 /* Signing.swift */; };
 		EBED63E7B47F9E8C559E4FE2 /* MicrophoneTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE2741A875314A0305E68074 /* MicrophoneTests.swift */; };
+		F553A75EBC24C8BC44A817FC /* DeviceStatusAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 603715679E42219BB601139C /* DeviceStatusAttributes.swift */; };
 		F5C87C5424AE219E0C83D698 /* CallController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CBB9A44039858F32A499F1B /* CallController.swift */; };
 		F5F980AA00C9F35EA8DBD777 /* DisplayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81CED4113375A394DEACC546 /* DisplayTests.swift */; };
 		F83746016A4CFC2C0CEDAA6F /* CallAudioRowsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E49921D93B25D04604D39D0B /* CallAudioRowsTests.swift */; };
@@ -89,10 +97,32 @@
 			remoteGlobalIDString = 45C693A1C79CDAB203A19612;
 			remoteInfo = Tether;
 		};
+		E21DC5BFC1D3D256CFCDC1DA /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D154414679B8355E89FB1B6A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0E103FE8CD0E2F11F24C6D14;
+			remoteInfo = DeviceStatusWidget;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		260B1ED483949B70097AE72C /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				567E338CE62505595CAA38F1 /* DeviceStatusWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		037EF8B195543E690E67E6E9 /* RichText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RichText.swift; sourceTree = "<group>"; };
+		03FDB1F9AB60A3E717A94FB2 /* NativeChatNavigation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeChatNavigation.swift; sourceTree = "<group>"; };
 		03FEF63AA68423A177F52419 /* ContactImportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactImportTests.swift; sourceTree = "<group>"; };
 		08F9DE6DDF4803E0DBC2B344 /* ContactsMirror.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactsMirror.swift; sourceTree = "<group>"; };
 		197632D201C96D6C84D157DB /* EntryUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntryUITests.swift; sourceTree = "<group>"; };
@@ -116,6 +146,7 @@
 		59E78B07440A9F776F7720DC /* TetherApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TetherApp.swift; sourceTree = "<group>"; };
 		5C3513B45590F501E37B0418 /* ProblemReportBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProblemReportBuilder.swift; sourceTree = "<group>"; };
 		5CBB9A44039858F32A499F1B /* CallController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallController.swift; sourceTree = "<group>"; };
+		603715679E42219BB601139C /* DeviceStatusAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceStatusAttributes.swift; sourceTree = "<group>"; };
 		619CAFBD282E31D196562751 /* TextSim.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextSim.swift; sourceTree = "<group>"; };
 		620608AA608B70B4FC21E0A9 /* InCallView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InCallView.swift; sourceTree = "<group>"; };
 		6854E54209D961EA1D57080D /* RouterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RouterTests.swift; sourceTree = "<group>"; };
@@ -141,15 +172,19 @@
 		8F03D568A09D680B362F7F58 /* TetherUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = TetherUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		924689C674C68B1836F02BDC /* ProblemReportBuilderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProblemReportBuilderTests.swift; sourceTree = "<group>"; };
 		92EB77C16B06AE36054EAA90 /* LinkUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinkUITests.swift; sourceTree = "<group>"; };
+		9C596F1BF2B538C6D09B89EB /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		A086C56F3615B86DD44C390C /* snapshot-v1.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "snapshot-v1.json"; sourceTree = "<group>"; };
 		A7DDE2E11FA91B8017FCCFAF /* CallIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallIntents.swift; sourceTree = "<group>"; };
+		AA8817EBDD26B5885F3F8CB5 /* DeviceStatusWidget.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = DeviceStatusWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		AB1D0F65D7009320B615590F /* ContactLabelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactLabelTests.swift; sourceTree = "<group>"; };
+		AB9985DB68C03352AA3EAD50 /* DeviceStatusActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceStatusActivity.swift; sourceTree = "<group>"; };
 		AC641D7A3C372BF6A0EBFCEA /* TextSimTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextSimTests.swift; sourceTree = "<group>"; };
 		AD9B3C59F18C986266338486 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		AF1CEAD19C81FE2D6CF5F1BA /* CallSimTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallSimTests.swift; sourceTree = "<group>"; };
 		B16F88B899B1CD730A0478E1 /* CallSimViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallSimViews.swift; sourceTree = "<group>"; };
 		B322450F8CAE816DA2C624CA /* TestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestSupport.swift; sourceTree = "<group>"; };
 		C0FEECE0003BC61F76A0EAD2 /* Compat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Compat.swift; sourceTree = "<group>"; };
+		C37D9BE81A7C079CB82A5243 /* DeviceStatusActivityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceStatusActivityTests.swift; sourceTree = "<group>"; };
 		C567AA851BD82FCD74E3DFEA /* LinkJournalTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinkJournalTests.swift; sourceTree = "<group>"; };
 		C6FE3D2AA22B73C25167EC25 /* ContactImportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactImportView.swift; sourceTree = "<group>"; };
 		CEBA0FBA6D4445BCBD2ED138 /* ContactsUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactsUITests.swift; sourceTree = "<group>"; };
@@ -160,8 +195,10 @@
 		E49921D93B25D04604D39D0B /* CallAudioRowsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallAudioRowsTests.swift; sourceTree = "<group>"; };
 		E4EB3B6C93FA845AAA2D6E18 /* Microphone.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Microphone.swift; sourceTree = "<group>"; };
 		ED513AF7B6843AB123F4342D /* ReactionsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReactionsTests.swift; sourceTree = "<group>"; };
+		F3445F78B717F94A8E19970E /* DeviceStatusWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceStatusWidget.swift; sourceTree = "<group>"; };
 		F5D29E8C8DEB93C464267273 /* RichTextTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RichTextTests.swift; sourceTree = "<group>"; };
 		FA9C6AACFABF4EA19DBC8BFA /* ThreadEndTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThreadEndTests.swift; sourceTree = "<group>"; };
+		FD11BAF0B1F5F6231EF69E7F /* PinnedConversationsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PinnedConversationsView.swift; sourceTree = "<group>"; };
 		FE2741A875314A0305E68074 /* MicrophoneTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MicrophoneTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -186,10 +223,20 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		293DC069BE952F2E1303BD82 /* DeviceStatusShared */ = {
+			isa = PBXGroup;
+			children = (
+				603715679E42219BB601139C /* DeviceStatusAttributes.swift */,
+			);
+			path = DeviceStatusShared;
+			sourceTree = "<group>";
+		};
 		2D89F588FC699EDD6E33403A = {
 			isa = PBXGroup;
 			children = (
 				95AF5CCFB5F7A2A7E3D15D46 /* Config */,
+				293DC069BE952F2E1303BD82 /* DeviceStatusShared */,
+				E54CB58DFAD095020C8E010B /* DeviceStatusWidget */,
 				3C547BB1F615B14482BCADFB /* Packages */,
 				C964E9E1B324094D0B2DB4B1 /* Tether */,
 				5F193DFA13F04BEE492F6FE2 /* TetherTests */,
@@ -232,6 +279,7 @@
 				03FEF63AA68423A177F52419 /* ContactImportTests.swift */,
 				AB1D0F65D7009320B615590F /* ContactLabelTests.swift */,
 				7942532E404000AAB8DBE9A8 /* ContactsMirrorTests.swift */,
+				C37D9BE81A7C079CB82A5243 /* DeviceStatusActivityTests.swift */,
 				81CED4113375A394DEACC546 /* DisplayTests.swift */,
 				3722EE0161E63C93D7E8603D /* ExtensionRouterTests.swift */,
 				C567AA851BD82FCD74E3DFEA /* LinkJournalTests.swift */,
@@ -268,6 +316,7 @@
 		B69029C48B0586990A516091 /* Products */ = {
 			isa = PBXGroup;
 			children = (
+				AA8817EBDD26B5885F3F8CB5 /* DeviceStatusWidget.appex */,
 				2F2CA052180B01BD2A5B6260 /* Tether.app */,
 				721E72C75E88643F5DF7F688 /* TetherTests.xctest */,
 				8F03D568A09D680B362F7F58 /* TetherUITests.xctest */,
@@ -284,7 +333,9 @@
 				620608AA608B70B4FC21E0A9 /* InCallView.swift */,
 				4B780AAA1432D833E27C1DAB /* LinkViews.swift */,
 				87E269068C8032C7E6B2F2BA /* MessagesViews.swift */,
+				03FDB1F9AB60A3E717A94FB2 /* NativeChatNavigation.swift */,
 				D8299BCD38C963DC339407E1 /* PhoneViews.swift */,
+				FD11BAF0B1F5F6231EF69E7F /* PinnedConversationsView.swift */,
 				037EF8B195543E690E67E6E9 /* RichText.swift */,
 				68E92BEFCE1B8F4B1907491F /* RootView.swift */,
 				7361353F386F68C30DC4FD5B /* TextSimViews.swift */,
@@ -337,6 +388,7 @@
 				C0FEECE0003BC61F76A0EAD2 /* Compat.swift */,
 				6AF685271250AFA99E5FE18D /* ContactImport.swift */,
 				08F9DE6DDF4803E0DBC2B344 /* ContactsMirror.swift */,
+				AB9985DB68C03352AA3EAD50 /* DeviceStatusActivity.swift */,
 				7E803D30C4167643F5945FF0 /* Reactions.swift */,
 				4A920AE3BA9401C358FAC0F3 /* Stores.swift */,
 				619CAFBD282E31D196562751 /* TextSim.swift */,
@@ -365,9 +417,35 @@
 			path = Fixtures;
 			sourceTree = "<group>";
 		};
+		E54CB58DFAD095020C8E010B /* DeviceStatusWidget */ = {
+			isa = PBXGroup;
+			children = (
+				F3445F78B717F94A8E19970E /* DeviceStatusWidget.swift */,
+				9C596F1BF2B538C6D09B89EB /* Info.plist */,
+			);
+			path = DeviceStatusWidget;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		0E103FE8CD0E2F11F24C6D14 /* DeviceStatusWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 3EE00FBBD91C36D0954976A1 /* Build configuration list for PBXNativeTarget "DeviceStatusWidget" */;
+			buildPhases = (
+				A2EFDE5EF3C38E20E1FEE0D8 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = DeviceStatusWidget;
+			packageProductDependencies = (
+			);
+			productName = DeviceStatusWidget;
+			productReference = AA8817EBDD26B5885F3F8CB5 /* DeviceStatusWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		45C693A1C79CDAB203A19612 /* Tether */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 9A637A0E4EA6503338E34F81 /* Build configuration list for PBXNativeTarget "Tether" */;
@@ -375,10 +453,12 @@
 				84364C43EE0F731B4D60D042 /* Sources */,
 				2E9501BBFD70CAADDF153614 /* Resources */,
 				EEE04766517343F27C1B53D1 /* Frameworks */,
+				260B1ED483949B70097AE72C /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				C94CCDDF8E186310BFC19AC9 /* PBXTargetDependency */,
 			);
 			name = Tether;
 			packageProductDependencies = (
@@ -437,6 +517,10 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
+					0E103FE8CD0E2F11F24C6D14 = {
+						DevelopmentTeam = "$(TETHER_TEAM_ID)";
+						ProvisioningStyle = Automatic;
+					};
 					45C693A1C79CDAB203A19612 = {
 						DevelopmentTeam = "$(TETHER_TEAM_ID)";
 						ProvisioningStyle = Automatic;
@@ -471,6 +555,7 @@
 			projectRoot = "";
 			targets = (
 				45C693A1C79CDAB203A19612 /* Tether */,
+				0E103FE8CD0E2F11F24C6D14 /* DeviceStatusWidget */,
 				F36A2E7FE8A9AC1443A276D4 /* TetherTests */,
 				E4F45079B2C38E1290AE2E14 /* TetherUITests */,
 			);
@@ -513,6 +598,7 @@
 				214D4A4AEECB10901755A9C7 /* ContactImportTests.swift in Sources */,
 				916C565D48ECFEDC9E18052B /* ContactLabelTests.swift in Sources */,
 				B9E625E78812C1BC86E1F1A5 /* ContactsMirrorTests.swift in Sources */,
+				60220B704CABC7A13ABE74EA /* DeviceStatusActivityTests.swift in Sources */,
 				F5F980AA00C9F35EA8DBD777 /* DisplayTests.swift in Sources */,
 				F96DDCAC7F2163E7969993A5 /* ExtensionRouterTests.swift in Sources */,
 				83B205328808D1436E1B8387 /* LinkJournalTests.swift in Sources */,
@@ -559,12 +645,16 @@
 				7F80F6F7B995A7132B55C48C /* ContactsMirror.swift in Sources */,
 				C22F6862E55A15AB8541D008 /* ContactsViews.swift in Sources */,
 				BF683EE7C0251D5E5FFFDA52 /* DemoData.swift in Sources */,
+				7235DCAC415657B90039B44C /* DeviceStatusActivity.swift in Sources */,
+				F553A75EBC24C8BC44A817FC /* DeviceStatusAttributes.swift in Sources */,
 				FAE810BB4A344D52557B9E5D /* InCallView.swift in Sources */,
 				9A394F51878AC0F2FC796A3D /* LinkViews.swift in Sources */,
 				BACD7C8A46DAF4950934C08E /* MessagesViews.swift in Sources */,
 				0495A3D4CF6843C9FDDD63B8 /* Microphone.swift in Sources */,
+				91058B6EFA589E179A8CC984 /* NativeChatNavigation.swift in Sources */,
 				59E68ACF2F32F076A914B45E /* Notifications.swift in Sources */,
 				D72AB016847427FC1CDBCA98 /* PhoneViews.swift in Sources */,
+				67905FD13AE2F1779A34F4D3 /* PinnedConversationsView.swift in Sources */,
 				01DEA472746C3234BEFC27D7 /* ProblemReportBuilder.swift in Sources */,
 				7F9D8B9D78E0ED4BCFBF9DEA /* Reactions.swift in Sources */,
 				E6A8FCAC1B885D30583D39F2 /* RichText.swift in Sources */,
@@ -575,6 +665,15 @@
 				85066E52AC57C7ECA18EE5B8 /* TextSim.swift in Sources */,
 				2F8FB58A6A78801E251565FC /* TextSimViews.swift in Sources */,
 				72E7279AAA55BC9E45970073 /* UssdSheet.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A2EFDE5EF3C38E20E1FEE0D8 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CAF7F5437E35BC2B5C3A920F /* DeviceStatusAttributes.swift in Sources */,
+				CABE19CB88A158C7C4855F29 /* DeviceStatusWidget.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -590,6 +689,11 @@
 			isa = PBXTargetDependency;
 			target = 45C693A1C79CDAB203A19612 /* Tether */;
 			targetProxy = 63DBFD67FA1AB6F5F9305911 /* PBXContainerItemProxy */;
+		};
+		C94CCDDF8E186310BFC19AC9 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 0E103FE8CD0E2F11F24C6D14 /* DeviceStatusWidget */;
+			targetProxy = E21DC5BFC1D3D256CFCDC1DA /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -661,6 +765,25 @@
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TETHER_COMM_NOTIFICATIONS = NO;
 				TETHER_ENTITLEMENTS = "";
+			};
+			name = Release;
+		};
+		7D0AFF7817C315EB034DDFA6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 8C59C237747EA4A637D46326 /* Tether.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				INFOPLIST_FILE = DeviceStatusWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(TETHER_BUNDLE_ID).DeviceStatusWidget";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
 		};
@@ -828,6 +951,25 @@
 			};
 			name = Release;
 		};
+		EB22624283E79EFFCEFFB404 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 8C59C237747EA4A637D46326 /* Tether.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				INFOPLIST_FILE = DeviceStatusWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(TETHER_BUNDLE_ID).DeviceStatusWidget";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 		F94AFBBFC3595A99B4FFFBE9 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -854,6 +996,15 @@
 			buildConfigurations = (
 				E1FE9267F36E54A4080B91CD /* Debug */,
 				EB087D9D5C4201A47C3DBE0E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		3EE00FBBD91C36D0954976A1 /* Build configuration list for PBXNativeTarget "DeviceStatusWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				EB22624283E79EFFCEFFB404 /* Debug */,
+				7D0AFF7817C315EB034DDFA6 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

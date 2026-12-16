@@ -88,7 +88,8 @@ final class AppModel {
     @PerceptionIgnored lazy var audio = CallAudio(model: self, link: link)
 
     private(set) var linkState: TetherLink.State = .unpaired
-    private(set) var data: Snapshot
+    private(set) var data: Snapshot { didSet { cachedConversations = nil } }
+    @PerceptionIgnored private var cachedConversations: [Conversation]?
     var status: StatusBody? { data.lastStatus }
     private var hasLiveStatus = false
     var liveStatus: StatusBody? { hasLiveStatus || Self.demoLinked ? status : nil }
@@ -213,14 +214,50 @@ final class AppModel {
     // MARK: derived data
 
     var conversations: [Conversation] {
+        // Read the observable snapshot even on a cache hit so views still update when it changes.
+        let snapshot = data
+        if let cachedConversations { return cachedConversations }
         var byThread: [Int64: [Sms]] = [:]
-        for m in data.sms { byThread[m.thread, default: []].append(m) }
-        return byThread.compactMap { thread, msgs in
+        for m in snapshot.sms { byThread[m.thread, default: []].append(m) }
+        let result: [Conversation] = byThread.compactMap { thread, msgs -> Conversation? in
             guard let last = msgs.max(by: { $0.date < $1.date }) else { return nil }
-            let seen = data.readUpTo[thread] ?? 0
+            let seen = snapshot.readUpTo[thread] ?? 0
             let unread = msgs.filter { $0.incoming && !$0.read && $0.id > seen }.count
             return Conversation(thread: thread, address: last.addr, last: last, unread: unread)
         }.sorted { $0.last.date > $1.last.date }
+        cachedConversations = result
+        return result
+    }
+
+    var pinnedConversations: [Conversation] {
+        let byID = Dictionary(conversations.map { ($0.thread, $0) }, uniquingKeysWith: { first, _ in first })
+        return (data.pinnedThreads ?? []).compactMap { byID[$0] }
+    }
+
+    func setPinned(_ thread: Int64, _ pinned: Bool) {
+        var ids = data.pinnedThreads ?? []
+        if pinned {
+            guard !ids.contains(thread), conversations.contains(where: { $0.thread == thread }) else { return }
+            // Discard unavailable threads only when a new pin needs their slot.
+            if ids.count >= 9 {
+                let available = Set(conversations.map(\.thread))
+                ids.removeAll { !available.contains($0) }
+            }
+            guard ids.count < 9 else { return }
+            ids.append(thread)
+        } else { ids.removeAll { $0 == thread } }
+        data.pinnedThreads = ids
+        persist()
+    }
+
+    func setPinnedOrder(_ ids: [Int64]) {
+        let current = pinnedConversations.map(\.thread)
+        guard ids.count == current.count, Set(ids) == Set(current) else { return }
+        // Keep pins temporarily absent during sync in their previous slots.
+        var ordered = ids.makeIterator()
+        let visible = Set(ids)
+        data.pinnedThreads = (data.pinnedThreads ?? []).map { visible.contains($0) ? (ordered.next() ?? $0) : $0 }
+        persist()
     }
 
     var unreadTotal: Int { conversations.reduce(0) { $0 + $1.unread } }
@@ -337,7 +374,11 @@ final class AppModel {
         let gone = Set(ids)
         data.sms.removeAll { gone.contains($0.id) || (thread != nil && $0.thread == thread) }
         smsIndex = [:]
-        if let thread { data.readUpTo[thread] = nil; Notifications.shared.clearSms(thread: thread) }
+        if let thread {
+            data.readUpTo[thread] = nil
+            data.pinnedThreads?.removeAll { $0 == thread }
+            Notifications.shared.clearSms(thread: thread)
+        }
         if !ids.isEmpty { Notifications.shared.clearSms(ids: ids) }
         persist()
         Notifications.shared.updateBadge(unreadTotal + missedCount)
@@ -593,7 +634,23 @@ final class AppModel {
         send(MsgType.contactStar, ContactStar(id: id, on: on), expectReply: true)
     }
 
-    var favourites: [Contact] { data.contacts.filter(\.starred) }
+    var favourites: [Contact] {
+        let starred = data.contacts.filter(\.starred)
+        let ranks = Dictionary((data.favouriteOrder ?? []).enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+        return starred.enumerated().sorted {
+            let a = ranks[$0.element.id] ?? Int.max
+            let b = ranks[$1.element.id] ?? Int.max
+            return a == b ? $0.offset < $1.offset : a < b
+        }.map(\.element)
+    }
+
+    /// Store only the currently starred contacts; newly synced favourites append in their original order.
+    func setFavouriteOrder(_ ids: [Int64]) {
+        let current = favourites.map(\.id)
+        guard ids.count == current.count, Set(ids) == Set(current) else { return }
+        data.favouriteOrder = ids
+        persist()
+    }
 
     /// Chooses which SIM carries mobile data on the Android phone.
     func setDataSim(_ sub: Int) {
@@ -779,6 +836,7 @@ final class AppModel {
             Microphone.askIfNeeded(paired: isPaired, foreground: appActive)
         }
         if !s.isConnected && wasConnected {
+            if #available(iOS 16.2, *) { DeviceStatusActivity.shared.sync(status: nil, connected: false, foreground: appActive) }
             hasLiveStatus = false
             extensionPort.isUp = false
             stopContactImport()
@@ -808,7 +866,10 @@ final class AppModel {
                 // Kept in memory; saved with the next real change (a full snapshot write per status was wasted).
                 data.lastStatus = try Control.body(StatusBody.self, from: payload)
                 hasLiveStatus = true
+                if #available(iOS 16.2, *) { DeviceStatusActivity.shared.sync(status: liveStatus, connected: linkState.isConnected, foreground: appActive) }
                 extensions.peerCaps(data.lastStatus?.caps)   // absent (older Android builds): no extensions
+            case MsgType.pong:
+                if #available(iOS 16.2, *) { DeviceStatusActivity.shared.sync(status: liveStatus, connected: linkState.isConnected, foreground: appActive, heartbeat: true) }
             case MsgType.smsBatch:
                 let b = try Control.body(SmsBatch.self, from: payload)
                 let recent = Int64(Date().addingTimeInterval(-6 * 3600).timeIntervalSince1970 * 1000)
@@ -1023,7 +1084,14 @@ final class AppModel {
                 arr.removeAll { p in
                     guard p.id < 0, let real = outgoing.first(where: { $0.date >= p.date - 120_000 && PhoneNumber.matchKey($0.addr) == PhoneNumber.matchKey(p.addr) && $0.body == p.body }) else { return false }
                     // A new conversation's first text: its screen follows the real conversation (it went blank).
-                    if p.thread != real.thread, openThread == p.thread { Router.shared.openThread = real.thread }
+                    if p.thread != real.thread {
+                        if openThread == p.thread { Router.shared.openThread = real.thread }
+                        if var pins = data.pinnedThreads, let index = pins.firstIndex(of: p.thread) {
+                            if pins.contains(real.thread) { pins.remove(at: index) }
+                            else { pins[index] = real.thread }
+                            data.pinnedThreads = pins
+                        }
+                    }
                     return true
                 }
                 smsIndex = [:]

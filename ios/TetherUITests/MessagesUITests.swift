@@ -13,6 +13,23 @@ final class MessagesUITests: TetherUITestCase {
         XCTAssertTrue(text("Perfect, see you there").exists, "the last message is the row's preview")
     }
 
+    func testPinOpensConversationAndUnpins() {
+        launch()
+        openMessages()
+        wait(conversation(2)).press(forDuration: 1)
+        tap(wait(button("Pin")))
+        let pinned = wait(element("pinned.2"))
+        XCTAssertFalse(conversation(2).exists)
+        XCTAssertTrue(element("pinned.preview.2").exists)
+        tap(pinned)
+        wait(element("thread.composer"))
+        goBack()
+        wait(element("pinned.2")).press(forDuration: 1)
+        tap(wait(button("Unpin")))
+        wait(conversation(2))
+        XCTAssertFalse(element("pinned.2").exists)
+    }
+
     /// 1.3.1 broke this: the list's selection binding was on outside Edit, so a tap selected the row instead of
     /// opening it (fixed in 7db73e9).
     func testTappingAConversationOpensItAndBackReturns() {
