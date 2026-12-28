@@ -89,3 +89,11 @@ The attestation proves that the file was built by this repository's Release work
 the Android signing key of an APK: `apksigner verify --print-certs Tether-A54-1.2.0.apk`. Release APKs from 1.2.0 on
 are signed with the project's release key, certificate SHA-256
 `16f456947ccc85880d9fe3cd24775b884d2f21d0f39c4f10d3b3d6e64901057f`.
+
+## Renewal checks
+
+Keep the published IPA unsigned. Check the release checksum and the SideStore source. Test renewal
+over an installation with the same identifier and confirm the new expiry after foregrounding.
+The optional xtool path in the install guide is for manual installation and has no CI credentials.
+
+The local Mac installer can reuse a valid profile offline. This path is separate from the unsigned IPA release.

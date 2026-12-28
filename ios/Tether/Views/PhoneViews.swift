@@ -8,6 +8,7 @@ struct RecentsView: View {
     @State private var search = ""
     @State private var blocking: String?
     @State private var clearing = false
+    @State private var newContact: CallEntry?
 
     /// Calls back on the SIM the call used (as Phone does); an entry without one goes by Link › SIM for calls.
     private func callBack(_ e: CallEntry) {
@@ -51,6 +52,9 @@ struct RecentsView: View {
                     Button { message(e.num) } label: { Label("Message", systemImage: "message") }.tint(.teal)
                 }
                 .contextMenu {
+                    if !PhoneNumber.digits(e.num).isEmpty && model.name(for: e.num) == nil {
+                        Button { newContact = e } label: { Label("New contact", systemImage: "person.badge.plus") }
+                    }
                     Button { callBack(e) } label: { Label("Call", systemImage: "phone") }
                     Button { message(e.num) } label: { Label("Message", systemImage: "message") }
                     Button { UIPasteboard.general.string = e.num } label: { Label("Copy", systemImage: "doc.on.doc") }
@@ -78,6 +82,7 @@ struct RecentsView: View {
                 if model.data.recents.isEmpty { EmptyStateView("No recent calls", systemImage: "clock") }
             }
             .navigationTitle("Recents")
+            .sheet(item: $newContact) { AddContactView(phone: $0.num).environment(\.appModel, model) }
             .confirmationDialog(blocking.map { model.displayName($0) } ?? "",
                                 isPresented: Binding(get: { blocking != nil }, set: { if !$0 { blocking = nil } }), titleVisibility: .visible) {
                 if let n = blocking { Button("Block Contact", role: .destructive) { model.setBlocked(n, true) } }

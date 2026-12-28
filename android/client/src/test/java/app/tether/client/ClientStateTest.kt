@@ -120,6 +120,22 @@ class ClientStateTest {
         assertEquals("an older mark never takes reads back", 2L, s.readUpTo[7])
     }
 
+    @Test fun unreadSurvivesRestartAndRestoresOnlyOneIncomingRow() {
+        batch(sms(1, read = true), sms(2, read = true), sms(3, box = 2))
+        link.isConnected = false
+        s.markRead(7)
+        s.markUnread(7)
+        assertEquals(1L, s.toJson().getJSONObject("pendingRead").getLong("7"))
+        assertEquals(1, s.unreadTotal)
+        val copy = ClientState(link, TestEffects()).apply { load(JSONObject(s.toJson().toString())) }
+        link.isConnected = true
+        copy.requestSync(false, listOf("opus"), "android", "Test")
+        assertEquals(2L, link.last(T.SMS_UNREAD).b.getJSONArray("ids").getLong(0))
+        copy.received(T.SMS_UNREAD, JSONObject().put("ids", JSONArray().put(2)), null)
+        copy.received(T.SMS_UNREAD, JSONObject().put("ids", JSONArray()), null)
+        assertEquals(0, copy.unreadTotal)
+    }
+
     @Test fun readWhileOfflineIsSentWithTheNextSync() {
         batch(sms(1), sms(2))
         link.isConnected = false
@@ -129,9 +145,11 @@ class ClientStateTest {
         s.requestSync(false, listOf("opus"), "android", "Test")
         assertEquals(2L, link.last(T.SMS_READ).b.getLong("upTo"))
         s.requestSync(false, listOf("opus"), "android", "Test")
-        assertEquals("sent once", 1, link.sent.count { it.t == T.SMS_READ })
+        assertEquals("unconfirmed read retried", 2, link.sent.count { it.t == T.SMS_READ })
+        rx(T.SMS_READ, JSONObject().put("thread", 7).put("upTo", 2))
+        s.requestSync(false, listOf("opus"), "android", "Test")
         s.markRead(7)
-        assertEquals("nothing new to mark", 1, link.sent.count { it.t == T.SMS_READ })
+        assertEquals("nothing new to mark", 2, link.sent.count { it.t == T.SMS_READ })
     }
 
     /** Read all (Messages tab): every unread conversation goes read here and on the phone, once each. */

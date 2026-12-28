@@ -172,6 +172,8 @@ final class ContractTests: XCTestCase {
     }
 
     func testDataOptionalFields() throws {
+        let request = try body("sms.unread", "request", as: SmsUnread.self)
+        XCTAssertEqual(request, SmsUnread(thread: 7, id: 120))
         let u = try body("sms.unread", "old", as: SmsUnread.self)
         XCTAssertNil(u.all); XCTAssertEqual(u.isRead(1), true); XCTAssertEqual(u.isRead(120), false)
         XCTAssertNil(try body("sms.new", "old", as: SmsNew.self).item.sub)

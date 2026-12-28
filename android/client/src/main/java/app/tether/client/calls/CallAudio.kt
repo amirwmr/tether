@@ -17,9 +17,7 @@ import app.tether.client.model.AudioPort
 import app.tether.client.model.Call
 import app.tether.core.AudioFrame
 import app.tether.core.G711
-import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.sin
 import java.util.Locale
 import java.util.concurrent.Executors
 import kotlin.math.sqrt
@@ -27,8 +25,7 @@ import kotlin.math.sqrt
 /**
  * Two-way call audio, the Android counterpart of the iPhone's CallAudio: the microphone (VOICE_COMMUNICATION, with
  * the platform's echo canceller and noise suppressor) → codec → link, and link → codec → [PlayoutBuffer] → AudioTrack.
- * It runs while a local call is up ([engine]); on an outgoing call a local ringback plays once the Android phone says
- * the far end rings, until the far end is heard ([RingbackGate]; on VoLTE the downlink is silent while dialing). The codec comes from the Android phone's audio.start.
+ * Dialing uses only received audio, including quiet network announcements.
  */
 class CallAudio(private val send: (AudioFrame) -> Boolean, private val log: (String) -> Unit,
                 private val hasMicPermission: () -> Boolean = { true }, private val onMic: () -> Unit = {},
@@ -45,8 +42,7 @@ class CallAudio(private val send: (AudioFrame) -> Boolean, private val log: (Str
     @Volatile private var wanted = false
     @Volatile var muted = false
     /**
-     * When the local ringback plays (from `alerting`, or the fallback; never again for a call once its far end was
-     * heard). Guarded by itself: the tracker (main thread), the decode thread and the play thread use it.
+     * Tracks network progress for diagnostics. The tracker and decoder synchronize on the gate.
      */
     private val ringGate = RingbackGate()
     /** The busy / failure tone of a call that just ended ([CallEndTone]), played instead of the far end's audio. */
@@ -71,10 +67,8 @@ class CallAudio(private val send: (AudioFrame) -> Boolean, private val log: (Str
     private var jitterSum = 0.0
     private var worstGap = 0.0
 
-    /** An outgoing call is followed for its ringback (it plays now, or will once the far end rings or the fallback starts). */
+    /** Tracking an outgoing call. */
     val ringback: Boolean get() = synchronized(ringGate) { ringGate.armed }
-    /** Our ringback should sound now (the far end rings, or the fallback, and nothing audible from the far end yet). */
-    val ringbackAudible: Boolean get() { val now = ringClockNow(); return synchronized(ringGate) { ringGate.plays(now) } }
     /** A copy of the ringback state, for the call tracker's log. */
     fun ringbackGate(): RingbackGate = synchronized(ringGate) { ringGate.copy() }
     /** A call was placed on this phone (before the Android phone reports it). */
@@ -209,11 +203,10 @@ class CallAudio(private val send: (AudioFrame) -> Boolean, private val log: (Str
         val pcm = k.decode(f.payload) ?: return
         if (SpeechLevel.isSpeech(pcm)) speechFrames++
         if (ringback) {
-            // Network ringback, an announcement or the answer is audible: no local tone for this call any more (also
-            // before the far end rings: the network then plays its own).
+            // Record the first audible downlink for diagnostics. Playback always uses the received samples.
             var e = 0.0
             for (s in pcm) e += s.toDouble() * s
-            if (sqrt(e / maxOf(1, pcm.size)) > 300) { synchronized(ringGate) { ringGate.farEndHeard() }; log("far end audible: local ringback off") }
+            if (sqrt(e / maxOf(1, pcm.size)) > 300) { synchronized(ringGate) { ringGate.farEndHeard() }; log("far end audible") }
         }
         // Arrival time and lost frames feed the playout's jitter statistics (its target follows the arrival spread).
         if (sameRate) buffer.push(pcm, at = now, missing = missing - filled)
@@ -243,22 +236,10 @@ class CallAudio(private val send: (AudioFrame) -> Boolean, private val log: (Str
             } catch (t: Throwable) { log("player not created: $t"); return@Thread }
             track.play()
             val f = FloatArray(tenMs); val out = ShortArray(tenMs)
-            var phase = 0.0; var clock = 0
             var toneGen: CallEndToneGenerator? = null
             try {
                 while (running && playout === buffer) {
                     buffer.pull(f, tenMs)
-                    if (ringbackAudible) {
-                        // 425 Hz, 1 s on / 4 s off, 5 ms ramps (the ITU ringback most networks use); it starts with the
-                        // tone (the clock is 0 while it is off).
-                        for (i in 0 until tenMs) {
-                            val pos = clock % (rate * 5); val edge = rate / 200
-                            val env = if (pos >= rate) 0.0 else minOf(pos, rate - pos, edge).toDouble() / edge
-                            f[i] = (0.12 * env * sin(phase)).toFloat()
-                            phase += 2 * PI * 425 / rate; if (phase > 2 * PI) phase -= 2 * PI
-                            clock++
-                        }
-                    } else clock = 0
                     // A call that ended busy / failed: its tone replaces everything else (the far end is gone).
                     val tone = endTone
                     if (tone == null) toneGen = null

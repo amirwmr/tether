@@ -7,7 +7,6 @@ import app.tether.core.Sms
 import app.tether.core.numberKey
 import org.json.JSONArray
 import org.json.JSONObject
-import java.text.Normalizer
 
 // Parsing the protocol's objects (§5) into the shared core's types, and the client's own ones.
 
@@ -129,34 +128,10 @@ fun unreadSays(ids: Set<Long>, all: Boolean, id: Long): Boolean? {
  * matter, and a number matches in any notation ("0912…" finds "+98 912…", Persian digits work).
  */
 object Search {
-    private val variants = listOf("ي" to "ی", "ى" to "ی", "ك" to "ک", "ة" to "ه", "أ" to "ا", "إ" to "ا", "آ" to "ا", "\u200C" to "", "\u200F" to "")
-
-    fun fold(s: String): String {
-        var t = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
-        t = Normalizer.normalize(t, Normalizer.Form.NFKC)
-        for ((a, b) in variants) t = t.replace(a, b)
-        return t
-    }
-
-    fun digits(s: String) = s.map { c -> if (c in '۰'..'۹') '0' + (c - '۰') else if (c in '٠'..'٩') '0' + (c - '٠') else c }
-        .filter { it in '0'..'9' }.joinToString("")
-
-    /** Digits of a typed number without a trunk prefix ("0") or the Iranian country code, so notations meet. */
-    fun numberCore(s: String): String {
-        var d = digits(s)
-        if (d.startsWith("0098")) d = d.substring(4) else if (d.startsWith("98") && d.length > 10) d = d.substring(2)
-        return d.trimStart('0')
-    }
-
-    fun matches(query: String, names: List<String>, numbers: List<String>): Boolean {
-        val q = fold(query.trim())
-        if (q.isEmpty()) return true
-        // Decomposing folds Persian letters too (آ → ا + mark): compare folded with folded only.
-        if (names.any { fold(it).contains(q) }) return true
-        val qd = numberCore(query)
-        if (qd.length < 2 || query.none { it.isDigit() }) return false
-        return numbers.any { numberCore(it).contains(qd) }
-    }
+    fun fold(s: String) = app.tether.core.ContactSearch.fold(s)
+    fun digits(s: String) = app.tether.core.ContactSearch.digits(s)
+    fun numberCore(s: String) = app.tether.core.ContactSearch.numberCore(s)
+    fun matches(query: String, names: List<String>, numbers: List<String>) = app.tether.core.ContactSearch.matches(query, names, numbers)
 }
 
 /** Digits and a leading + of a typed number (what is dialed and sent). */

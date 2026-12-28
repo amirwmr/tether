@@ -106,10 +106,22 @@ class SmsRepo(private val ctx: Context) {
         -1
     }
 
+    /** Restore one incoming row only, even when a newer text arrived while the client was offline. */
+    fun markUnread(thread: Long, id: Long): Boolean {
+        if (thread < 0 || id <= 0) return false
+        val where = "thread_id = ? AND _id = ? AND type = 1"
+        val args = arrayOf(thread.toString(), id.toString())
+        return runCatching {
+            val values = android.content.ContentValues().apply { put("read", 0) }
+            ctx.contentResolver.update(uri, values, where, args)
+            query(where, args, "_id DESC", 1).singleOrNull()?.read == false
+        }.getOrDefault(false)
+    }
+
     fun unreadCount(thread: Long, upTo: Long = Long.MAX_VALUE): Int = try {
         ctx.contentResolver.query(uri, arrayOf("_id"), "thread_id = ? AND _id <= ? AND read = 0 AND type = 1",
             arrayOf(thread.toString(), upTo.toString()), null)
-            ?.use { it.count } ?: 0
+            ?.use { it.count } ?: -1
     } catch (t: Throwable) { -1 }
 
     /**

@@ -86,11 +86,7 @@ The iPhone app and the Android client follow these rules; a client of your own s
   has no call audio for that reason, `noCallAudio` "wifi": show "No call audio: turn on Wi-Fi on the Android phone
   for a moment" on the call screen. `via` (phones after 1.3.9) names what started the running helper, "adb" or "root";
   the warning fields already take it into account.
-- **Ring back when the far end rings.** A dialing `call.state` may carry `alerting` (phones after 1.3.4): stay silent
-  while it is `false`, play your ringback from `true`; without it, start 3 s after the dial. Stop for good, for that
-  call, once the far end is audible or the call connects: `RingbackGate` does all of it (feed it every `call.state`,
-  your dial and the far end's audio). A ringback from the tap sounds fake, and one switched on again by a repeated
-  "dialing" plays over the answer.
+- Use `alerting` for visual progress. Preserve carrier audio or silence during dialing.
 - **Ask again when a call does not follow your command.** On L2CAP a phone after 1.3.5 drops a damaged record instead
   of ending the session, and then re-sends the state of every live call (protocol §4), so a lost `call.end` or
   `call.answer` shows up as a call that still rings or stays up: `HangUpGuard` sends the end again, `AnswerGuard` the
@@ -151,7 +147,7 @@ In Xcode: Product › Build Documentation. The wire format itself is specified i
 | Records (§2, §4) | `Record`, `RecordKind`, `RecordReader` (reassembles a byte stream), `SecureSession` (AES-256-GCM, strict counters), `SessionError`, `FramingError`, `Proto` (channels, lengths) |
 | Control messages (§5) | `Control` (encode / decode the `{t, id, re, b}` envelope), `MessageHeader`, `MsgType` (every type name), one `Codable` struct per body: `StatusBody` (with `helper.audio` / `audioUnavailable` since 1.2), `SyncBody`, `Sms`, `SmsNew`, `SmsBatch`, `SmsSend`, `Contact`, `ContactsBatch`, `CallInfo`, `CallEntry`, `CallsBatch`, `NetState`, `BlockLists`, `SyncIds`, `UssdSend` / `UssdResult` (`session` after 1.3.0) / `UssdReply`, `SmsSchedule` / `SmsUnschedule` / `SmsScheduled` (after 1.3.0), … |
 | Call audio | `AudioFrame` (channel 1 payload), `AudioStart`, `LibOpusEncoder`, `LibOpusDecoder` (with packet-loss concealment), `G711`, `PlayoutBuffer` (stall backlog kept and drained in pauses since 1.2: `maxBacklogSeconds`, `speechTrimmed`), `SampleRing`, `JitterBuffer` |
-| Call rules | `HangUpGuard` (late call states after a local hang-up), `AnswerGuard` (a call still ringing after a local answer: answer again; after 1.3.5), `CallEndTone` / `CallEndToneGenerator` (the busy and failure tones of `call.state` `tone`), `RingbackGate` (when the local ringback plays, from `call.state` `alerting`; after 1.3.4), `DownlinkRate` (the rate a µ-law frame carries) |
+| Call rules | `HangUpGuard` (late call states after a local hang-up), `AnswerGuard` (a call still ringing after a local answer: answer again; after 1.3.5), `CallEndTone` / `CallEndToneGenerator` (the busy and failure tones of `call.state` `tone`), `RingbackGate` (legacy state helper only, clients display alerting and play carrier audio), `DownlinkRate` (the rate a µ-law frame carries) |
 | Text | `MessageText` / `ParsedMessage` (links, numbers, e-mail, one-time codes, `*bold*`), `OTPExtractor`, `PhoneNumber`, `PhoneFormat` (grouping by country), `DialLink` (`tel:` links, numbers in free text), `NumberShape`, `SearchText`, `KeypadMatch` (keypad contact suggestions, T9 with Persian letters), `UssdCode` |
 | Bluetooth link (Apple) | `TetherLink`, `TetherLinkDelegate`, `IdentityStore`, `TetherUUID` |
 
@@ -199,3 +195,10 @@ From the first release that contains the root `Package.swift`, TetherCore follow
 - Check both: `swift test` at the repository root (the SDK) and in `ios/TetherCore` (the app's package), and on
   Linux `docker run --rm -v "$PWD":/src -w /src swift:6.0 swift test --scratch-path /tmp/build` (the scratch path
   inside the container keeps the Linux build out of your `.build`).
+
+## Read state after 1.3.9
+
+Persist pending `sms.read` changes by thread and replay them on sync. The SIM phone echoes a
+verified read through the requested ID. A client can send `SmsUnread(thread:id:)` to restore one
+incoming row. The phone replies with the unread snapshot. Respect the lower bound of a capped
+snapshot. Older phones may omit confirmations or ignore a mark-unread request.

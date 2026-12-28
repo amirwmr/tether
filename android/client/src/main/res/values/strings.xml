@@ -358,4 +358,18 @@
     <string name="text_sim_help">A new message starts on this SIM. A conversation starts on the SIM its other side last wrote to, so a reply goes out on the SIM the text came in on, or on the SIM you chose in that conversation. Phone\'s default: the Android phone\'s default for texts.</string>
     <string name="share_vpn_help">How to share the VPN</string>
     <string name="share_vpn_steps">On the SIM phone, connect the VPN and turn on Share VPN in Link.\n\nHotspot: join its Wi-Fi on this phone. In the network settings choose Proxy › Auto-config and paste the PAC URL shown in Link.\n\nBluetooth: enable Bluetooth tethering on the SIM phone. In Bluetooth settings on this phone, open the paired phone and enable Internet access. Only apps with their own proxy settings can use the displayed address and port over Bluetooth.</string>
+    <string name="folder_muted_sms">Muted messages</string>
+    <string name="folder_blocked_sms">Blocked messages</string>
+    <string name="default_dialer_offer">Use Tether Client as default phone</string>
+    <string name="linked_phone_line">Linked phone</string>
+    <string name="remember_line">Remember for this number</string>
+    <string name="choose_line">Choose a line</string>
+    <string name="default_line">Set default line</string>
+    <string name="system_local_call">Use the system phone for local calls</string>
+    <string name="mark_unread">Mark as unread</string>
+    <string name="swipe_answer">Slide to answer</string>
+    <string name="decline_text">Decline with a message</string>
+    <string name="network_ringing">Ringing…</string>
+    <string name="recent_all">All</string>
+    <string name="recent_empty">No matching calls</string>
 </resources>

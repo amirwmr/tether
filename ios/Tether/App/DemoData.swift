@@ -166,6 +166,20 @@ extension AppModel {
 extension AppModel {
     func applyDebugLaunchOptions() {
         let args = ProcessInfo.processInfo.arguments
+        // Exercise the real read queue on exactly one isolated, locally inserted test row.
+        if let i = args.firstIndex(of: "-TetherTestReceipt"), i + 2 < args.count,
+           let token = UUID(uuidString: args[i + 1]), ["read", "unread"].contains(args[i + 2]) {
+            Task { @MainActor in
+                for _ in 0..<40 {
+                    try? await Task.sleep(for: .milliseconds(500))
+                    if self.linkState.isConnected, let thread = Self.testReceiptThread(self.data.sms, token: token) {
+                        if args[i + 2] == "read" { self.markRead(thread: thread) }
+                        else { self.markUnread(thread: thread) }
+                        return
+                    }
+                }
+            }
+        }
         if let i = args.firstIndex(of: "-TetherPairCode"), i + 1 < args.count, let code = PairingCode.parse(args[i + 1]),
            identity.peerKey != code.peripheralKey {
             pair(code)
@@ -175,6 +189,13 @@ extension AppModel {
     /// Match exactly the reserved numbers accepted by the Android test line.
     static func isDebugTestNumber(_ number: String) -> Bool {
         (1...9).contains { number == "+1000000000\($0)" }
+    }
+
+    static func testReceiptThread(_ rows: [Sms], token: UUID) -> Int64? {
+        guard let row = rows.first(where: { $0.body == "Receipt-" + token.uuidString }),
+              row.id > 0, row.thread > 0, row.incoming, isDebugTestNumber(row.addr),
+              rows.filter({ $0.thread == row.thread }).count == 1 else { return nil }
+        return row.thread
     }
 
     func debugAutoAnswer(_ c: CallInfo) {

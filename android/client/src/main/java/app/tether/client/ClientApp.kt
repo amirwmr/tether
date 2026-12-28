@@ -25,6 +25,8 @@ import app.tether.client.model.ClientState
 import app.tether.client.model.Effects
 import app.tether.client.model.LinkPort
 import app.tether.client.model.Problem
+import app.tether.client.ui.handOffEmergency
+import app.tether.client.ui.linePrefs
 import app.tether.client.ui.CallActivity
 import app.tether.client.ui.UssdActivity
 import app.tether.client.model.UssdCodes
@@ -153,6 +155,7 @@ class ClientApp : Application(), LinkEvents {
     }
 
     fun unpair() {
+        linePrefs.edit().clear().apply()
         link.unpair()
         state.wipe()
         notifier.clearAll()
@@ -181,7 +184,11 @@ class ClientApp : Application(), LinkEvents {
         // A carrier code (*123#): runs as USSD, not as a call.
         if (UssdCodes.valid(number)) { openUssd(number, sub); return }
         val n = app.tether.client.model.dialable(number)
-        if (n.isEmpty()) return
+        if (n.isEmpty() || handOffEmergency(n)) return
+        if (sub != null && state.sims.isNotEmpty() && state.sims.none { it.sub == sub }) {
+            problem(Problem.CALL_FAILED)
+            return
+        }
         if (!link.isConnected) { problem(Problem.NOT_CONNECTED); return }
         service(callMode = true)
         if (!telecom.placeCall(n, sub)) problem(Problem.CALL_FAILED)

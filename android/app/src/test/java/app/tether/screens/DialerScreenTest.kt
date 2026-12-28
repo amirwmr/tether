@@ -34,7 +34,6 @@ class DialerScreenTest {
 
     private fun open(intent: Intent.() -> Unit = {}): DialerActivity {
         val a = PhoneFixture.open(DialerActivity::class.java, intent).get()
-        Screens.settle { texts(a).any { it == s(R.string.dialer_recents_empty) } || PhoneFixture.log.isNotEmpty() && texts(a).size > 20 }
         return a
     }
 
@@ -45,8 +44,23 @@ class DialerScreenTest {
         for (d in digits) if (d == '+') Screens.longTap(Screens.require(a, "0")) else tap(a, d.toString())
     }
 
-    @Test fun keysTypeDeleteAndClear() {
+    private fun keypad(): DialerActivity = open { action = Intent.ACTION_DIAL }
+
+    @Test fun startsWithHistoryAndCanDismissPadWithoutLosingDigits() {
         val a = open()
+        assertTrue(!has(a, "ABC"))
+        tap(Screens.byDesc(a, s(R.string.call_keypad)))
+        type(a, "23")
+        tap(Screens.byDesc(a, s(R.string.call_keypad_hide)))
+        assertTrue(!has(a, "ABC"))
+        tap(Screens.byDesc(a, s(R.string.call_keypad)))
+        assertEquals("23", number(a))
+        assertEquals(android.view.View.TEXT_ALIGNMENT_CENTER, Screens.require(a, "2").textAlignment)
+        assertTrue(telecom.allOutgoingCalls.isEmpty())
+    }
+
+    @Test fun keysTypeDeleteAndClear() {
+        val a = keypad()
         type(a, "123")
         assertEquals("123", number(a))
         tap(Screens.byDesc(a, s(R.string.dial_delete)))
@@ -64,7 +78,7 @@ class DialerScreenTest {
 
     @Test fun oneSimHasOneCallButtonThatPlacesTheCall() {
         PhoneFixture.oneSim()
-        val a = open()
+        val a = keypad()
         assertTrue(texts(a).toString(), has(a, s(R.string.dial)))
         type(a, "+10000000002")
         tap(a, s(R.string.dial))
@@ -75,7 +89,7 @@ class DialerScreenTest {
 
     @Test fun twoSimsHaveACallButtonEachOnItsOwnSim() {
         PhoneFixture.twoSims()
-        val a = open()
+        val a = keypad()
         val b = s(R.string.dial_on_sim, "Line B")
         assertTrue(texts(a).toString(), has(a, s(R.string.dial_on_sim, "Line A")) && has(a, b))
         type(a, "+10000000002")
@@ -87,7 +101,7 @@ class DialerScreenTest {
 
     @Test fun aCarrierCodeGoesToUssdNotToACall() {
         PhoneFixture.oneSim()
-        val a = open()
+        val a = keypad()
         type(a, "*100#")
         tap(a, s(R.string.dial))
         assertTrue("no call placed", telecom.allOutgoingCalls.isEmpty())
@@ -97,7 +111,7 @@ class DialerScreenTest {
 
     @Test fun aSecretCodeGoesToTheAppThatRegisteredIt() {
         PhoneFixture.oneSim()
-        val a = open()
+        val a = keypad()
         type(a, "*#*#4636#*#*")
         tap(a, s(R.string.dial))
         assertTrue(telecom.allOutgoingCalls.isEmpty())
@@ -107,7 +121,7 @@ class DialerScreenTest {
 
     @Test fun aLongPressOnOneCallsVoicemail() {
         PhoneFixture.oneSim()
-        val a = open()
+        val a = keypad()
         Screens.longTap(Screens.require(a, "1"))
         assertEquals("voicemail", telecom.lastOutgoingCall.address.scheme)
     }
@@ -122,6 +136,31 @@ class DialerScreenTest {
         assertTrue(texts(a).toString(), texts(a).any { it.startsWith(s(R.string.call_type_out)) })
         tap(a, "Ada Test")
         assertEquals(ADA, number(a))
+    }
+
+    @Test fun missedFilterKeepsGroupedCallsOffTheDialPath() {
+        PhoneFixture.providers(listOf(LogRow(1, ADA, CallLog.Calls.MISSED_TYPE, 60000),
+            LogRow(2, ADA, CallLog.Calls.MISSED_TYPE, 62000), LogRow(3, BOB, CallLog.Calls.OUTGOING_TYPE, 120000)))
+        val a = open()
+        Screens.settle { has(a, BOB) }
+        tap(a, s(R.string.dialer_missed))
+        assertTrue(texts(a).any { it.contains("×2") })
+        assertTrue(!has(a, BOB))
+        tap(a, s(R.string.dialer_all))
+        assertTrue(has(a, BOB))
+        assertTrue(telecom.allOutgoingCalls.isEmpty())
+    }
+
+    @Test fun searchNarrowsHistoryAndBackRestoresIt() {
+        PhoneFixture.providers(listOf(LogRow(1, ADA, 3, 60000), LogRow(2, BOB, 2, 120000)), mapOf(ADA to "Ada Test"))
+        val a = open()
+        Screens.settle { has(a, "Ada Test") }
+        tap(Screens.byDesc(a, s(R.string.dialer_search_calls)))
+        Screens.all(Screens.root(a)).filterIsInstance<EditText>().single { it.isShown }.setText("Ada")
+        assertTrue(has(a, "Ada Test") && !has(a, BOB))
+        tap(Screens.byDesc(a, s(android.R.string.cancel)))
+        assertTrue(has(a, BOB))
+        assertTrue(telecom.allOutgoingCalls.isEmpty())
     }
 
     @Test fun noRecentCallsSaysSo() {

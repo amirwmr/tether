@@ -1,6 +1,38 @@
-package app.tether.client.model
+package app.tether.core
 
-import app.tether.core.Contact
+import java.text.Normalizer
+
+/** Shared normalization and search for both Android dialers. */
+object ContactSearch {
+    private val variants = listOf("ي" to "ی", "ى" to "ی", "ك" to "ک", "ة" to "ه", "أ" to "ا", "إ" to "ا", "آ" to "ا", "\u200C" to "", "\u200F" to "")
+
+    fun fold(s: String): String {
+        var t = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
+        t = Normalizer.normalize(t, Normalizer.Form.NFKC)
+        for ((a, b) in variants) t = t.replace(a, b)
+        return t
+    }
+
+    fun digits(s: String) = s.map { c -> if (c in '۰'..'۹') '0' + (c - '۰') else if (c in '٠'..'٩') '0' + (c - '٠') else c }
+        .filter { it in '0'..'9' }.joinToString("")
+
+    /** Digits of a typed number without a trunk prefix ("0") or the Iranian country code, so notations meet. */
+    fun numberCore(s: String): String {
+        var d = digits(s)
+        if (d.startsWith("0098")) d = d.substring(4) else if (d.startsWith("98") && d.length > 10) d = d.substring(2)
+        return d.trimStart('0')
+    }
+
+    fun matches(query: String, names: List<String>, numbers: List<String>): Boolean {
+        val q = fold(query.trim())
+        if (q.isEmpty()) return true
+        // Decomposing folds Persian letters too (آ → ا + mark): compare folded with folded only.
+        if (names.any { fold(it).contains(q) }) return true
+        val qd = numberCore(query)
+        if (qd.length < 2 || query.none { it.isDigit() }) return false
+        return numbers.any { numberCore(it).contains(qd) }
+    }
+}
 
 /**
  * Contacts suggested while a number is typed on the keypad, like TetherCore's KeypadMatch (the iPhone app): by the
@@ -8,7 +40,7 @@ import app.tether.core.Contact
  * as on Persian phone keypads (2 = ب پ ت ث, 3 = ا, 4 = س ش ص ض, 5 = د ذ ر ز ژ, 6 = ج چ ح خ, 7 = ن و ه ی,
  * 8 = ف ق ک گ ل م, 9 = ط ظ ع غ).
  *
- * Letters are compared folded like [Search] (case, accents, Arabic / Persian variants such as ي and ی). A name
+ * Letters are compared folded like [ContactSearch] (case, accents, Arabic / Persian variants such as ي and ی). A name
  * matches from the start of any of its words and may run on into the next word ("Sara Ahmadi" for 72722); a number
  * matches anywhere, in any notation ("0912…" finds "+98 912…"). Two keys at least. Both apps pass the same examples.
  */
@@ -28,7 +60,7 @@ object KeypadMatch {
     }
 
     /** The key a letter or digit is on ('s' and 'ن' → '7'), null for anything else. */
-    fun key(c: Char): Char? = Search.fold(c.toString()).firstOrNull()?.let { keyOf[it] }
+    fun key(c: Char): Char? = ContactSearch.fold(c.toString()).firstOrNull()?.let { keyOf[it] }
 
     /** The part of [name] matched by [keys] typed from the start of one of its words (UTF-16 indices), or null. */
     fun nameRange(keys: String, name: String): IntRange? {
@@ -49,7 +81,7 @@ object KeypadMatch {
             val letters = HashMap<Char, ByteArray>()   // names share their letters: each is folded once
             entries = contacts.mapNotNull { c ->
                 val first = c.phones.firstOrNull { it.n.isNotEmpty() } ?: return@mapNotNull null
-                Entry(c, first.n, spell(c.name, letters), c.phones.map { it.n to Search.numberCore(it.n) }, Search.fold(c.name))
+                Entry(c, first.n, spell(c.name, letters), c.phones.map { it.n to ContactSearch.numberCore(it.n) }, ContactSearch.fold(c.name))
             }
         }
 
@@ -60,7 +92,7 @@ object KeypadMatch {
          */
         fun suggestions(keys: String): List<Suggestion> {
             val typed = typedKeys(keys)
-            val core = Search.numberCore(keys)
+            val core = ContactSearch.numberCore(keys)
             class Found(val rank: Int, val e: Entry, val s: Suggestion)
             val found = ArrayList<Found>()
             for (e in entries) {
@@ -91,7 +123,7 @@ object KeypadMatch {
         val keys = ArrayList<Byte>(); val at = ArrayList<Int>()
         name.forEachIndexed { i, c ->
             val ks = letters.getOrPut(c) {
-                val f = Search.fold(c.toString())
+                val f = ContactSearch.fold(c.toString())
                 val k = f.mapNotNull { keyOf[it]?.code?.toByte() }
                 if (f.isEmpty()) ByteArray(0) else if (k.isEmpty()) byteArrayOf(0) else k.toByteArray()
             }

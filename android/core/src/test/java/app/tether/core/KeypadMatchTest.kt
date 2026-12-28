@@ -1,9 +1,6 @@
-package app.tether.client
+package app.tether.core
 
-import app.tether.client.model.KeypadMatch
-import app.tether.client.model.KeypadMatch.Kind
-import app.tether.core.Contact
-import app.tether.core.Phone
+import app.tether.core.KeypadMatch.Kind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -11,6 +8,15 @@ import org.junit.Test
 
 /** The same examples as TetherCore's KeypadMatchTests (the iPhone app): both keypads must suggest the same contacts. */
 class KeypadMatchTest {
+    @Test fun searchNormalizesNamesAndLocalNumbers() {
+        val names = listOf("علي کاظمی", "Zoë")
+        val numbers = listOf("0098 912 000 0001")
+        for (q in listOf("علی", "كاظمي", "zoe", "۰۹۱۲", "٩١٢", "+98 912 000 0001", " ")) {
+            assertTrue(q, ContactSearch.matches(q, names, numbers))
+        }
+        for (q in listOf("1", "000", "Bob", "922")) assertTrue(q, !ContactSearch.matches(q, names, numbers))
+    }
+
     @Test fun keysOfLatinAndPersianLetters() {
         assertEquals('7', KeypadMatch.key('s'))
         assertEquals('7', KeypadMatch.key('S'))

@@ -102,6 +102,7 @@ class ClientState(private val link: LinkPort, private val fx: Effects) {
     /** A placeholder's conversation became the real one (the open thread screen follows). */
     var onThreadMoved: ((from: Long, to: Long) -> Unit)? = null
 
+    private val pendingUnread = HashMap<Long, Long>()
     private val pendingRead = HashMap<Long, Long>()
     private val pendingSms = HashMap<Int, Long>()      // request id → placeholder id
     private var incrementalSync = false
@@ -119,7 +120,7 @@ class ClientState(private val link: LinkPort, private val fx: Effects) {
         get() = sms.groupBy { it.thread }.mapNotNull { (thread, msgs) ->
             val last = msgs.maxWithOrNull(compareBy({ it.date }, { it.id })) ?: return@mapNotNull null
             val seen = readUpTo[thread] ?: 0
-            Conversation(thread, last.addr, last, msgs.count { it.incoming && !it.read && it.id > seen })
+            Conversation(thread, last.addr, last, if (isBlocked(last.addr)) 0 else msgs.count { it.incoming && !it.read && it.id > seen })
         }.sortedByDescending { it.last.date }
 
     val unreadTotal get() = conversations.sumOf { it.unread }
@@ -182,6 +183,22 @@ class ClientState(private val link: LinkPort, private val fx: Effects) {
 
     // ------------------------------------------------------------------ read state
 
+    fun markUnread(thread: Long) {
+        val row = sms.filter { it.thread == thread && it.incoming && it.id > 0 }.maxByOrNull { it.id } ?: return
+        pendingUnread[thread] = row.id
+        if ((pendingRead[thread] ?: 0) >= row.id) {
+            if (row.id > 1) pendingRead[thread] = row.id - 1 else pendingRead.remove(thread)
+        }
+        sms = sms.map { if (it.id == row.id) it.copy(read = false) else it }
+        readUpTo[thread] = minOf(readUpTo[thread] ?: 0, row.id - 1)
+        persist()
+        if (link.isConnected) sendUnread(thread, row.id)
+    }
+
+    private fun sendUnread(thread: Long, id: Long) {
+        link.send(T.SMS_UNREAD, JSONObject().put("thread", thread).put("ids", JSONArray().put(id)).put("all", false))
+    }
+
     fun markRead(thread: Long) { if (markReadNoSave(thread)) persist() }
 
     /** Every unread conversation, as if each had been opened; saved once (an SMS app's backlog can be hundreds). */
@@ -195,11 +212,12 @@ class ClientState(private val link: LinkPort, private val fx: Effects) {
     private fun markReadNoSave(thread: Long): Boolean {
         val newest = sms.filter { it.thread == thread }.maxOfOrNull { it.id } ?: 0
         if ((readUpTo[thread] ?: 0) >= newest) return false
+        pendingUnread.remove(thread)
         readUpTo[thread] = newest
         // Read here means read everywhere: the Android phone and the other devices follow.
         if (newest > 0) {
+            pendingRead[thread] = newest
             if (link.isConnected) link.send(T.SMS_READ, JSONObject().put("thread", thread).put("upTo", newest))
-            else pendingRead[thread] = newest
         }
         fx.clearSms(thread)
         return true
@@ -235,7 +253,7 @@ class ClientState(private val link: LinkPort, private val fx: Effects) {
             starred.removeAll(ids); awaitingReport.removeAll(ids); deliveredIds.removeAll(ids) }
         sms = sms.filterNot { it.id in gone || (thread != null && it.thread == thread) }
         starred.removeAll(gone); awaitingReport.removeAll(gone); deliveredIds.removeAll(gone)
-        if (thread != null) { readUpTo.remove(thread); fx.clearSms(thread) }
+        if (thread != null) { pendingUnread.remove(thread); pendingRead.remove(thread); readUpTo.remove(thread); fx.clearSms(thread) }
         if (ids.isNotEmpty()) {
             fx.clearSmsIds(ids)
             outbox = outbox.filterNot { it.placeholder in gone }
@@ -442,8 +460,8 @@ class ClientState(private val link: LinkPort, private val fx: Effects) {
             .put("codecs", JSONArray(codecs)).put("client", JSONObject().put("kind", kind).put("name", name))
             .apply { if (caps.isNotEmpty()) put(Ext.CAPS, JSONArray(caps)) })
         // Conversations read while out of reach.
-        for ((thread, upTo) in pendingRead) link.send(T.SMS_READ, JSONObject().put("thread", thread).put("upTo", upTo))
-        pendingRead.clear()
+        for ((thread, upTo) in pendingRead.toMap()) link.send(T.SMS_READ, JSONObject().put("thread", thread).put("upTo", upTo))
+        for ((thread, id) in pendingUnread.toMap()) sendUnread(thread, id)
         fx.changed()
     }
 
@@ -543,13 +561,30 @@ class ClientState(private val link: LinkPort, private val fx: Effects) {
             T.SMS_NEW -> b.optJSONObject("item")?.let { val m = smsOf(it); merge(listOf(m), notify = m.incoming, remember = true) }
             T.SMS_READ -> {
                 val thread = b.optLong("thread", -1); val upTo = b.optLong("upTo", -1)
-                if (thread >= 0 && (readUpTo[thread] ?: 0) < upTo) { readUpTo[thread] = upTo; fx.clearSms(thread); persist() }
+                val confirmed = pendingRead[thread]?.let { it <= upTo } == true
+                if (confirmed) pendingRead.remove(thread)
+                if (thread >= 0 && thread !in pendingUnread && (readUpTo[thread] ?: 0) < upTo) {
+                    readUpTo[thread] = upTo
+                    if (conversations.none { it.thread == thread && it.unread > 0 }) fx.clearSms(thread)
+                    persist()
+                } else if (confirmed) persist()
             }
             T.SMS_UNREAD -> {
                 val ids = b.optJSONArray("ids").longs().toHashSet(); val all = b.optBoolean("all", true)
                 val changed = HashSet<Long>()
                 sms = sms.map { m ->
-                    if (m.incoming && !m.read && m.id > 0 && unreadSays(ids, all, m.id) == true) { changed += m.thread; m.copy(read = true) } else m
+                    if (!m.incoming || m.id <= 0) return@map m
+                    val read = unreadSays(ids, all, m.id) ?: return@map m
+                    if (pendingUnread[m.thread] == m.id) {
+                        if (read) return@map m
+                        pendingUnread.remove(m.thread)
+                        changed += m.thread
+                    } else if (!read && m.id <= (pendingRead[m.thread] ?: 0)) return@map m
+                    if (!read && m.id <= (readUpTo[m.thread] ?: 0)) {
+                        readUpTo[m.thread] = m.id - 1
+                        changed += m.thread
+                    }
+                    if (m.read != read) { changed += m.thread; m.copy(read = read) } else m
                 }
                 if (changed.isNotEmpty()) {
                     val stillUnread = conversations.filter { it.unread > 0 }.map { it.thread }.toHashSet()
@@ -751,7 +786,7 @@ class ClientState(private val link: LinkPort, private val fx: Effects) {
         hasLiveStatus = false
         sms = emptyList(); contacts = emptyList(); recents = emptyList(); contactsVersion = ""
         readUpTo.clear(); starred.clear(); awaitingReport.clear(); deliveredIds.clear(); drafts.clear(); threadSim.clear(); textSim.clear(); status = null; lists = BlockLists(); scheduled = emptyList(); smsSyncedUpTo = null
-        outbox = emptyList(); recentsSeenUpTo = null; net = null; pendingRead.clear(); pendingSms.clear(); smsIndex.clear()
+        outbox = emptyList(); recentsSeenUpTo = null; net = null; pendingUnread.clear(); pendingRead.clear(); pendingSms.clear(); smsIndex.clear()
         rebuildIndex(); persist()
     }
 
@@ -769,6 +804,8 @@ class ClientState(private val link: LinkPort, private val fx: Effects) {
         .put("recents", JSONArray(recents.map { it.json() }))
         .put("contactsVersion", contactsVersion)
         .put("firstCallChecks", firstCallChecks)
+        .put("pendingUnread", JSONObject().apply { pendingUnread.forEach { (k, v) -> put(k.toString(), v) } })
+        .put("pendingRead", JSONObject().apply { pendingRead.forEach { (k, v) -> put(k.toString(), v) } })
         .put("readUpTo", JSONObject().apply { readUpTo.forEach { (k, v) -> put(k.toString(), v) } })
         .put("starred", JSONArray(starred.toList()))
         .put("sentIds", JSONArray(awaitingReport.toList()))
@@ -791,6 +828,10 @@ class ClientState(private val link: LinkPort, private val fx: Effects) {
         recents = o.optJSONArray("recents").mapObjects(::callEntryOf)
         contactsVersion = o.optString("contactsVersion")
         firstCallChecks = o.optInt("firstCallChecks")
+        pendingUnread.clear()
+        o.optJSONObject("pendingUnread")?.let { r -> r.keys().forEach { k -> k.toLongOrNull()?.let { pendingUnread[it] = r.getLong(k) } } }
+        pendingRead.clear()
+        o.optJSONObject("pendingRead")?.let { r -> r.keys().forEach { k -> k.toLongOrNull()?.let { pendingRead[it] = r.getLong(k) } } }
         o.optJSONObject("readUpTo")?.let { r -> r.keys().forEach { k -> k.toLongOrNull()?.let { readUpTo[it] = r.optLong(k) } } }
         o.optJSONArray("sentIds")?.let { a -> awaitingReport.clear(); for (i in 0 until a.length()) awaitingReport += a.optLong(i) }
         o.optJSONArray("deliveredIds")?.let { a -> deliveredIds.clear(); for (i in 0 until a.length()) deliveredIds += a.optLong(i) }

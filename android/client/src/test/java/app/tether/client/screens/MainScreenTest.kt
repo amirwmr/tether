@@ -172,10 +172,17 @@ class MainScreenTest {
         assertTrue("$rows", rows.containsAll(listOf("Ada Test", "Bob Test")))
     }
 
-    @Test fun aTapOnACallDialsIt() {
+    @Test fun aTapExpandsTheRowAndOnlyThePhoneButtonDials() {
         // Not linked to the Android phone here: the tap says so instead of failing silently.
         val l = list(a)
         tapRow(l, rowWith(l, "Ada Test"))
+        Screens.idle()
+        assertNull(app.state.problem)
+        val expanded = list(a)
+        val pos = rowWith(expanded, "Ada Test")
+        val row = expanded.adapter.getView(pos, null, expanded)
+        assertTrue(Screens.all(row).any { it.contentDescription == s(R.string.copy_number) })
+        tap(Screens.all(row).first { it.contentDescription == s(R.string.call_number, "Ada Test") })
         Screens.idle()
         assertEquals(Problem.NOT_CONNECTED, app.state.problem?.kind)
         assertTrue(texts(a).toString(), has(a, s(R.string.err_not_connected)))

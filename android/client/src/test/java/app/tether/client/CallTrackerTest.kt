@@ -80,9 +80,9 @@ class CallTrackerTest {
     @Test fun ringbackFollowsAlertingAndNeverComesBackForTheSameCall() {
         h(call("o", "dialing", "out").copy(alerting = false)); assertTrue(sink.ringback)
         assertFalse("the phone follows the progress: no fallback", sink.ringbackPlays(after = 60.0))
-        assertTrue(sink.logged.toString(), sink.logged.any { "silent until the far end rings" in it })
-        h(call("o", "dialing", "out").copy(alerting = true)); assertTrue("the far end rings", sink.ringbackPlays())
-        assertTrue(sink.logged.any { "the far end rings (alerting)" in it })
+        assertTrue(sink.logged.toString(), sink.logged.any { "network reports dialing" in it })
+        h(call("o", "dialing", "out").copy(alerting = true)); assertTrue(t.calls.single().alerting)
+        assertTrue(sink.logged.any { "network reports ringing" in it })
         sink.ringGate.farEndHeard()
         h(call("o", "dialing", "out").copy(alerting = true))
         assertFalse("#64: a repeated dialing after the far end was heard stays silent", sink.ringbackPlays())
@@ -90,15 +90,15 @@ class CallTrackerTest {
         assertFalse(sink.ringback)
     }
 
-    @Test fun ringbackFallsBackWithoutAlerting() {
+    @Test fun callProgressWaitsWithoutAlerting() {
         t.performStart("L", "+10000000002", null)
         h(call("o", "dialing", "out"))
-        assertFalse(sink.ringbackPlays()); assertTrue(sink.ringbackPlays(after = 3.0))
-        assertTrue(sink.logged.toString(), sink.logged.any { "no alerting from the Android phone yet" in it })
+        assertFalse(t.calls.single().alerting)
+        assertTrue(sink.logged.toString(), sink.logged.any { "waiting for network call progress" in it })
     }
 
     @Test fun aCallOnAnotherClientEndsItsRingbackHere() {
-        h(call("o", "dialing", "out").copy(alerting = true)); assertTrue(sink.ringbackPlays())
+        h(call("o", "dialing", "out").copy(alerting = true)); assertTrue(t.calls.single().alerting)
         h(call("o", "dialing", "out", elsewhere = true))
         assertFalse(sink.ringback)
     }

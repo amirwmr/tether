@@ -353,7 +353,11 @@ public struct SmsRead: Codable, Equatable, Sendable {
 /// was read there (or on the other device). `all` false: the list was capped, so only ids ≥ its smallest are known.
 public struct SmsUnread: Codable, Equatable, Sendable {
     public var ids: [Int64]; public var all: Bool?
+    /// Set only on a client request to mark one incoming SMS unread in this thread.
+    public var thread: Int64?
     public init(ids: [Int64], all: Bool? = true) { self.ids = ids; self.all = all }
+    /// Request a change to one SMS. The phone replies with the current unread list.
+    public init(thread: Int64, id: Int64) { self.thread = thread; ids = [id]; all = false }
     /// Is message `id` read on the phone, as far as this list knows (nil: unknown).
     public func isRead(_ id: Int64) -> Bool? {
         if ids.contains(id) { return false }

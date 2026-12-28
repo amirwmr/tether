@@ -353,4 +353,22 @@
     <string name="root_err_denied">root yöneticiniz Tether\'e root izni vermedi</string>
     <string name="root_err_not_root">su root yetkisi vermedi</string>
     <string name="root_err_no_shell">su, Shell olarak komut başlatamıyor</string>
+    <string name="dialer_contacts">Kişiler</string>
+    <string name="dialer_favorites">Favoriler</string>
+    <string name="dialer_missed">Cevapsız</string>
+    <string name="dialer_search">Kişilerde ara</string>
+    <string name="dialer_empty">Eşleşen kişi yok</string>
+    <string name="dialer_all">Tümü</string>
+    <string name="sms_alert_access">Tether · Okunan SMS bildirimlerini temizle</string>
+    <string name="sms_alert_explain">İsteğe bağlıdır. Android tüm uygulamaların bildirimlerine erişim verir. Tether yalnızca varsayılan mesaj uygulamasının bildirimlerini okunan SMS ile karşılaştırır. Belirsiz bildirimler kalır.</string>
+    <string name="swipe_answer">Yanıtlamak için kaydırın</string>
+    <string name="decline_text">Mesajla reddet</string>
+    <string name="network_ringing">Çalıyor…</string>
+    <string name="dialer_details">Arama ayrıntıları</string>
+    <string name="dialer_message">Mesaj</string>
+    <string name="dialer_add">Kişi ekle</string>
+    <string name="dialer_today">Bugün</string>
+    <string name="dialer_search_calls">Ad veya numara ara</string>
+    <string name="dialer_no_calls">Eşleşen arama yok</string>
+    <string name="adb_revoked">Android artık bu eşleştirmeyi kabul etmiyor. Arama sesinin bilgisayar olmadan yeniden başlayabilmesi için tekrar eşleştirin.</string>
 </resources>

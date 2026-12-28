@@ -142,3 +142,18 @@ Attach the files to an issue at
 message text, e-mail, addresses and keys are removed; check the file before posting
 ([what is in it](TROUBLESHOOTING.md#what-to-include-in-a-report)). Older versions: Tether › Help and diagnostics › **Link log**
 › **Share** and, on the iPhone, Link › **Link log** › the share button.
+
+## Can I import Google Messages settings?
+
+Tether automatically uses the system block list when accessible and syncs its own blocks and mutes.
+Private spam classifications, archives, per-chat notification preferences and RCS history from other
+apps are unavailable. A number blocked before SMS delivery may have no stored messages to import.
+
+### Where is the Android keypad?
+
+Open Keypad and recent calls and tap the floating keypad button. Back returns to Recents.
+Hold Delete to clear the entire number.
+
+### Why does USB work while Wireless debugging requires pairing?
+
+The computer and Tether have separate authorizations. Use the Wireless debugging row in Help to pair Tether itself. If Android rejects that pairing, Help stops showing it as ready.

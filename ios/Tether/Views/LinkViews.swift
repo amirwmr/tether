@@ -761,8 +761,22 @@ struct PhoneLinksSection: View {
 
 /// How long this build's signature still lasts (refreshed in the sideloading tool, or tools/reinstall-ios.sh for own builds).
 struct SigningSection: View {
+    @State private var profileDate = Signing.expiry
     var body: some View {
-        if let expiry = Signing.expiry, let days = Signing.daysLeft {
+        Group {
+            if let expiry = profileDate {
+                TimelineView(.periodic(from: .now, by: 60)) { context in
+                    renewal(expiry, days: max(0, Int(ceil(expiry.timeIntervalSince(context.date) / 86_400))))
+                }
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            profileDate = Signing.expiry
+        }
+    }
+
+    private func renewal(_ expiry: Date, days: Int) -> some View {
+        Group {
             Section {
                 LabeledContent("App expires") {
                     VStack(alignment: .trailing, spacing: 2) {

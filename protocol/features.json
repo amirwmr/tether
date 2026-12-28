@@ -352,6 +352,9 @@
       {"file": "android/client/src/test/java/app/tether/client/screens/EveryScreenOpensTest.kt", "tests": ["english", "persian", "turkish"]},
       {"file": "android/client/src/test/java/app/tether/client/screens/OtherScreensTest.kt", "tests": ["theUssdScreenShowsTheCodeAndTheSims"]}
     ],
+    "client:app.tether.client.ui.ManagedCallActivity": [
+      {"file": "android/client/src/test/java/app/tether/client/screens/EveryScreenOpensTest.kt", "tests": ["english", "persian", "turkish"]}
+    ],
     "client:app.tether.client.ui.CallActivity": [
       {"file": "android/client/src/test/java/app/tether/client/screens/EveryScreenOpensTest.kt", "tests": ["english", "persian", "turkish"]},
       {"file": "android/client/src/test/java/app/tether/client/screens/CallScreenTest.kt", "tests": ["aRingingCallOffersAnswerAndDecline", "aGoingCallHasItsControlsAndTheKeypad"]}
@@ -541,7 +544,7 @@
         {"file": "ios/TetherCore/Tests/TetherCoreTests/ContractTests.swift", "tests": ["testCallStateOptionalFields"]},
         {"file": "ios/TetherTests/CallSignallingTests.swift", "tests": ["testRingbackFollowsAlerting", "testRingbackFallbackWithoutAlerting"]},
         {"file": "android/client/src/test/java/app/tether/client/RingbackGateTest.kt", "tests": ["RingbackGateTest"]},
-        {"file": "android/client/src/test/java/app/tether/client/CallTrackerTest.kt", "tests": ["ringbackFollowsAlertingAndNeverComesBackForTheSameCall", "ringbackFallsBackWithoutAlerting"]},
+        {"file": "android/client/src/test/java/app/tether/client/CallTrackerTest.kt", "tests": ["ringbackFollowsAlertingAndNeverComesBackForTheSameCall", "callProgressWaitsWithoutAlerting"]},
         {"file": "android/core/src/test/java/app/tether/core/ContractTest.kt", "tests": ["alertingOnlyOnAnOutgoingCallBeforeItConnects"]},
         {"file": "android/app/src/test/java/app/tether/telecom/CallProgressTest.kt", "tests": ["CallProgressTest"]},
         {"file": "android/helper/src/test/java/app/tether/helper/PreciseCallsTest.kt", "tests": ["PreciseCallsTest"]}
@@ -582,7 +585,7 @@
     },
     {"id": "keypad-contact-suggestions", "area": "clients", "tests": [
       {"file": "ios/TetherCore/Tests/TetherCoreTests/KeypadMatchTests.swift", "tests": ["KeypadMatchTests"]},
-      {"file": "android/client/src/test/java/app/tether/client/KeypadMatchTest.kt", "tests": ["KeypadMatchTest"]},
+      {"file": "android/core/src/test/java/app/tether/core/KeypadMatchTest.kt", "tests": ["KeypadMatchTest"]},
       {"file": "ios/TetherUITests/PhoneUITests.swift", "tests": ["testKeypadSuggestsAContactSpelledOnTheKeys", "testKeypadSuggestsByNumberWithTheOthersInAMenu", "testKeypadSuggestsAPersianNameSpelledOnTheKeys"]},
       {"file": "android/client/src/test/java/app/tether/client/screens/MainScreenTest.kt", "tests": ["theKeypadSuggestsAContactSpelledOnTheKeys", "theKeypadSuggestsByNumberWithTheOthersInAMenu", "theKeypadSuggestsAPersianNameSpelledOnTheKeys"]}
     ]}

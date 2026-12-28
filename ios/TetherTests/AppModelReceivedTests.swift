@@ -80,6 +80,33 @@ final class AppModelReceivedTests: XCTestCase {
     }
 
     /// sms.read from the other side clears unread up to the given id only.
+    func testMarkUnreadKeepsOneIncomingRowAcrossReconnect() throws {
+        feed(m, wire(MsgType.smsBatch, SmsBatchW(items: [sms(1, thread: 1, read: true, date: 1),
+            sms(2, thread: 1, read: true, date: 2), sms(3, thread: 1, incoming: false, read: true, date: 3)], more: false)))
+        m.markRead(thread: 1)
+        m.markUnread(thread: 1)
+        XCTAssertEqual(m.data.pendingRead?[1], 1)
+        XCTAssertEqual(m.unreadTotal, 1)
+        XCTAssertEqual(m.data.pendingUnread?[1], 2)
+        feed(m, wire(MsgType.smsUnread, SmsUnread(ids: [])))
+        XCTAssertEqual(m.unreadTotal, 1)
+        feed(m, wire(MsgType.smsUnread, SmsUnread(ids: [2])))
+        XCTAssertNil(m.data.pendingUnread?[1])
+        feed(m, wire(MsgType.smsUnread, SmsUnread(ids: [])))
+        XCTAssertEqual(m.unreadTotal, 0)
+    }
+
+    func testReadRemainsQueuedUntilAndroidConfirmsTheNewestID() throws {
+        feed(m, wire(MsgType.smsBatch, SmsBatchW(items: [sms(1, thread: 1, date: 1), sms(2, thread: 1, date: 2)], more: false)))
+        m.markRead(thread: 1)
+        let saved = try JSONDecoder().decode(Snapshot.self, from: JSONEncoder().encode(m.data))
+        XCTAssertEqual(saved.pendingRead?[1], 2)
+        feed(m, wire(MsgType.smsRead, SmsRead(thread: 1, upTo: 1)))
+        XCTAssertEqual(m.data.pendingRead?[1], 2)
+        feed(m, wire(MsgType.smsRead, SmsRead(thread: 1, upTo: 2)))
+        XCTAssertNil(m.data.pendingRead?[1])
+    }
+
     func testSmsRead() {
         feed(m, wire(MsgType.smsBatch, SmsBatchW(items: [sms(1, thread: 1, date: 1), sms(2, thread: 1, date: 2)], more: false)))
         feed(m, wire(MsgType.smsRead, SmsRead(thread: 1, upTo: 1)))
@@ -176,6 +203,16 @@ final class AppModelReceivedTests: XCTestCase {
     }
 
     /// Missed calls from blocked numbers never count.
+    func testBlockedHistoryDoesNotCountTowardUnread() {
+        let item = sms(1, thread: 1, date: 1)
+        feed(m, wire(MsgType.smsBatch, SmsBatchW(items: [item], more: false)))
+        feed(m, wire(MsgType.lists, BlockLists(blocked: [item.addr], muted: [])))
+        XCTAssertEqual(m.unreadTotal, 0)
+        XCTAssertEqual(m.messages(thread: 1).count, 1)
+        feed(m, wire(MsgType.lists, BlockLists(blocked: [], muted: [])))
+        XCTAssertEqual(m.unreadTotal, 1)
+    }
+
     func testBlockedMissedNotCounted() {
         feed(m, wire(MsgType.callsBatch, CallsBatchW(items: [CallEntry(id: 1, num: "+10000000001", date: 1, dur: 0, type: 1)], more: false)))
         feed(m, wire(MsgType.lists, BlockLists(blocked: ["+1 000-000-0009"], muted: [])))

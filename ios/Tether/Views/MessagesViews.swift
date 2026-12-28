@@ -13,14 +13,24 @@ struct MessagesView: View {
     @State private var blocking: String?
     @State private var editMode: EditMode = .inactive
     @State private var selection: Set<Int64> = []
-    @State private var unreadOnly = false
+    private enum Folder { case inbox, unread, muted, blocked }
+    @State private var folder = Folder.inbox
+    private var unreadOnly: Bool { folder == .unread }
     @State private var confirmDeleteSelected = false
     /// "Read All" from the row at the top of the list: asks first (it marks the texts read on the Android phone too).
     @State private var confirmReadAll = false
 
     private var selecting: Bool { editMode.isEditing }
     private var visibleConversations: [Conversation] {
-        unreadOnly ? model.conversations.filter { $0.unread > 0 } : model.conversations
+        model.conversations.filter { c in
+            if model.isBlocked(c.address) { return folder == .blocked }
+            switch folder {
+            case .blocked: return false
+            case .muted: return model.isMuted(c.thread)
+            case .unread: return c.unread > 0
+            case .inbox: return true
+            }
+        }
     }
     /// Only conversations that are still on screen are acted on: one deleted or filtered out meanwhile is not.
     private var selected: [Conversation] { visibleConversations.filter { selection.contains($0.thread) } }
@@ -69,6 +79,9 @@ struct MessagesView: View {
 
     @ViewBuilder private func conversationMenu(_ c: Conversation) -> some View {
         muteButton(c)
+        if c.unread == 0 && !model.isBlocked(c.address) && model.messages(thread: c.thread).contains(where: { $0.incoming }) {
+            Button { model.markUnread(thread: c.thread) } label: { Label("Mark as unread", systemImage: "envelope.badge") }
+        }
         if model.isBlocked(c.address) {
             Button { model.setBlocked(c.address, false) } label: { Label("Unblock", systemImage: "hand.raised.slash") }
         } else {
@@ -174,7 +187,9 @@ struct MessagesView: View {
             .searchable(text: $search, prompt: Text("Search messages"))
             .scrollDismissesKeyboard(.immediately)
             .refreshable { model.requestSync() }
-            .navigationTitle(unreadOnly ? LocalizedStringKey("Unread") : LocalizedStringKey("Messages"))
+            .navigationTitle(folder == .blocked ? LocalizedStringKey("Blocked messages") :
+                folder == .muted ? LocalizedStringKey("Muted messages") :
+                unreadOnly ? LocalizedStringKey("Unread") : LocalizedStringKey("Messages"))
             .toolbar(selecting ? .hidden : .automatic, for: .tabBar)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
@@ -190,9 +205,11 @@ struct MessagesView: View {
                                 .disabled(model.conversations.isEmpty)
                             Button { model.markAllRead() } label: { Label("Read All", systemImage: "envelope.open") }
                                 .disabled(model.unreadTotal == 0)
-                            Picker("Filter", selection: $unreadOnly) {
-                                Label("All Messages", systemImage: "message").tag(false)
-                                Label("Unread", systemImage: "message.badge").tag(true)
+                            Picker("Filter", selection: $folder) {
+                                Label("All Messages", systemImage: "message").tag(Folder.inbox)
+                                Label("Unread", systemImage: "message.badge").tag(Folder.unread)
+                                Label("Muted messages", systemImage: "bell.slash").tag(Folder.muted)
+                                Label("Blocked messages", systemImage: "hand.raised").tag(Folder.blocked)
                             }
                         } label: { Text("Edit") }
                         .accessibilityIdentifier("messages.edit")
@@ -259,7 +276,8 @@ struct MessagesView: View {
     private var searchHits: [Sms] {
         let q = search.lowercased()
         _ = q
-        return model.data.sms.filter { SearchText.matches(search, names: [$0.body, model.name(for: $0.addr) ?? ""], numbers: [$0.addr]) }
+        let threads = Set(visibleConversations.map(\.thread))
+        return model.data.sms.filter { threads.contains($0.thread) && SearchText.matches(search, names: [$0.body, model.name(for: $0.addr) ?? ""], numbers: [$0.addr]) }
             .sorted { $0.date > $1.date }.prefix(200).map { $0 }
     }
 }

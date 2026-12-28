@@ -17,9 +17,7 @@ what you do on the Android phone shows up on the iPhone, and the other way round
   SIM the call used. Everywhere else (Contacts, Favourites, Messages, links, Shortcuts, Siri) **Link › Calls › SIM for
   calls** decides: *Phone's default* (the default: the SIM chosen in your conversation with that number, else the
   Android phone's own default for calls), always one SIM (the Keypad also starts on it), or *Ask every time* (a list of
-  the SIMs by name before the call). A SIM taken out of the phone falls back to the phone's default. While the call connects it is silent, as on a real phone, until the other phone rings; then you hear the ringback
-  tone from the iPhone until the other side answers (with an Android phone app up to 1.3.4, or where the network's
-  progress cannot be read, the tone starts 3 seconds after you dial). When the number is busy or the network
+  the SIMs by name before the call). A SIM taken out of the phone falls back to the phone's default. During dialing you hear only network audio. The screen shows Ringing when confirmed by the network. The line can stay silent until answer. When the number is busy or the network
   fails the call, the iPhone plays the busy or failure tone for 3 seconds and shows **Busy** or **Call failed** (with an
   Android phone app newer than 1.2.6); hang up to stop it at once.
 - **Call waiting**: a second call rings as usual; answering it holds the first.
@@ -175,9 +173,11 @@ a phone app does:
 - **Locked phone**: an incoming call opens the call screen over the lock screen; Answer in the call notification
   does too, Decline and End there act without opening anything. On Android 14 and later, the app's setup asks
   for full-screen notifications when Android has not allowed them.
-- **Dial pad and recent calls**: **Keypad and recent calls** at the top of the app, or any `tel:` link or other app's
-  "dial" button, opens Tether's dial pad, with one **Call** button per SIM on a dual-SIM phone. Tap a recent call to
-  put its number in the field; a long press on 1 calls voicemail, on 0 types +. A number Telecom asks a SIM for (a
+- **Keypad and recent calls** opens full-screen history. Search by name or number, filter by direction,
+  or open the arrow for a number’s history, message, copy and contact actions. Tap a row to prefill the
+  keypad. The floating keypad button, a `tel:` link or a dial request opens the keypad with a button
+  for each SIM. Back or dragging down on the handle hides the keypad and keeps the digits. Hold 1
+  for voicemail or 0 for +. A number Telecom asks a SIM for (a
   call dialed in another app with "ask every time") shows the SIMs on the call screen.
 - **Carrier codes** (`*123#`) typed in Tether's dial pad are sent to the carrier and its answer is shown there. Codes
   typed in the phone maker's own dialer are left to the phone's own telephony, which shows their answer itself;
@@ -187,3 +187,13 @@ a phone app does:
 A call answered or dialed on the Android phone stays there when the iPhone links during the call; *Move here* on the
 iPhone moves it (see [Calls](#calls)). A call whose audio is on the iPhone keeps the plain screen (Speaker, End), with
 the device it is on.
+
+## Calls and messages after 1.3.9
+
+On the SIM phone, search contacts or favourites, enter a name on the keypad, or filter recent calls
+to missed calls. Swipe to answer or use the answer button. On iPhone, hold an unknown number in
+Recents to add it. Select a connected headset while connecting and check the route after answer.
+
+Opening a thread marks messages through the last known ID read. Mark as unread restores the newest
+incoming SMS. Changes queue offline and retry at sync. Update both ends for confirmations.
+A muted thread suppresses alerts. The blocked filter only shows messages that were actually stored and synced.

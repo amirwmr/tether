@@ -28,6 +28,10 @@ internal fun Context.simLabel(sim: Sim): String =
  * time" asks first. [rememberedFor]: the number whose conversation SIM counts.
  */
 internal fun Activity.callChoosingSim(number: String, rememberedFor: String? = null) {
+    if (linePrefs.all.isNotEmpty() || availableLines().any { it.handle != null }) {
+        pickLine(number)
+        return
+    }
     when (val d = app.state.callSim(app.callSim, rememberedFor)) {
         is CallSimDecision.Dial -> app.dial(number, d.sub)
         CallSimDecision.Ask -> askSim(number)

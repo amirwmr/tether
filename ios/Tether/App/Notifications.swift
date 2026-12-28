@@ -106,6 +106,17 @@ final class Notifications: NSObject, UNUserNotificationCenterDelegate {
 
     private static let batteryID = "phone-battery"
 
+    func refreshRenewalReminder() {
+        let id = "profile-renewal"
+        center.removePendingNotificationRequests(withIdentifiers: [id])
+        guard let expiry = Signing.expiry, let delay = Signing.reminderDelay(expiry: expiry, now: Date()) else { return }
+        let content = UNMutableNotificationContent()
+        content.title = String(localized: "Renewal")
+        content.body = String(localized: "Refresh Cellular in your installation app before the signature expires tomorrow.")
+        center.add(UNNotificationRequest(identifier: id, content: content,
+            trigger: UNTimeIntervalNotificationTrigger(timeInterval: delay, repeats: false)))
+    }
+
     func clearBattery() {
         UserDefaults.standard.removeObject(forKey: Self.batteryID)
         center.removePendingNotificationRequests(withIdentifiers: [Self.batteryID])

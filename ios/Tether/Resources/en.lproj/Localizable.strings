@@ -3,3 +3,9 @@
 
 "Low battery alert" = "Low battery alert";
 "%@ battery at %d%%" = "%@ battery at %d%%";
+
+"Ringing…" = "Ringing…";
+"Refresh Cellular in your installation app before the signature expires tomorrow." = "Refresh Cellular in your installation app before the signature expires tomorrow.";
+"Muted messages" = "Muted messages";
+"Blocked messages" = "Blocked messages";
+"Mark as unread" = "Mark as unread";

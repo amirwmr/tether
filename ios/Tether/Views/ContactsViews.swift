@@ -202,7 +202,11 @@ struct AddContactView: View {
     @Environment(\.appModel) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
-    @State private var phone = ""
+    @State private var phone: String
+
+    init(phone: String = "") {
+        _phone = State(initialValue: phone)
+    }
     @State private var type = "mobile"
     @State private var email = ""
 

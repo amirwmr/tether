@@ -100,20 +100,20 @@ final class CallSignallingTests: XCTestCase {
         XCTAssertEqual(m.audio.ringbackGate.alerting, false)
         XCTAssertFalse(m.audio.ringbackGate.plays(now: now + 60), "the phone follows the progress: no fallback")
         feed(m, state("c6", "dialing", dir: "out", extra: #","alerting":true"#))
-        XCTAssertTrue(m.audio.ringbackGate.plays(now: now), "the far end rings")
+        XCTAssertEqual(m.callScreen?.alerting, true)
         feed(m, state("c6", "active", dir: "out"))
         XCTAssertFalse(m.audio.ringback)
         feed(m, state("c6", "dialing", dir: "out", extra: #","alerting":true"#))
         XCTAssertFalse(m.audio.ringbackGate.plays(now: now + 1), "never again for this call")
     }
 
-    /// An Android phone that never says (older app, no precise call state): the ringback starts 3 s after the dial.
+    /// An Android phone that never says (older app, no precise call state): the screen stays on Calling.
     func testRingbackFallbackWithoutAlerting() {
         feed(m, state("c7", "dialing", dir: "out"))
         let now = CallAudio.ringClockNow()
         XCTAssertNil(m.audio.ringbackGate.alerting)
         XCTAssertFalse(m.audio.ringbackGate.plays(now: now))
-        XCTAssertTrue(m.audio.ringbackGate.plays(now: now + RingbackGate.fallbackSeconds))
+        XCTAssertEqual(m.callScreen?.alerting, false)
     }
 
     // MARK: ended with a tone (wire field `tone`)

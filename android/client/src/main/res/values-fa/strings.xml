@@ -356,4 +356,18 @@
     <string name="text_sim_help">پیام جدید با این سیم‌کارت شروع می‌شود. هر گفتگو با همان سیم‌کارتی شروع می‌شود که طرف مقابل آخرین بار به آن پیام داده است؛ یعنی پاسخ با همان سیم‌کارتی می‌رود که پیام با آن رسیده، یا با سیم‌کارتی که خودتان در همان گفتگو انتخاب کرده‌اید. «پیش‌فرض گوشی» یعنی سیم‌کارت پیش‌فرض پیامک در گوشی اندروید.</string>
     <string name="share_vpn_help">راهنمای اشتراک VPN</string>
     <string name="share_vpn_steps">روی گوشی سیم‌کارت‌دار VPN را وصل کنید و در اتصال، اشتراک VPN را روشن کنید.\n\nنقطهٔ اتصال: با این گوشی به وای‌فای آن وصل شوید. در تنظیمات شبکه، پراکسی خودکار (Proxy › Auto-config) را انتخاب و نشانی PAC بخش اتصال را وارد کنید.\n\nبلوتوث: روی گوشی سیم‌کارت‌دار اشتراک اینترنت بلوتوث (Bluetooth tethering) را روشن کنید. در تنظیمات بلوتوث این گوشی، دستگاه جفت‌شده را باز کنید و دسترسی به اینترنت (Internet access) را روشن کنید. فقط برنامه‌هایی که تنظیم پراکسی دارند می‌توانند از نشانی و درگاه نمایش‌داده‌شده استفاده کنند.</string>
+    <string name="folder_muted_sms">پیام‌های بی‌صدا</string>
+    <string name="folder_blocked_sms">پیام‌های مسدودشده</string>
+    <string name="default_dialer_offer">استفاده از کلاینت تتر به‌عنوان تلفن پیش‌فرض</string>
+    <string name="linked_phone_line">گوشی متصل</string>
+    <string name="remember_line">برای این شماره به خاطر بسپار</string>
+    <string name="choose_line">انتخاب خط</string>
+    <string name="default_line">تعیین خط پیش‌فرض</string>
+    <string name="system_local_call">تماس محلی با تلفن سیستم</string>
+    <string name="mark_unread">علامت‌گذاری به‌عنوان خوانده‌نشده</string>
+    <string name="swipe_answer">برای پاسخ بکشید</string>
+    <string name="decline_text">رد تماس با پیام</string>
+    <string name="network_ringing">در حال زنگ خوردن…</string>
+    <string name="recent_all">همه</string>
+    <string name="recent_empty">تماس مطابقی یافت نشد</string>
 </resources>

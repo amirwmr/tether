@@ -2,6 +2,8 @@ package app.tether.hub
 
 import android.telephony.SmsManager
 import app.tether.core.T
+import app.tether.core.Sms
+import app.tether.data.SmsAlerts
 import app.tether.link.Hub
 import org.json.JSONArray
 import org.json.JSONObject
@@ -95,6 +97,29 @@ class HubTextsTest {
         waitFor { app.scheduled.list().isEmpty().takeIf { it } }
     }
 
+    @Test fun unreadTargetsOnlyOneIncomingRowInItsOwnThread() {
+        val n = "+10000000001"
+        val id = Phone.sms(n, "first", read = true)
+        val newer = Phone.sms(n, "second", read = true)
+        val c = FakeClient(app).connect()
+        c.clear()
+        c.send(T.SMS_UNREAD, JSONObject().put("thread", Phone.threadOf(n)).put("ids", JSONArray().put(id)).put("all", false), id = null)
+        assertTrue(c.await(T.SMS_UNREAD).b.getJSONArray("ids").toString().contains(id.toString()))
+        assertFalse(Phone.isRead(id))
+        assertTrue(Phone.isRead(newer))
+        assertFalse(app.sms.markUnread(Phone.threadOf(n) + 1, newer))
+        assertTrue(Phone.isRead(newer))
+    }
+
+    @Test fun alertMatchRequiresAnExactReadIncomingSms() {
+        val row = Sms(1, 2, "+10000000001", "test", 100, 1, true, null)
+        assertTrue(SmsAlerts.sameMessage(row, 100, "test"))
+        assertFalse(SmsAlerts.sameMessage(row.copy(read = false), 100, "test"))
+        assertFalse(SmsAlerts.sameMessage(row.copy(box = 2), 100, "test"))
+        assertFalse(SmsAlerts.sameMessage(row, 101, "test"))
+        assertFalse(SmsAlerts.sameMessage(row, 100, "other"))
+    }
+
     @Test fun readOnAClientMarksTheThreadReadHereAndTellsTheOtherClients() {
         val t1 = Phone.sms("+10000000001", "one", read = false)
         val t2 = Phone.sms("+10000000001", "two", read = false)
@@ -107,7 +132,11 @@ class HubTextsTest {
         assertEquals(t2, fwd.b.getLong("upTo"))
         assertTrue(Phone.isRead(t1)); assertTrue(Phone.isRead(t2))
         assertFalse("newer than upTo", Phone.isRead(t3)); assertFalse("another thread", Phone.isRead(other))
-        assertTrue("never echoed to the client that read it", a.none(T.SMS_READ))
+        assertEquals(t2, a.await(T.SMS_READ).b.getLong("upTo"))
+        // Lost confirmation followed by replay must still succeed, without touching the newer SMS.
+        a.send(T.SMS_READ, fwd.b, id = null)
+        assertEquals(t2, a.await(T.SMS_READ).b.getLong("upTo"))
+        assertFalse(Phone.isRead(t3))
     }
 
     @Test fun deleteByIdsRemovesTheRowsAndEveryClientHearsIt() {

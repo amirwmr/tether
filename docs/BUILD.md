@@ -126,3 +126,6 @@ xcrun simctl launch booted <your bundle id> -TetherDemo -TetherDemoMessages
 Other demo screens: `-TetherDemoThread`, `-TetherDemoRich`, `-TetherDemoContacts`, `-TetherDemoRecents`,
 `-TetherDemoCall`, `-TetherDemoDialing`, `-TetherDemoNotify`, `-TetherDemoVPN`, `-TetherDemoPair`, and with
 `-TetherDemoLinked` the Link tab while it looks for the Android phone: `-TetherDemoSearching`.
+
+If Apple sign-in fails during the first signing attempt, the reinstall script can build the plain
+variant offline with a still-valid matching local profile. Check the reported days left. The expiration date stays the same.

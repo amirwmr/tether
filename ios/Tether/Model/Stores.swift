@@ -64,6 +64,8 @@ struct Snapshot: Codable {
     var contacts: [Contact] = []
     var recents: [CallEntry] = []
     var contactsVersion = ""
+    var pendingUnread: [Int64: Int64]?
+    var pendingRead: [Int64: Int64]?   // nil in snapshots saved before read confirmations
     var readUpTo: [Int64: Int64] = [:]          // thread → newest SMS id the user has seen
     var drafts: [String: String] = [:]           // address key → draft text
     var threadSim: [String: Int] = [:]           // address key → subscription id picked with the SIM button there (calls use it)

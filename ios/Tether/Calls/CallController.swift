@@ -15,6 +15,7 @@ struct CallScreen: Equatable {
     var sub: Int?
     /// The call ended busy or failed and its tone plays ("Busy" / "Call failed"); only End is left.
     var endTone: CallEndTone?
+    var alerting = false
     var muted = false
     var held = false
     var speaker = false
@@ -139,6 +140,7 @@ final class CallController: NSObject {
     }
 
     /// The user's speaker choice for the current call; applied whenever the audio session is (re)activated.
+    private var pendingRoute: String?
     private var speakerWanted = false
     /// CallKit has activated the call's audio session (didActivate until didDeactivate).
     private(set) var audioSessionActive = false
@@ -188,7 +190,7 @@ final class CallController: NSObject {
         screen?.speaker = onSpeaker
         screen?.route = kind
         screen?.routes = options
-        screen?.selectedRoute = AudioRoutes.selected(outputs: outs, inputs: ins, options: options)
+        screen?.selectedRoute = pendingRoute ?? AudioRoutes.selected(outputs: outs, inputs: ins, options: options)
         if screen != model.callScreen { model.callScreen = screen }
         if kind != lastLoggedRoute {
             lastLoggedRoute = kind
@@ -219,6 +221,7 @@ final class CallController: NSObject {
 
     /// Moves the call's audio to an option of the audio menu (iPhone, Speaker, a headset or the car).
     func selectRoute(_ id: String) {
+        pendingRoute = audioSessionActive ? nil : id
         let s = AVAudioSession.sharedInstance()
         let mic = s.availableInputs?.first { $0.portType == .builtInMic }
         let plan = AudioRoutes.plan(for: id, builtInMicUID: mic?.uid)
@@ -417,9 +420,9 @@ final class CallController: NSObject {
         let after = model.audio.ringbackGate
         guard after.cid == c.cid, after.armed else { return }
         if before.cid != c.cid && after.alerting == nil {
-            LinkJournal.shared.add("call \(c.cid): no alerting from the Android phone yet: ringback \(Int(RingbackGate.fallbackSeconds)) s after the dial unless it says")
+            LinkJournal.shared.add("call \(c.cid): waiting for network call progress")
         } else if before.alerting != after.alerting, let a = after.alerting {
-            LinkJournal.shared.add(a ? "call \(c.cid): the far end rings (alerting): ringback" : "call \(c.cid): the Android phone follows the call's progress: silent until the far end rings")
+            LinkJournal.shared.add(a ? "call \(c.cid): network reports ringing" : "call \(c.cid): network reports dialing")
         }
     }
 
@@ -503,6 +506,7 @@ final class CallController: NSObject {
         }
         if !hasCalls && toneCall == nil {
             model.audio.stop()
+            pendingRoute = nil
             speakerWanted = false
             lastLoggedRoute = nil
             try? AVAudioSession.sharedInstance().setPreferredInput(nil)   // the next call starts on the system's route
@@ -513,6 +517,7 @@ final class CallController: NSObject {
         guard let (uuid, _) = cids.first, let c = info[uuid] else { return nil }
         var s = CallScreen(uuid: uuid, number: c.num, name: model.name(for: c.num) ?? c.name, state: c.state,
                            incoming: c.isIncoming, sub: c.sub)
+        s.alerting = c.alerting == true
         s.held = c.state == "holding"
         if c.state == "active" { s.connectedAt = c.since.map { Date(millis: $0) } ?? Date() }
         return s
@@ -527,6 +532,7 @@ final class CallController: NSObject {
         s.name = model.name(for: c.num) ?? c.name
         s.state = c.state
         s.sub = c.sub
+        s.alerting = c.alerting == true
         s.held = c.state == "holding"
         if c.state == "active", s.connectedAt == nil { s.connectedAt = c.since.map { Date(millis: $0) } ?? Date() }
         // Only take over the screen for the current call, or when nothing is shown.
@@ -556,7 +562,7 @@ final class CallController: NSObject {
         uuids.removeAll(); cids.removeAll(); lastState.removeAll(); info.removeAll(); remote.removeAll()
         if let p = pendingOutgoing { reportEnded(p, .failed); pendingOutgoing = nil }
         hungUp.reset(); answers.reset(); endedHere.removeAll(); answeredHere.removeAll(); startPerformed.removeAll(); mirrored.removeAll()
-        reportedConnecting.removeAll(); reportedConnected.removeAll(); cancelledDialAt = nil; speakerWanted = false
+        reportedConnecting.removeAll(); reportedConnected.removeAll(); cancelledDialAt = nil; pendingRoute = nil; speakerWanted = false
         holdRequested.removeAll(); dialWatchdog?.cancel(); pendingNumber = ""; cancelledNumber = ""
         model.callScreen = nil
         model.showCallScreen = false
@@ -695,7 +701,7 @@ extension CallController: CXProviderDelegate {
             self.pendingOutgoing = nil; self.mirrored.removeAll(); self.answeredHere.removeAll()
             self.reportedConnecting.removeAll(); self.reportedConnected.removeAll(); self.startPerformed.removeAll()
             self.remote.removeAll(); self.hungUp.reset(); self.answers.reset(); self.endedHere.removeAll()
-            self.audioSessionActive = false; self.speakerWanted = false
+            self.audioSessionActive = false; self.pendingRoute = nil; self.speakerWanted = false
             self.model.callScreen = nil
             self.model.audio.stop()
             if self.callKitRebuildPending { self.rebuildCallKit("after reset") }
@@ -755,7 +761,14 @@ extension CallController {
     func sessionDidActivate() {
         LinkJournal.shared.add("audio session activated")
         audioSessionActive = true
-        applySpeaker()   // a speaker choice made while connecting; a headset or car keeps the call
+        let wanted = pendingRoute
+        pendingRoute = nil
+        if let wanted, wanted != RouteOption.speakerID,
+           wanted == RouteOption.iPhoneID || AVAudioSession.sharedInstance().availableInputs?.contains(where: { $0.uid == wanted }) == true {
+            selectRoute(wanted)
+        } else {
+            applySpeaker()
+        }
         model.audio.sessionActivated()
     }
 
@@ -770,7 +783,7 @@ extension CallController {
         if mirrored.remove(uuid) == nil {
             pendingOutgoing = uuid
             pendingNumber = number
-            model.audio.ringbackDialed()   // silent until the Android phone says the far end rings (or the fallback)
+            model.audio.ringbackDialed()   // track outgoing call progress
             model.send(MsgType.callDial, CallDial(num: number, sub: pendingSub), expectReply: true)
         }
         startPerformed.insert(uuid)

@@ -15,6 +15,13 @@ class ReleasedCaptureTest {
         assertFalse(CallAudio.orFalse { false })
     }
 
+    @Test fun noQueueMeasurementAfterRelease() {
+        assertEquals(-1, CallAudio.queueDepth(320) { throw IllegalStateException("getPosition()") })
+        assertEquals(160, CallAudio.queueDepth(320) { 160 })
+        assertEquals(0, CallAudio.queueDepth(320) { 321 })
+        assertEquals(1, CallAudio.queueDepth(4294967296L) { -1 })
+    }
+
     @Test fun aReleasedTrackReadsAsUnknown() {
         assertEquals(-1, CallAudio.orElse(-1) { throw IllegalStateException("Unable to retrieve AudioTrack pointer for getBufferSizeInFrames()") })
         assertEquals(960, CallAudio.orElse(-1) { 960 })

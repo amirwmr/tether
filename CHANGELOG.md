@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- When Android rejects a saved wireless debugging pairing, Tether offers Pair again and keeps the dialer available. It also reports audio helper startup failures after pairing.
+
+- Tether opens full-screen Recents with a collapsible keypad, caller details, name and number search and call filters. Tether Client expands a row before calling and adds a keypad shortcut.
+- The Mac installer can reuse a valid cached profile when Apple sign-in fails. This keeps the original expiration date.
+
+- Tether adds searchable contacts, favourites, keypad matching, grouped history and a missed-call filter. Both Android apps add swipe to answer. Android offers text replies when Telecom supports them.
+- Tether Client offers the default phone role, local and linked SIM selection and remembered lines by number. External call requests open the keypad for confirmation.
+- Both clients can mark the latest incoming SMS unread and filter blocked or muted conversations. Android 11+ can optionally clear a matching SMS notification after a verified read.
+- Guard the Android audio position check when a capture has already ended (#104).
+
+- Cellular checks the installed profile after returning to the app and schedules a reminder one day before expiry. Long-press an unknown number in Recents to create a contact (#120).
+
+- SMS read changes survive a restart and retry on sync until the SIM phone verifies the write. A partial read keeps newer notifications.
+
+- Cellular and Tether Client preserve real carrier audio during dialing and show Ringing when the network confirms it. Cellular remembers a headset selected while connecting.
+
 ### Call audio
 
 - Android phone: on a rooted phone, **Settings › Start call audio with root** starts the audio helper with root

@@ -25,6 +25,7 @@ import app.tether.core.CallInfo
 import app.tether.core.Ext
 import app.tether.core.Message
 import app.tether.core.T
+import app.tether.data.SmsAlerts
 import app.tether.core.ext.ExtensionLink
 import app.tether.core.ext.ExtensionRegistry
 import app.tether.ext.phoneExtensions
@@ -369,17 +370,37 @@ class Hub(private val app: TetherApp) : ConnectionListener {
             // A conversation was read on a client: mark it read here and tell the other devices.
             T.SMS_READ -> bg {
                 val thread = m.b.optLong("thread", -1); val upTo = m.b.optLong("upTo", -1)
-                if (thread >= 0 && upTo > 0) {
-                    val pending = app.sms.unreadCount(thread, upTo)
-                    var n = if (dry(c) || pending == 0) 0 else app.sms.markRead(thread, upTo)
-                    // Without the WRITE_SMS app-op Android ignores the write silently (0 rows) or refuses it:
-                    // grant it through adb and retry once (fresh install, or the default SMS app changed).
-                    if (!dry(c) && pending > 0 && n <= 0) {
-                        Log.i(TAG, "sms.read: write ignored, granting WRITE_SMS: ${runCatching { Adb.allowSmsWrite(app) }.getOrNull()?.trim()}")
-                        n = app.sms.markRead(thread, upTo)
+                if (thread >= 0 && upTo > 0 && !dry(c)) {
+                    // Provider return counts are not proof of a successful write. A missing cursor
+                    // or failed verification must leave the read queued on the originating client.
+                    var remaining = app.sms.unreadCount(thread, upTo)
+                    if (remaining > 0) {
+                        app.sms.markRead(thread, upTo)
+                        remaining = app.sms.unreadCount(thread, upTo)
+                        if (remaining > 0) {
+                            runCatching { Adb.allowSmsWrite(app) }
+                            app.sms.markRead(thread, upTo)
+                            remaining = app.sms.unreadCount(thread, upTo)
+                        }
                     }
-                    Log.i(TAG, "sms.read thread=$thread upTo=$upTo -> $n row(s)")
-                    targets().filter { it !== c }.forEach { it.send(Message(T.SMS_READ, JSONObject().put("thread", thread).put("upTo", upTo))) }
+                    if (remaining == 0) {
+                        val read = Message(T.SMS_READ, JSONObject().put("thread", thread).put("upTo", upTo))
+                        c.send(read)
+                        SmsAlerts.clearRead(app.sms, thread, upTo)
+                        targets().filter { it !== c }.forEach { it.send(read) }
+                    } else Log.w(TAG, "sms.read unconfirmed, waiting for client retry")
+                }
+            }
+            T.SMS_UNREAD -> bg {
+                val thread = m.b.optLong("thread", -1)
+                val ids = m.b.optJSONArray("ids")
+                if (!dry(c) && thread >= 0 && ids?.length() == 1 && ids.optLong(0) > 0) {
+                    val id = ids.getLong(0)
+                    if (!app.sms.markUnread(thread, id)) {
+                        runCatching { Adb.allowSmsWrite(app) }
+                        app.sms.markUnread(thread, id)
+                    }
+                    app.sms.unreadIds()?.let { c.send(unreadMessage(it)) }
                 }
             }
             T.SMS_DELETE -> bg { deleteSms(c, m) }

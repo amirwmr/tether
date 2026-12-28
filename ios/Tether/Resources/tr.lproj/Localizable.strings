@@ -361,3 +361,9 @@
 
 "Low battery alert" = "Düşük pil uyarısı";
 "%@ battery at %d%%" = "%@ pil düzeyi %d%%";
+
+"Ringing…" = "Çalıyor…";
+"Refresh Cellular in your installation app before the signature expires tomorrow." = "İmza yarın sona ermeden önce Cellular uygulamasını yüklediğiniz araçtan yenileyin.";
+"Muted messages" = "Sessize alınan mesajlar";
+"Blocked messages" = "Engellenen mesajlar";
+"Mark as unread" = "Okunmadı olarak işaretle";

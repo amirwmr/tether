@@ -353,4 +353,18 @@
     <string name="text_sim_help">Yeni mesaj bu SIM ile başlar. Bir sohbet, karşı tarafın en son yazdığı SIM ile başlar; yani yanıt, mesajın geldiği SIM\'den ya da o sohbette sizin seçtiğiniz SIM\'den gider. Telefonun varsayılanı: Android telefonun mesajlar için varsayılan SIM\'i.</string>
     <string name="share_vpn_help">VPN paylaşımı nasıl çalışır?</string>
     <string name="share_vpn_steps">SIM kartlı telefonda VPN bağlantısını kurun ve Bağlantı bölümünde VPN paylaşımını açın.\n\nErişim noktası: Bu telefondan kablosuz ağa bağlanın. Ağ ayarlarında otomatik proxy yapılandırmasını seçin ve Bağlantı ekranındaki PAC adresini yapıştırın.\n\nBluetooth: SIM kartlı telefonda Bluetooth internet paylaşımını açın. Bu telefonun Bluetooth ayarlarında eşleşen cihazı seçin ve İnternet erişimini açın. Bluetooth ile yalnızca kendi proxy ayarı olan uygulamalar gösterilen adresi ve bağlantı noktasını kullanabilir.</string>
+    <string name="folder_muted_sms">Sessize alınan mesajlar</string>
+    <string name="folder_blocked_sms">Engellenen mesajlar</string>
+    <string name="default_dialer_offer">Tether Client varsayılan telefon olsun</string>
+    <string name="linked_phone_line">Bağlı telefon</string>
+    <string name="remember_line">Bu numara için hatırla</string>
+    <string name="choose_line">Hat seç</string>
+    <string name="default_line">Varsayılan hattı seç</string>
+    <string name="system_local_call">Yerel aramalar için sistem telefonunu kullan</string>
+    <string name="mark_unread">Okunmadı olarak işaretle</string>
+    <string name="swipe_answer">Yanıtlamak için kaydırın</string>
+    <string name="decline_text">Mesajla reddet</string>
+    <string name="network_ringing">Çalıyor…</string>
+    <string name="recent_all">Tümü</string>
+    <string name="recent_empty">Eşleşen arama yok</string>
 </resources>

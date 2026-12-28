@@ -101,3 +101,8 @@ major version, it changes only by additions; a removal or an incompatible change
 named in CHANGELOG.md. The wire format is versioned separately (`Proto.VERSION`, PROTOCOL.md): installed apps keep
 talking to each other across library releases. Not covered: `android/core-android`, test helpers, and anything
 marked internal. Message bodies are `org.json.JSONObject`s, so keys the library does not know pass through unchanged.
+
+## Shared keypad search
+
+After 1.3.9, `app.tether.core.ContactSearch` and `KeypadMatch` provide shared contact matching
+for both Android apps. These additive utilities do not change the wire format.

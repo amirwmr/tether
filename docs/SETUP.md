@@ -106,3 +106,14 @@ Switches the phone does not support are hidden. All of them need the audio helpe
 
 Below the switches: the link log (useful when reporting a problem), the block list, and how long the iOS app's
 signature still lasts.
+
+## After pairing on builds after 1.3.9
+
+Let the first sync finish. It brings over readable Android blocked numbers, Tether’s own blocks and
+muted threads, and SMS history available to Tether. Check Messages for blocked and muted conversations.
+On Android 11 or later, Tether settings offers **Clear read SMS alerts**. This optional Android permission
+exposes notifications from all apps. Leave it off if you only want read status synchronized.
+In Tether Client the default phone role is optional. Grant phone permissions for local lines and
+use **Choose line** on the keypad to change a number’s preference.
+
+Pair Wireless debugging on the SIM phone itself. Enter the code in Tether’s notification on that phone. A pairing with a computer only authorizes the computer. After a rejection, open Help and use Pair or Pair again next to Wireless debugging.

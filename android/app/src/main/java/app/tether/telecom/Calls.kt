@@ -210,6 +210,15 @@ object CallRegistry {
     private fun callFor(cid: String): Call? = chooseCall(cid, table.byIds, endedIds)?.also { if (table[cid] == null) Log.w(TAG, "call $cid unknown, using the only call") }
 
     /** Reject a ringing call; a call that is no longer ringing is ended instead (the client's view was late). */
+    fun replies(cid: String): List<String> = table[cid]?.takeIf {
+        it.stateCompat() == Call.STATE_RINGING && it.details.can(Call.Details.CAPABILITY_RESPOND_VIA_TEXT)
+    }?.cannedTextResponses.orEmpty().filter { it.isNotBlank() }
+
+    fun declineWithText(cid: String, reply: String) {
+        val call = table[cid] ?: return
+        if (reply in replies(cid) && call.stateCompat() == Call.STATE_RINGING) call.reject(true, reply)
+    }
+
     fun reject(cid: String): Boolean {
         val c = callFor(cid) ?: return false
         if (c.stateCompat() == Call.STATE_RINGING) c.reject(false, null) else c.disconnect()

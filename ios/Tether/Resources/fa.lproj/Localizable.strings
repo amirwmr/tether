@@ -392,3 +392,9 @@
 
 "Low battery alert" = "هشدار باتری کم";
 "%@ battery at %d%%" = "باتری %@ به %d%% رسید";
+
+"Ringing…" = "در حال زنگ خوردن…";
+"Refresh Cellular in your installation app before the signature expires tomorrow." = "پیش از انقضای امضا در روز آینده، موبایل را با برنامه‌ای که برای نصب استفاده کردید تازه‌سازی کنید.";
+"Muted messages" = "پیام‌های بی‌صدا";
+"Blocked messages" = "پیام‌های مسدودشده";
+"Mark as unread" = "علامت‌گذاری به‌عنوان خوانده‌نشده";

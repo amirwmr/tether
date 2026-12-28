@@ -362,4 +362,22 @@
     <string name="root_err_denied">مدیر روت اجازهٔ روت را به Tether نداد</string>
     <string name="root_err_not_root">دستور su دسترسی روت نداد</string>
     <string name="root_err_no_shell">دستور su نمی‌تواند فرمانی را با دسترسی Shell اجرا کند</string>
+    <string name="dialer_contacts">مخاطبان</string>
+    <string name="dialer_favorites">برگزیده‌ها</string>
+    <string name="dialer_missed">بی‌پاسخ</string>
+    <string name="dialer_search">جستجوی مخاطبان</string>
+    <string name="dialer_empty">مخاطبی پیدا نشد</string>
+    <string name="dialer_all">همه</string>
+    <string name="sms_alert_access">تتر · پاک کردن اعلان پیامک خوانده‌شده</string>
+    <string name="sms_alert_explain">اختیاری است. اندروید دسترسی به اعلان‌های همهٔ برنامه‌ها را می‌دهد. تتر فقط اعلان‌های برنامهٔ پیش‌فرض پیامک را با پیامک خوانده‌شده تطبیق می‌دهد. اعلان نامشخص باقی می‌ماند.</string>
+    <string name="swipe_answer">برای پاسخ بکشید</string>
+    <string name="decline_text">رد تماس با پیام</string>
+    <string name="network_ringing">در حال زنگ خوردن…</string>
+    <string name="dialer_details">جزئیات تماس</string>
+    <string name="dialer_message">پیام</string>
+    <string name="dialer_add">افزودن مخاطب</string>
+    <string name="dialer_today">امروز</string>
+    <string name="dialer_search_calls">جستجوی نام یا شماره</string>
+    <string name="dialer_no_calls">تماس مطابقی یافت نشد</string>
+    <string name="adb_revoked">اندروید این جفت‌سازی را دیگر نمی‌پذیرد. دوباره جفت کنید تا صدای تماس بدون رایانه راه‌اندازی شود.</string>
 </resources>

@@ -113,6 +113,11 @@ object CallAudio {
         orFalse { rec.getTimestamp(ts, android.media.AudioTimestamp.TIMEBASE_MONOTONIC) == AudioRecord.SUCCESS }
 
     /** [f], false when it throws (a released audio object). */
+    /** Some devices invalidate the track between the final write and the statistics sample. */
+    fun queueDepth(written: Long, position: () -> Int): Int = orElse(-1) {
+        (written - (position().toLong() and 0xffffffffL)).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
+    }
+
     fun orFalse(f: () -> Boolean): Boolean = orElse(false, f)
 
     /**
@@ -374,7 +379,7 @@ object CallAudio {
             override val name = method
             @Volatile private var written = 0L
             override fun write(buf: ShortArray, n: Int) { val w = track.write(buf, 0, n, AudioTrack.WRITE_BLOCKING); if (w > 0) { written += w; writes++ } }
-            override fun queuedFrames(): Int = (written - (track.playbackHeadPosition.toLong() and 0xffffffffL)).toInt()
+            override fun queuedFrames(): Int = queueDepth(written) { track.playbackHeadPosition }
             private val ts = android.media.AudioTimestamp()
             /** In the call-forwarding mode the timestamp runs slow (CallForward.trustsTimestamp): the play head counts there. */
             private val trustTs = CallForward.trustsTimestamp(method)
@@ -387,7 +392,7 @@ object CallAudio {
                 if (p > 0) timed = true
                 return when {
                     p > 0 -> (written - p).coerceIn(0L, written).toInt()
-                    timed || writes > 50 -> maxOf(0, queuedFrames())
+                    timed || writes > 50 -> queuedFrames()
                     else -> -1
                 }
             }

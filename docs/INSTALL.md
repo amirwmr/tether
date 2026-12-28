@@ -99,6 +99,21 @@ The source for SideStore and AltStore (add it once, then install and update from
 https://github.com/amirwmr/tether/releases/latest/download/altstore.json
 ```
 
+**Choosing a method.** For refreshes away from your computer, start with SideStore. If you already
+use AltStore, keep AltServer reachable. For an existing installation, use the same tool, account and
+app identifier. Refresh in place and reopen Cellular to check **Link › Renewal**. On builds after 1.3.9,
+open the app more than a day before expiry and allow notifications for a one-day reminder.
+A reminder cannot sign the app. If the signature expires, refresh with the original tool before trying to delete anything.
+
+**Optional command line for a new installation.** [xtool](https://github.com/xtool-org/xtool)
+can sign and install a prebuilt IPA. Follow its setup and authentication guide on your own computer,
+connect and trust the iPhone, verify the release checksum and run
+`xtool install "/path/to/Cellular.ipa"` using the actual downloaded file name.
+Repeat before expiry. This is a manual route and has not been tested with Cellular on hardware.
+Its [identifier handling](https://github.com/xtool-org/xtool/blob/main/Sources/XKit/Utilities/ProvisioningIdentifiers.swift)
+can give you a separate app without your existing pairing. See the [install command](https://github.com/xtool-org/xtool/blob/main/Sources/XToolSupport/InstallCommand.swift)
+and [Apple account limits](https://developer.apple.com/help/account/basics/about-your-developer-account/).
+
 ### Option A: SideStore (refreshes on the iPhone itself; computer needed once)
 
 1. On a Mac, Windows or Linux computer, install SideStore with its installer, following
@@ -190,3 +205,6 @@ slower than the hotspot. **Share VPN** lets the iPhone use the Android phone's V
 When reporting a problem, attach a problem report from each app (Tether › Help and diagnostics › Send a problem report on the Android
 phone, Link › Send a problem report on the iPhone), or the phone models, Android and iOS versions and the Link logs of both sides
 ([what to include](TROUBLESHOOTING.md#what-to-include-in-a-report)).
+
+For a local Xcode build, a successful offline reinstall using an existing profile preserves its
+expiry. Check the days left before relying on the app away from your computer.

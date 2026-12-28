@@ -206,7 +206,7 @@ struct CallStatusText: View {
 
     private func status(at now: Date) -> String {
         switch call.state {
-        case "dialing", "connecting": String(localized: "calling…")
+        case "dialing", "connecting": call.alerting ? String(localized: "Ringing…") : String(localized: "calling…")
         case "ringing": String(localized: "Incoming call")
         case "holding": String(localized: "On hold")
         case "ended":

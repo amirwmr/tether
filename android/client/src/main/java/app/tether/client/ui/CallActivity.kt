@@ -75,7 +75,7 @@ class CallActivity : Activity() {
     override fun onPause() { app.removeListener(listener); main.removeCallbacksAndMessages(null); super.onPause() }
     override fun onDestroy() { proximity?.let { if (it.isHeld) it.release() }; super.onDestroy() }
 
-    private fun tick() { main.postDelayed({ render(); tick() }, 1000) }
+    private fun tick() { main.postDelayed({ if (current()?.state != "ringing") render(); tick() }, 1000) }
 
     private fun current(): LocalCall? {
         val calls = app.calls.calls
@@ -88,12 +88,13 @@ class CallActivity : Activity() {
         seenCall = true
         local = c.local
         root.removeAllViews()
+        if (!showKeys) root.addView(avatar(c.name ?: app.format(c.number), app.state.photo(c.number), 84))
         root.addView(label(c.name ?: app.format(c.number), size = 30f, bold = true).apply { gravity = Gravity.CENTER; textAlignment = View.TEXT_ALIGNMENT_CENTER })
         if (c.name != null) root.addView(label(app.format(c.number), R.color.muted, 16f).apply { gravity = Gravity.CENTER; textAlignment = View.TEXT_ALIGNMENT_CENTER })
         val sim = app.state.simName(c.sub)
         val stateText = when (c.state) {
             "ringing" -> getString(R.string.incoming_call)
-            "dialing", "connecting" -> getString(R.string.call_dialing)
+            "dialing", "connecting" -> getString(if (c.alerting) R.string.call_ringing else R.string.call_dialing)
             "holding" -> getString(R.string.call_on_hold)
             "ended" -> getString(if (c.endTone == CallEndTone.BUSY) R.string.call_busy else R.string.err_call_failed)
             else -> c.connectedAt?.let { val s = ((System.currentTimeMillis() - it) / 1000).coerceAtLeast(0); "%d:%02d".format(s / 60, s % 60) } ?: getString(R.string.call_active)
@@ -127,6 +128,9 @@ class CallActivity : Activity() {
                 roundAction(R.drawable.ic_call_end, getString(R.string.decline), R.color.bad, sizeDp = 72) { conn?.onReject() ?: app.calls.performEnd(c.local) },
                 roundAction(R.drawable.ic_call, getString(R.string.answer), R.color.ok, sizeDp = 72) { conn?.onAnswer() },
             ))
+            root.addView(answerSwipe {
+                if (app.calls.calls.any { it.local == c.local && it.state == "ringing" }) conn?.onAnswer()
+            })
             updateProximity(null)
             return
         }

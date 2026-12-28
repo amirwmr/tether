@@ -1,7 +1,8 @@
 {
   "t": "sms.unread",
-  "dir": "phone-to-client",
+  "dir": "both",
   "variants": {
+    "request": {"thread": 7, "ids": [120], "all": false},
     "full": {
       "ids": [
         118,

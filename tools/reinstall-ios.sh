@@ -99,43 +99,41 @@ restore_profiles() { for p in $moved; do [[ -f "$PROFILES/old/$p" ]] && mv "$PRO
 # 3. Build and sign. First with the paid-team entitlements in Tether.entitlements (Communication Notifications:
 #    sender's picture in message notifications; Default Calling App: tel: links open this app); a free Apple account
 #    can have neither, so the build is repeated without them.
-build() {   # $1 = comm | plain
-  local -a extra
+build() {   # $1 = comm | plain | cached (plain without provisioning updates)
+  local -a extra provisioning
+  provisioning=(-allowProvisioningUpdates)
+  [[ "$1" == cached ]] && provisioning=()
   [[ "$1" == comm ]] && extra=(TETHER_ENTITLEMENTS=Tether/Resources/Tether.entitlements TETHER_COMM_NOTIFICATIONS=YES)
-  [[ "$1" == plain ]] && extra=(TETHER_ENTITLEMENTS= TETHER_COMM_NOTIFICATIONS=NO)
+  [[ "$1" != comm ]] && extra=(TETHER_ENTITLEMENTS= TETHER_COMM_NOTIFICATIONS=NO)
   out=$(cd "$ROOT/ios" && xcodebuild -project Tether.xcodeproj -scheme Tether -configuration Debug \
-    -destination "id=$DEVICE" -destination-timeout 60 -derivedDataPath build -allowProvisioningUpdates -skipMacroValidation \
+    -destination "id=$DEVICE" -destination-timeout 60 -derivedDataPath build "${provisioning[@]}" -skipMacroValidation \
     "${extra[@]}" build 2>&1)
   [[ "$out" == *"BUILD SUCCEEDED"* ]]
 }
-network_refused() { [[ "$out" == *"403"* || "$out" == *"Unable to log in"* || "$out" == *"Communication with Apple failed"* ]]; }
+network_refused() { [[ "$out" == *"HTTP 403"* || "$out" == *"403 Forbidden"* || "$out" == *"Unable to log in"* || "$out" == *"Communication with Apple failed"* ]]; }
 
-variant=comm
-if ! build comm; then
-  print -r -- "$out" | grep -E "error:|403|Unable to log in" | head -8 >> "$LOG"
-  if network_refused; then restore_profiles; fail "Apple's signing service could not be reached or refused the request (network or account)."; fi
-  log "build with the paid-team entitlements (notifications, default calling app) failed: building without them"
+# Only an account or service error can trigger offline reuse. Never hide a compiler error.
+sign_app() {
+  variant=comm
+  build comm && return 0
   variant=plain
-  if ! build plain; then
-    print -r -- "$out" | grep -E "error:|403|Unable to log in" | head -8 >> "$LOG"
-    restore_profiles
-    # Renewal needs the Apple account in Xcode › Settings › Accounts. Without it, sign with the profile still on disk
-    # while it lasts, and say when it runs out.
-    if (( ${#moved} )) && (( left > 0 )) && [[ "$out" == *"No Accounts"* || "$out" == *"No profiles for"* ]]; then
-      log "could not renew the profile (no Apple account in Xcode): signing with the current one, $left day(s) left"
-      renew_warning="Sign in to Xcode (Settings › Accounts) before the profile runs out in $left day(s)."
-      moved=()
-      if ! build plain; then
-        print -r -- "$out" | grep -E "error:|403|Unable to log in" | head -8 >> "$LOG"
-        fail "Build failed. See ~/Library/Logs/tether-reinstall.log"
-      fi
-    else
-      network_refused && fail "Apple's signing service could not be reached or refused the request (network or account)."
-      fail "Build failed. See ~/Library/Logs/tether-reinstall.log"
-    fi
+  if ! network_refused; then
+    log "Trying the plain build without paid-team entitlements"
+    build plain && return 0
   fi
-fi
-rm -rf "$PROFILES/old"
+  restore_profiles
+  if network_refused || [[ "$out" == *"No Accounts"* || "$out" == *"No profiles for"* ]]; then
+    (( left > 0 )) || fail "Signing service unavailable and no valid cached profile found."
+    log "Signing service unavailable. Trying the existing profile offline."
+    build cached || fail "Offline signing failed. Reconnect to Apple and try again."
+    renew_warning="Using the current profile. Reconnect to Apple before expiry."
+  else
+    print -r -- "$out" | grep -E "error:" | head -8 >> "$LOG"
+    fail "Build failed. See ~/Library/Logs/tether-reinstall.log"
+  fi
+}
+sign_app
+for p in $moved; do rm -f "$PROFILES/old/$p"; done
 
 # 4. Install (keeps the app's data and pairing).
 inst=$(xcrun devicectl device install app --device "$DEVICE" "$APP" 2>&1)

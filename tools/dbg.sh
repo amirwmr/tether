@@ -36,6 +36,7 @@ case "$cmd" in
   net) [ -n "$1" ] && extra="--es what $1 --es on ${2:-on}";;
   net_datasub) extra="--es sub $1";;
   share) extra="--es on ${1:-state}";;
+  test_sms_unread) extra="--es id $1";;
   sms_read) extra="--es thread $1 --es upTo $2";;
   test_sms) extra="--es num $1 --es body '${2:-Tether test}' --es out ${3:-0}";;
   test_sms_delete|test_call_delete) extra="--es what $1";;

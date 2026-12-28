@@ -152,3 +152,16 @@ the next step needs. If a flow needs data the demo does not have, add it to `Dem
 - **Test data**: only `+1000000000x` numbers and made-up names; never anything from your own phones.
 - **Never weaken a test to make it pass**. If a test pins behaviour that should change, change the test in the same
   commit as the behaviour and say why in the commit message.
+
+## Phone and read-state regression checks
+
+Test an offline read followed by mark unread, restart and reconnect. Only the newest incoming test
+row should remain unread. Verify that a newer alert survives an older read. Check the test line with
+a headset before answer, after disconnecting it and on speaker. Verify silence without downlink and
+no synthetic ringback. On a second Android check role refusal, line overrides and a missing SIM with
+test accounts. Never place a real call or send a real SMS in these tests.
+
+The Android screen check opens the floating keypad from Recents. On Debug iOS builds
+`-TetherTestReceipt <UUID> read` or `unread` applies only to a single incoming test-number row with
+body `Receipt-<UUID>` in an otherwise empty thread. Insert it locally with the test hook, verify the
+provider flag after each launch, delete the exact test row and relaunch normally.

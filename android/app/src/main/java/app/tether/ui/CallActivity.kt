@@ -27,6 +27,10 @@ import app.tether.telecom.CallScreen
  */
 class CallActivity : Activity() {
     private val main = Handler(Looper.getMainLooper())
+    private lateinit var portrait: android.widget.ImageView
+    private val simLabels by lazy {
+        runCatching { (application as TetherApp).sims.sims().associate { it.optInt("sub") to it.optString("name") } }.getOrDefault(emptyMap())
+    }
     private lateinit var title: TextView
     private lateinit var state: TextView
     private lateinit var second: TextView
@@ -59,8 +63,15 @@ class CallActivity : Activity() {
             textSize = 22f; setTextColor(getColor(R.color.text)); gravity = Gravity.CENTER; textDirection = View.TEXT_DIRECTION_LTR
         }
         buttons = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(0, dp(24), 0, 0) }
+        portrait = android.widget.ImageView(this).apply {
+            visibility = View.GONE
+            scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(getColor(R.color.surface)) }
+            clipToOutline = true
+        }
+        root.addView(portrait, LinearLayout.LayoutParams(dp(88), dp(88)).apply { bottomMargin = dp(14) })
         root.addView(title); root.addView(state); root.addView(second); root.addView(digits); root.addView(buttons)
-        setContentView(root)
+        setContentView(android.widget.ScrollView(this).apply { isFillViewport = true; addView(root) })
         handle(intent)
     }
 
@@ -104,10 +115,23 @@ class CallActivity : Activity() {
         val onPhone = hub()?.callOnPhone() ?: true
         val audio = CallRegistry.audioNow()
         if (call.cid != shownCid) { shownCid = call.cid; digits.text = ""; if (call.state == "ringing") keypad = false }
-        if (call.name == null && call.num.isNotEmpty() && lookedUp != call.num) {
-            lookedUp = call.num; lookedUpName = null
-            Thread { val n = (application as TetherApp).contacts.nameFor(call.num); main.post { lookedUpName = n } }.start()
+        if (lookedUp != call.num) {
+            lookedUp = call.num
+            lookedUpName = null
+            portrait.setImageDrawable(null)
+            if (call.num.isNotBlank()) Thread {
+                val repo = (application as TetherApp).contacts
+                val name = repo.nameFor(call.num)
+                val image = repo.callerPhoto(call.num)
+                main.post {
+                    if (!isDestroyed && lookedUp == call.num) {
+                        lookedUpName = name
+                        portrait.setImageBitmap(image)
+                    }
+                }
+            }.start()
         }
+        portrait.visibility = if (!keypad && portrait.drawable != null) View.VISIBLE else View.GONE
         title.text = nameOf(call, if (lookedUp == call.num) lookedUpName else null)
         state.text = stateLine(call, onPhone)
         second.text = other?.let { getString(R.string.call_second, nameOf(it, null), getString(stateText(it.state))) } ?: ""
@@ -115,6 +139,7 @@ class CallActivity : Activity() {
         digits.visibility = if (keypad && digits.text.isNotEmpty()) View.VISIBLE else View.GONE
         val needsSim = CallRegistry.needsAccount(call.cid)
         val now = listOf(call.cid, call.state, call.hold, other?.cid, other?.state, other?.hold, onPhone, keypad, needsSim,
+            if (call.state == "ringing") CallRegistry.replies(call.cid) else null,
             audio?.route, audio?.mask, audio?.muted).joinToString("|")
         if (now != shape) { shape = now; build(call, other, onPhone, needsSim, audio) }
         proximity(CallScreen.proximity(onPhone, call.state, audio?.route) && !keypad)
@@ -134,7 +159,8 @@ class CallActivity : Activity() {
 
     /** "On call · 1:23", and for a bridged call where its audio is ("on iPhone"). */
     private fun stateLine(c: CallInfo, onPhone: Boolean): String {
-        var s = getString(stateText(c.state))
+        var s = getString(if (c.alerting == true && c.state == "dialing") R.string.network_ringing else stateText(c.state))
+        c.sub?.let { simLabels[it] }?.takeIf { it.isNotBlank() }?.let { s += " · $it" }
         val since = c.since
         if (c.state == "active" && since != null && since > 0)
             s += " · " + DateUtils.formatElapsedTime(((System.currentTimeMillis() - since) / 1000).coerceAtLeast(0))
@@ -164,6 +190,18 @@ class CallActivity : Activity() {
                     CallScreen.Answer.END_AND_ANSWER -> round(getString(R.string.call_end_answer), R.color.warn, size) { CallRegistry.endActiveAndAnswer(cid) }
                 }
                 buttons.addView(row(row))
+                if (answers == listOf(CallScreen.Answer.ANSWER)) {
+                    buttons.addView(answerSwipe { if (CallRegistry.list().any { it.cid == cid && it.state == "ringing" }) CallRegistry.answer(cid) })
+                }
+                val replies = CallRegistry.replies(cid)
+                if (replies.isNotEmpty()) buttons.addView(Button(this).apply {
+                    setText(R.string.decline_text)
+                    setOnClickListener {
+                        android.app.AlertDialog.Builder(this@CallActivity).setTitle(R.string.decline_text)
+                            .setItems(replies.toTypedArray()) { _, i -> CallRegistry.declineWithText(cid, replies[i]) }
+                            .setNegativeButton(android.R.string.cancel, null).show()
+                    }
+                })
             }
             !onPhone -> {
                 // Bridged to a client: as before 1.3.1, Speaker and End only (the client has mute, keypad and hold).

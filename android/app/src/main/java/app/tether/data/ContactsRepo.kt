@@ -202,6 +202,14 @@ class ContactsRepo(private val ctx: Context) {
         return null
     }
 
+    fun callerPhoto(number: String): Bitmap? = runCatching {
+        val uri = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number))
+        val photo = cr.query(uri, arrayOf(ContactsContract.PhoneLookup.PHOTO_THUMBNAIL_URI), null, null, null)?.use {
+            if (it.moveToFirst()) it.getString(0) else null
+        } ?: return null
+        cr.openInputStream(Uri.parse(photo))?.use { BitmapFactory.decodeStream(it) }
+    }.getOrNull()
+
     /** Name lookup for a number (used for call.state). */
     fun nameFor(number: String): String? = try {
         val uri = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number))

@@ -122,6 +122,17 @@
             android:showWhenLocked="true"
             android:turnScreenOn="true" />
 
+        <activity android:name=".ui.ManagedCallActivity" android:exported="false"
+            android:excludeFromRecents="true" android:launchMode="singleTask"
+            android:showWhenLocked="true" android:turnScreenOn="true" />
+        <service android:name=".ui.ManagedCalls" android:permission="android.permission.BIND_INCALL_SERVICE"
+            android:exported="true">
+            <meta-data android:name="android.telecom.IN_CALL_SERVICE_UI" android:value="true" />
+            <intent-filter>
+                <action android:name="android.telecom.InCallService" />
+            </intent-filter>
+        </service>
+
         <service
             android:name=".link.LinkService"
             android:exported="false"

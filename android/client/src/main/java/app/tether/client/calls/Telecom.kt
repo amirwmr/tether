@@ -25,6 +25,7 @@ import app.tether.client.model.Call
 import app.tether.client.model.Problem
 import app.tether.client.model.UssdCodes
 import app.tether.client.ui.callSim
+import app.tether.client.ui.handOffEmergency
 import java.util.UUID
 
 /**
@@ -545,6 +546,9 @@ open class TetherConnectionService : ConnectionService() {
     override fun onCreateOutgoingConnection(account: PhoneAccountHandle?, request: ConnectionRequest): Connection {
         val extras = request.extras
         val mirrored = extras?.getString(TelecomBridge.EXTRA_LOCAL)
+        if (mirrored == null && app.handOffEmergency(request.address?.schemeSpecificPart.orEmpty())) {
+            return Connection.createFailedConnection(DisconnectCause(DisconnectCause.CANCELED))
+        }
         val local = mirrored ?: UUID.randomUUID().toString()
         // A carrier code (*123#) dialed in the Phone app with this app's account: no call (it would never connect, and
         // the Android phone's own dialog would wait there): it runs as USSD in this app's carrier-code screen.

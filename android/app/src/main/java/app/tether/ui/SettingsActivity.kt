@@ -7,6 +7,7 @@ import android.widget.LinearLayout
 import android.widget.RadioButton
 import app.tether.R
 import app.tether.adb.RootStart
+import app.tether.data.SmsAlerts
 import app.tether.audio.CallForwardMemory
 import app.tether.audio.UplinkPreference.Method
 import app.tether.helper.CallAudio
@@ -33,6 +34,18 @@ class SettingsActivity : Screen() {
             })
 
         // Updates from GitHub Releases (#19): only when asked, or once a day if turned on.
+        if (Build.VERSION.SDK_INT >= 30) {
+            val access = card()
+            row(access, null, Tone.NEUTRAL, getString(R.string.sms_alert_access), getString(R.string.sms_alert_explain)) {
+                val component = android.content.ComponentName(this, SmsAlerts::class.java)
+                runCatching {
+                    startActivity(android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                        .putExtra(android.provider.Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, component.flattenToString()))
+                }.onFailure {
+                    runCatching { startActivity(android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+                }
+            }
+        }
         val up = card()
         header(up, getString(R.string.ui_updates))
         row(up, R.drawable.ic_ui_download, Tone.NEUTRAL, getString(R.string.ui_version, versionName()), UpdateUi.status(this, updater))

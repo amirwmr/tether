@@ -55,16 +55,14 @@ Open **Link › Network › How to share the VPN** for hotspot PAC settings and 
   the SIM phone), and the link log says where each incoming call went.
 - **Call audio** both ways: `AudioRecord` (VOICE_COMMUNICATION, with the platform's echo canceller, noise suppressor
   and gain control) → Opus (Concentus, the codec code shared with the SIM phone) → link; link → Opus → the playout
-  buffer ported from TetherCore (same numbers, same tests) → `AudioTrack` (voice communication). A local ringback
-  plays from the moment the Android phone says the far end rings (`alerting`; 3 s after the dial when it never says)
-  until the far end is audible, by the rule of the iPhone's `RingbackGate` (`calls/RingbackGate.kt`, same tests). The microphone is read but not sent until a call is connected (the iPhone's
+  buffer ported from TetherCore (same numbers, same tests) → `AudioTrack` (voice communication). Dialing preserves network audio or silence. The microphone is read but not sent until a call is connected (the iPhone's
   rule); a refused microphone permission, a recorder that does not open, or 6 s of exact silence in a connected call (as on the iPhone) show a warning on the
   call screen and the main screen, with a `microphone:` line in the Link log, and the permission is asked for again when
   a call starts. Call statistics go to the Link log at the end of each call.
   The playout matches the iPhone's tuning of 2026-11-23: arrivals stamped off the link, depth from the arrival
   spread around the far clock's drift (first 2 s left out), frames dropped for lateness filled by Opus concealment.
 - **Keypad** with contact suggestions as you type (by number, or by name spelled on the keys in Latin or Persian
-  letters; `model/KeypadMatch.kt`, the same rules as the iPhone) and DTMF during calls; **Recents** grouped by day (day cards, a count for calls in a row from one number,
+  letters; `core/KeypadMatch.kt`, the same rules as the iPhone) and DTMF during calls; **Recents** grouped by day (day cards, a count for calls in a row from one number,
   a date bubble while scrolling; `model/RecentsLayout.kt`), with search, delete (one, picked calls or a whole day), clear and a missed-call badge; **Contacts** with
   Favourites (search, add, edit, star, block); **Messages** (a list with unread counts and dividers, and selecting several to mark read, mute, block or delete; conversations under a heading per day, pinned while
   scrolling, each line in its own direction, texts selected to copy, star or delete together (or part of one copied), a Starred messages screen (`ui/StarredActivity.kt`, `model/Starred.kt`), the time beside each text, an "Unread messages" line where it opens; `model/ThreadLayout.kt`; send from either SIM, outbox while out of
@@ -93,7 +91,7 @@ Open **Link › Network › How to share the VPN** for hotspot PAC settings and 
   signing key, installed through Android's installer after the user confirms. See
   [Updating the Android apps](INSTALL.md#updating-the-android-apps).
 - **tel: links**: `ACTION_DIAL`, `ACTION_VIEW` and `ACTION_CALL` for `tel:` are registered, so tapping a number in
-  another app offers "Call with Tether Client" (the keypad, or a call at once for `ACTION_CALL` while linked).
+  another app offers "Call with Tether Client" (confirm on the keypad, including for `ACTION_CALL`).
 - Numbers are shown with `PhoneNumberUtils.formatNumber` and this phone's country, left-to-right in Persian too.
 
 ## Not done (yet)
@@ -158,3 +156,15 @@ buffer, hang-up guard, reconnect policy, search).
 What needs a real second phone: Bluetooth itself (scan, L2CAP, the GATT pipe, reconnects through address changes),
 Telecom (ringing, Bluetooth headset and car routing), audio quality and echo cancellation, notifications, the camera
 scanner, and battery life with the link up.
+
+## Optional phone role after 1.3.9
+
+With phone permissions, the keypad can offer local SIM accounts alongside connected Tether SIMs.
+Choose a default in Calls or remember a line for one number. The number wins. If the preferred line
+disappears, choose again. Use Choose line to override a saved preference. Android handles emergencies.
+The optional default dialer role adds a screen for managed calls. Linked self-managed calls still work
+without that role. Local SIM routing and incoming calls need verification on a second physical Android phone.
+
+In Recents, filter the list by call type or search for a contact. Expand a row to message, edit
+the number on the keypad, copy it or see more actions. Only the phone icon starts a callback.
+Long-press a row for selection. The floating keypad shortcut opens the dial pad.

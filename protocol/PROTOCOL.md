@@ -240,8 +240,8 @@ numbers are as stored on the Android phone.
 | `audio.stats` | P→C | `{summary, helper?}`: the Android phone's half of a call's audio statistics, sent ~0.5 s after `audio.stop` to the client that had the audio (`summary`: one line for its log; `helper`: the shell helper's figures). Optional, informational |
 | `selftest` | C→P | `{}` → `selftest.result` `{methods:[{name, ok, note, delayMs?}], chosen?, silence?, micByTelecom?}` (`delayMs`: an inject method's measured delay into the call uplink; first row `call-audio`: the call's own inject / capture method and whether the phone's mic was muted; rows `mic:<mode>` (`call_redirect`, `call_screening`, `communication_redirect`) test a redirect audio mode: the uplink's level with nothing injected (the phone's mic), the injected tone and the downlink, without and with the mode, with an optional `verdict` "ok" \| "unverified" \| "breaks-downlink" \| "breaks-uplink" \| "refused" \| "no-effect" that the phone remembers for its model; a last row `inject:<method>, phone mic muted` repeats the chosen method with the mic muted, and its answer is remembered like the in-call check's; optional `redirect: {mode: verdict}`, `callMode`) |
 | `audio.set` | C→P | `{mic}` ("auto" \| "mute" \| "open", to Android builds whose status has `helper.mic`) or `{micMute}` (older builds; true reads as "mute", false as "auto"): change the setting "the Android phone's microphone during bridged calls" (it also forgets earlier check results); applied to a running call at once and answered with a `status` |
-| `sms.read` | both | `{thread, upTo}`: read on a client; the Android phone marks it read and forwards it to the other clients |
-| `sms.unread` | P→C | `{ids:[id], all}`: the Android phone's unread incoming texts, after every sync and within ~2 s of a read-state change there; everything else is read (`all` false: list capped at 3000, only ids ≥ its smallest are known) |
+| `sms.read` | both | `{thread, upTo}`: read on a client; the Android phone verifies no unread incoming SMS remain through this ID before forwarding to peers and echoing confirmation to the sender. Replay unconfirmed reads on sync. Older hosts may omit the echo |
+| `sms.unread` | both | C→P `{thread, ids:[id], all:false}` marks only that incoming SMS unread. Ignore unknown requests on older hosts. P→C `{ids:[id], all}`: the Android phone's unread incoming texts, after every sync and within ~2 s of a read-state change there; everything else is read (`all` false: list capped at 3000, only ids ≥ its smallest are known) |
 | `sms.delete` | C→P | `{ids?:[id], thread?}` → `sms.deleted` `{ok, ids:[id], thread?, err?}` to the asking client (with `re`) and to every other client (see §5.2) |
 | `calls.delete` | C→P | `{ids?:[id], all?}` → `calls.deleted` `{ok, ids, all?, err?}` to all clients |
 | `lists.set` | C→P | `{what: "block", num, on}` \| `{what: "mute", thread, on}` → `lists` to all clients |
@@ -289,12 +289,7 @@ tap until the answer. The Android phone reads the modem's precise call state thr
 `false` once the network reports the call (precise DIALING) and the far end does not ring yet, `true` from ALERTING
 (the far end rings) for the rest of the dialing; the state is sent again when it changes. Absent: the phone cannot tell
 (builds up to 1.3.4, no precise call state on that phone, the helper not running; the test line unless a debug hook
-fakes it). A client plays its own ringback as a real phone does: silent after the dial while `alerting` is `false`,
-from `true` on; when it is absent, from 3 s after the dial (`RingbackGate.fallbackSeconds`: networks take about 2–5 s to
-ALERTING, and a phone that reports sends `false` within a fraction of a second). Either way the local ringback stops for
-good, for that call, once the far end's audio is audible (network ringback, an announcement, the answer) or the call is
-active, held or ended; a later "dialing" of the same call does not bring it back. TetherCore's `RingbackGate` is that
-rule. Unknown values are ignored like an absent `alerting`.
+fakes it). Clients display Ringing only for confirmed alerting and play the received audio unmodified during dialing. Missing alerting never triggers a local tone.
 
 ### 5.1 Several clients
 

@@ -159,6 +159,13 @@ class OtherScreensTest {
 
     // ------------------------------------------------------------------ tel: links from other apps
 
+    @Test fun externalCallRequestsAlsoRequireConfirmation() {
+        ClientFixture.open(DialActivity::class.java) { action = Intent.ACTION_CALL; data = Uri.parse("tel:$ADA") }
+        val intent = started()
+        assertEquals(MainActivity::class.java.name, intent?.component?.className)
+        assertEquals(ADA, intent?.getStringExtra(MainActivity.EXTRA_NUMBER))
+    }
+
     @Test fun aTelLinkOpensTheKeypadWithTheNumber() {
         val a = ClientFixture.open(DialActivity::class.java) { action = Intent.ACTION_DIAL; data = Uri.parse("tel:$ADA") }.get()
         assertTrue(a.isFinishing)

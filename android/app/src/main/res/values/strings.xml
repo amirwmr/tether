@@ -362,4 +362,22 @@
     <string name="root_err_denied">your root manager did not allow root for Tether</string>
     <string name="root_err_not_root">su did not give root rights</string>
     <string name="root_err_no_shell">su can\'t start a command as Shell</string>
+    <string name="dialer_contacts">Contacts</string>
+    <string name="dialer_favorites">Favorites</string>
+    <string name="dialer_missed">Missed</string>
+    <string name="dialer_search">Search contacts</string>
+    <string name="dialer_empty">No matching contacts</string>
+    <string name="dialer_all">All</string>
+    <string name="sms_alert_access">Tether · Clear read SMS alerts</string>
+    <string name="sms_alert_explain">Optional. Android grants access to notifications from all apps. Tether checks only alerts from your default messaging app for a matching read SMS. Ambiguous alerts stay visible.</string>
+    <string name="swipe_answer">Slide to answer</string>
+    <string name="decline_text">Decline with a message</string>
+    <string name="network_ringing">Ringing…</string>
+    <string name="dialer_details">Call details</string>
+    <string name="dialer_message">Message</string>
+    <string name="dialer_add">Add contact</string>
+    <string name="dialer_today">Today</string>
+    <string name="dialer_search_calls">Search name or number</string>
+    <string name="dialer_no_calls">No matching calls</string>
+    <string name="adb_revoked">Android no longer accepts this pairing. Pair again so call audio can restart without a computer.</string>
 </resources>

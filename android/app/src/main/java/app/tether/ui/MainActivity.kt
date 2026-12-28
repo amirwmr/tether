@@ -66,7 +66,7 @@ class MainActivity : Screen() {
         val pm = getSystemService(PowerManager::class.java)
         val audioStep = if (Build.VERSION.SDK_INT >= 30)
             Step(R.drawable.ic_ui_wifi, getString(R.string.ui_step_audio_title), getString(R.string.ui_step_audio_body),
-                getString(R.string.ui_step_audio_action), wirelessDebuggingDone() || (rootStartOn() && Adb.hasSecureSettings(this)),
+                getString(R.string.ui_step_audio_action), wirelessSetupCompleted() || (rootStartOn() && Adb.hasSecureSettings(this)),
                 getString(R.string.ui_step_audio_extra)) { startWirelessDebuggingPairing() }
         else
             Step(R.drawable.ic_ui_lan, getString(R.string.ui_step_audio_title), getString(R.string.adb_tcp_howto),
@@ -151,6 +151,10 @@ class MainActivity : Screen() {
         if (svc?.peripheral?.enabled == false) banner(R.drawable.ic_ui_bluetooth_disabled, getString(R.string.ui_bt_off_title),
             getString(R.string.ui_bt_off_body), getString(R.string.ui_open_settings)) {
             runCatching { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
+        }
+        if (wirelessSetupCompleted() && !wirelessDebuggingDone() && !tcpDebuggingOn()) {
+            banner(R.drawable.ic_ui_wifi, getString(R.string.step_adb), getString(R.string.adb_revoked),
+                getString(R.string.ui_pair_again)) { startWirelessDebuggingPairing() }
         }
         showProblems()
         // The phone's own dial pad and recent calls, for when no client is near.

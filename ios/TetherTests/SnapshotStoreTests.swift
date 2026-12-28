@@ -75,7 +75,7 @@ final class SnapshotStoreTests: XCTestCase {
     /// Snapshot without being added here fails the first check.
     func testFullSnapshotSaveAndLoad() throws {
         XCTAssertEqual(Mirror(reflecting: Snapshot()).children.compactMap(\.label).sorted(),
-                       ["contacts", "contactsVersion", "drafts", "firstCallChecks", "lastStatus", "lists", "outbox", "readUpTo",
+                       ["contacts", "contactsVersion", "drafts", "firstCallChecks", "lastStatus", "lists", "outbox", "pendingRead", "pendingUnread", "readUpTo",
                         "recents", "recentsSeenUpTo", "sms", "smsSyncedUpTo", "textSim", "threadSim"], "a new saved field: add it to this test")
         var s = Snapshot()
         s.sms = [sms(5, thread: 1, read: true, date: 1_763_800_000_000, body: "Hi *there* 123456", sub: 3),
@@ -86,6 +86,8 @@ final class SnapshotStoreTests: XCTestCase {
         s.recents = [CallEntry(id: 201, num: "+10000000001", name: "Test Person", date: 1_763_800_000_000, dur: 61, type: 3, sub: 2)]
         s.contactsVersion = "v-9"
         s.firstCallChecks = 5
+        s.pendingUnread = [2: 6]
+        s.pendingRead = [1: 5]
         s.readUpTo = [1: 5, 2: 6]
         s.drafts = ["0000000003": "draft"]
         s.threadSim = ["0000000001": 3]
@@ -110,6 +112,8 @@ final class SnapshotStoreTests: XCTestCase {
         XCTAssertEqual(b.recents, s.recents)
         XCTAssertEqual(b.contactsVersion, "v-9")
         XCTAssertEqual(b.firstCallChecks, 5)
+        XCTAssertEqual(b.pendingUnread, s.pendingUnread)
+        XCTAssertEqual(b.pendingRead, s.pendingRead)
         XCTAssertEqual(b.readUpTo, s.readUpTo)
         XCTAssertEqual(b.drafts, s.drafts)
         XCTAssertEqual(b.threadSim, s.threadSim)

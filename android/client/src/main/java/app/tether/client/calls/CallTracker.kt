@@ -44,7 +44,7 @@ interface CallSink {
 data class LocalCall(val local: String, val cid: String?, val number: String, val name: String?, val state: String,
                      val incoming: Boolean, val sub: Int?, val connectedAt: Long?, val held: Boolean,
                      /** The call ended busy or failed and its tone plays (state "ended"): only End is left. */
-                     val endTone: CallEndTone? = null)
+                     val endTone: CallEndTone? = null, val alerting: Boolean = false)
 
 /**
  * Maps the Android phone's calls onto the local call system and back: a port of the iPhone's CallController (CallKit)
@@ -93,7 +93,7 @@ class CallTracker(private val link: LinkPort, private val sink: CallSink, privat
     val calls: List<LocalCall> get() {
         val out = ArrayList<LocalCall>()
         for ((local, c) in info) out += LocalCall(local, c.cid, c.num, nameOf(c.num) ?: c.name, c.state, c.isIncoming, c.sub,
-            connectedAt[local], c.state == "holding")
+            connectedAt[local], c.state == "holding", alerting = c.alerting == true)
         pendingOutgoing?.let { p -> if (out.none { it.local == p }) out += LocalCall(p, null, pendingNumber, nameOf(pendingNumber), "dialing", false, pendingSub, null, false) }
         toneCall?.let { out += it }
         val order = listOf("active", "dialing", "connecting", "ringing", "holding")
@@ -243,9 +243,9 @@ class CallTracker(private val link: LinkPort, private val sink: CallSink, privat
         val after = ringbackView() ?: return
         if (after.cid != c.cid || !after.armed) return
         if (before?.cid != c.cid && after.alerting == null)
-            sink.log("call ${c.cid}: no alerting from the Android phone yet: ringback ${RingbackGate.FALLBACK_SECONDS.toInt()} s after the dial unless it says")
+            sink.log("call ${c.cid}: waiting for network call progress")
         else if (before?.alerting != after.alerting) after.alerting?.let { a ->
-            sink.log(if (a) "call ${c.cid}: the far end rings (alerting): ringback" else "call ${c.cid}: the Android phone follows the call's progress: silent until the far end rings")
+            sink.log(if (a) "call ${c.cid}: network reports ringing" else "call ${c.cid}: network reports dialing")
         }
     }
 
@@ -345,7 +345,7 @@ class CallTracker(private val link: LinkPort, private val sink: CallSink, privat
         pendingOutgoing = local
         pendingNumber = number
         pendingSub = sub
-        sink.ringbackDialed()   // silent until the Android phone says the far end rings (or the fallback)
+        sink.ringbackDialed()   // track outgoing call progress
         link.send(T.CALL_DIAL, JSONObject().put("num", number).apply { sub?.let { put("sub", it) } }, expectReply = true)
         sink.changed()
     }

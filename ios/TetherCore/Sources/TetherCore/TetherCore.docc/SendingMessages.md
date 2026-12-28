@@ -69,3 +69,10 @@ the protocol never resynchronises inside a session.
 
 Use ``MessageText`` to show an SMS body with links, numbers and one-time codes, and ``PhoneFormat`` to group
 numbers for display.
+
+## Read state after 1.3.9
+
+Persist pending `sms.read` changes by thread and replay them on sync. The SIM phone echoes a
+verified read through the requested ID. A client can send `SmsUnread(thread:id:)` to restore one
+incoming row. The phone replies with the unread snapshot. Respect the lower bound of a capped
+snapshot. Older phones may omit confirmations or ignore a mark-unread request.

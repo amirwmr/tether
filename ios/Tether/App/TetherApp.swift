@@ -143,6 +143,7 @@ struct TetherApp: App {
                 AppModel.shared.appActive = p == .active
                 if p == .active {
                     let m = AppModel.shared
+                    if !AppModel.demoMode && !AppModel.runningTests { Notifications.shared.refreshRenewalReminder() }
                     m.calls.checkCallKit()
                     m.requestSync()
                     Microphone.askIfNeeded(paired: m.isPaired, foreground: true)
