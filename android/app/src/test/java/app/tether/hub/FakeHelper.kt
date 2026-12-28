@@ -17,19 +17,33 @@ import java.util.concurrent.CopyOnWriteArrayList
  * network state that follows the switches it is asked to flip. Every request body is kept in [net], so a test can
  * check what the app asked the helper to change.
  */
-class FakeHelper(private val app: TetherApp) {
+class FakeHelper(private val app: TetherApp, port: Int = 0) {
+    companion object {
+        /** The helper a launch command ([HelperBridge.launchCommand]) would start: on its port, knowing its token. */
+        fun launched(app: TetherApp, cmd: String): FakeHelper {
+            val (port, token) = Regex("""serve (\d+) ([0-9a-f]+)""").find(cmd)!!.destructured
+            return FakeHelper(app, port.toInt()).also { it.serve(token) }
+        }
+    }
+
     val net = CopyOnWriteArrayList<JSONObject>()
     val state = JSONObject().put("data", true).put("hotspot", false).put("bt", false).put("airplane", false)
         .put("dataSub", Phone.SUB_A).put("vpn", false).put("can", JSONObject().put("hotspot", true).put("bt", true))
-    private val server = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
+    private val server = ServerSocket(port, 1, InetAddress.getByName("127.0.0.1"))
 
     fun start(): FakeHelper {
         val bridge = app.hub.helper
         ReflectionHelpers.setField(bridge, "port", server.localPort)
-        val token = ReflectionHelpers.getField<String>(bridge, "token")
+        serve(ReflectionHelpers.getField(bridge, "token"))
+        return this
+    }
+
+    @Volatile private var client: java.net.Socket? = null
+
+    private fun serve(token: String) {
         Thread({
             runCatching {
-                val s = server.accept()
+                val s = server.accept().also { client = it }
                 val input = DataInputStream(s.getInputStream()); val o = DataOutputStream(s.getOutputStream())
                 val proof = HelperAuth.helperVerify(input, o, token, ByteArray(16).also { SecureRandom().nextBytes(it) }) ?: return@Thread
                 HelperAuth.writeProof(o, proof)
@@ -49,7 +63,6 @@ class FakeHelper(private val app: TetherApp) {
                 }
             }
         }, "fake-helper").apply { isDaemon = true }.start()
-        return this
     }
 
     /** The requests that asked for a change (a read carries no `what`). */
@@ -60,5 +73,5 @@ class FakeHelper(private val app: TetherApp) {
         synchronized(o) { o.writeByte(type); o.writeInt(bytes.size); o.write(bytes); o.flush() }
     }
 
-    fun stop() = runCatching { server.close() }
+    fun stop() = runCatching { server.close(); client?.close() }
 }

@@ -12,19 +12,24 @@ import app.tether.screens.Screens.has
 import app.tether.screens.Screens.texts
 import app.tether.ui.SettingsActivity
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowToast
 
 /** Settings › "Start call audio with root": only on a phone with `su`, and `su` only after the owner confirms. */
 @RunWith(ScreenRunner::class)
 class RootStartSettingsTest {
     private fun s(id: Int) = app.getString(id)
 
+    private val realExec = RootStart.exec
+
     @Before fun setUp() = Screens.fresh()
-    @After fun tearDown() { RootStart.present = { RootStart.suFound() }; app.prefs.edit().remove(RootStart.PREF).apply() }
+    @After fun tearDown() { RootStart.present = { RootStart.suFound() }; RootStart.exec = realExec; app.prefs.edit().remove(RootStart.PREF).apply() }
 
     @Test fun aPhoneWithoutSuIsNotOfferedIt() {
         RootStart.present = { false }
@@ -58,5 +63,33 @@ class RootStartSettingsTest {
         sw.performClick(); Screens.idle()
         assertFalse(RootStart.on(app.prefs))
         assertFalse("off and no su: no longer offered", has(settings, s(R.string.root_start_title)))
+    }
+
+    /** Turns the switch on, allows it, and gives what the owner is told when `su` [answers] so. */
+    private fun refused(answers: (List<String>) -> String?): String {
+        RootStart.present = { true }; RootStart.exec = { args, _, _ -> answers(args) }
+        val settings = PhoneFixture.open(SettingsActivity::class.java).get()
+        (byDesc(settings, settings.getString(R.string.root_start_title)) as Switch).performClick(); Screens.idle()
+        ShadowToast.reset()
+        alert()!!.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        val asking = settings.getString(R.string.root_start_asking)
+        Screens.settle(5000) { ShadowToast.getTextOfLatestToast().let { it != null && it != asking } }
+        assertFalse("refused: stays off", RootStart.on(app.prefs))
+        return ShadowToast.getTextOfLatestToast()
+    }
+
+    private val root = "uid=0(root) gid=0(root)"
+
+    @Test fun eachRefusalSaysWhyAndLeavesItOff() {
+        assertEquals(app.getString(R.string.root_start_failed, s(R.string.root_err_denied)), refused { null })
+        assertEquals(app.getString(R.string.root_start_failed, s(R.string.root_err_not_root)), refused { "uid=10234(u0_a234)" })
+        assertEquals(app.getString(R.string.root_start_failed, s(R.string.root_err_no_shell)), refused { root })
+    }
+
+    @Test @Config(qualifiers = "fa") fun theRefusalIsInTheAppsLanguage() {
+        for (said in listOf(refused { null }, refused { "uid=10234(u0_a234)" }, refused { root })) {
+            assertTrue(said, said.contains("روشن نشد"))
+            assertFalse("no English reason inside: $said", Regex("(?i)granted|give|start a command|allow").containsMatchIn(said))
+        }
     }
 }

@@ -1,6 +1,7 @@
 package app.tether.adb
 
 import android.content.SharedPreferences
+import app.tether.R
 import java.io.File
 import java.util.concurrent.TimeUnit
 
@@ -78,13 +79,23 @@ object RootStart {
     /** Whether `su`'s answer to `id` shows root. */
     fun isRoot(idOutput: String?): Boolean = idOutput?.contains("uid=0(") == true || idOutput?.contains("uid=0 ") == true
 
+    /** Runs a script through one `su` command line (arguments, command, seconds to wait); tests replace it. */
+    @Volatile internal var exec: (List<String>, String, Long) -> String? = { args, cmd, waitS -> runWith(args, cmd, waitS) }
+
+    /** Why "Start with root" cannot be turned on: [log] for the link log, [text] for the owner, in the app's language. */
+    enum class Refusal(val log: String, val text: Int) {
+        DENIED("root was not granted", R.string.root_err_denied),
+        NOT_ROOT("su did not give root", R.string.root_err_not_root),
+        NO_SHELL("su cannot start a command as the shell user with its groups", R.string.root_err_no_shell)
+    }
+
     /** Runs [cmd] through `su` ([shell]: as the shell user, else as root); its output, or null (no su, denied, no answer in [waitS] s). */
     fun run(cmd: String, shell: Boolean = true, waitS: Long = 15): String? {
-        if (!shell) return runWith(rootArgs(), cmd, waitS)
+        if (!shell) return exec(rootArgs(), cmd, waitS)
         // The way that worked last first; a root tool refusing an option fails before running [cmd], so the next is tried.
         val ways = shellArgs()
         for (i in listOf(shellWay) + ways.indices.filter { it != shellWay }) {
-            runWith(ways[i], cmd, waitS)?.let { shellWay = i; return it }
+            exec(ways[i], cmd, waitS)?.let { shellWay = i; return it }
         }
         return null
     }
@@ -103,13 +114,13 @@ object RootStart {
      * Asks `su` (the root manager's prompt the first time: up to [waitS] s to answer it) whether it gives both root and
      * the shell user with adbd's groups, and remembers which way did. Null when it does, otherwise why not.
      */
-    fun check(waitS: Long = 40): String? {
-        val root = run("id", shell = false, waitS = waitS) ?: return "root was not granted"
-        if (!isRoot(root)) return "su did not give root"
+    fun check(waitS: Long = 40): Refusal? {
+        val root = run("id", shell = false, waitS = waitS) ?: return Refusal.DENIED
+        if (!isRoot(root)) return Refusal.NOT_ROOT
         val ways = shellArgs()
         for (i in ways.indices) {
-            if (isShellWithInet(runWith(ways[i], "id", 10))) { shellWay = i; return null }
+            if (isShellWithInet(exec(ways[i], "id", 10))) { shellWay = i; return null }
         }
-        return "su cannot start a command as the shell user with its groups"
+        return Refusal.NO_SHELL
     }
 }

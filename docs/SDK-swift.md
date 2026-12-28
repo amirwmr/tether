@@ -84,7 +84,8 @@ The iPhone app and the Android client follow these rules; a client of your own s
   otherwise calls just go silent (#26, #29). Phones after 1.2.6 also send `stopsOnUnplug` (a Samsung phone restarts
   adb, and so the helper, when its USB cable is pulled out, and off Wi-Fi it cannot come back) and, during a call that
   has no call audio for that reason, `noCallAudio` "wifi": show "No call audio: turn on Wi-Fi on the Android phone
-  for a moment" on the call screen.
+  for a moment" on the call screen. `via` (phones after 1.3.9) names what started the running helper, "adb" or "root";
+  the warning fields already take it into account.
 - **Ring back when the far end rings.** A dialing `call.state` may carry `alerting` (phones after 1.3.4): stay silent
   while it is `false`, play your ringback from `true`; without it, start 3 s after the dial. Stop for good, for that
   call, once the far end is audible or the call connects: `RingbackGate` does all of it (feed it every `call.state`,

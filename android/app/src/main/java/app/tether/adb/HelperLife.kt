@@ -17,8 +17,9 @@ package app.tether.adb
  * again: three calls that day had no audio at all. Wi-Fi for a few seconds is enough to start it; it then keeps
  * running without Wi-Fi (USB debugging on) until the next unplug.
  *
- * On a rooted phone with "Start with root" on ([root], RootStart) the helper is started by `su`, outside adbd: none of
- * this applies.
+ * A helper `su` started (RootStart) runs outside adbd: none of this applies to it. `root` says so: for the running
+ * helper that `su` started this one, not that "Start with root" is on (when `su` is refused adb starts it, with all of the
+ * above); while none runs, that `su` can be expected to start it.
  */
 object HelperLife {
     /**

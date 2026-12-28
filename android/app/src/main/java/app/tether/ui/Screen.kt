@@ -336,9 +336,9 @@ abstract class Screen : Activity() {
                         val h = app.hub.helper
                         if (h.connected && h.startedBy != "root" && CallRegistry.active().isEmpty()) h.replace()
                         h.ensureRunning(); app.hub.refresh()
-                    } else LinkLog.add("audio helper: start with root not turned on ($err)")
+                    } else LinkLog.add("audio helper: start with root not turned on (${err.log})")
                     main.post {
-                        android.widget.Toast.makeText(this, if (err == null) getString(R.string.root_start_on) else getString(R.string.root_start_failed, err),
+                        android.widget.Toast.makeText(this, if (err == null) getString(R.string.root_start_on) else getString(R.string.root_start_failed, getString(err.text)),
                             android.widget.Toast.LENGTH_LONG).show()
                         render()
                     }

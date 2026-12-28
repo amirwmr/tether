@@ -359,4 +359,7 @@
     <string name="root_start_asking">در پنجرهٔ مدیر روت به Tether اجازهٔ روت بدهید…</string>
     <string name="root_start_on">صدای تماس از این پس با روت روشن می‌شود، با وای‌فای یا بدون آن.</string>
     <string name="root_start_failed">روشن نشد: %1$s. صدای تماس همچنان با اشکال‌زدایی بی‌سیم روشن می‌شود.</string>
+    <string name="root_err_denied">مدیر روت اجازهٔ روت را به Tether نداد</string>
+    <string name="root_err_not_root">دستور su دسترسی روت نداد</string>
+    <string name="root_err_no_shell">دستور su نمی‌تواند فرمانی را با دسترسی Shell اجرا کند</string>
 </resources>

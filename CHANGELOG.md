@@ -8,9 +8,10 @@
   instead of through Wireless debugging, so call audio works without Wi-Fi, also right after a restart, and the helper
   keeps running when Wi-Fi goes or the USB cable is pulled (a Xiaomi Mi 8 that restarted away from Wi-Fi had no call
   audio until it was back on Wi-Fi). Turning it on asks the root manager once; root is used only to start the helper
-  as Shell and to grant Tether's own permissions, and adb is the fallback. Phones without `su` do not show it; when a
+  as Shell and to grant Tether's own permissions, and adb is the fallback (the Wi-Fi and USB cable
+  warnings then stay, as they follow what really started the helper). Phones without `su` do not show it; when a
   rooted phone has no Wi-Fi, the "No call audio" banner offers **Use root**. Android phone only: clients need nothing
-  new.
+  new; the status names what started the helper (`helper.via`, `HelperInfo.via` in TetherCore).
 
 ## 1.3.9 — 2026-12-27
 

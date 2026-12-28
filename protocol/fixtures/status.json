@@ -44,7 +44,8 @@
         "mic": "auto",
         "micPath": "off",
         "audio": "full",
-        "needsWifi": true
+        "needsWifi": true,
+        "via": "adb"
       },
       "wifi": true,
       "adbWifi": true,
@@ -145,7 +146,8 @@
         "mic": "auto",
         "micPath": "off",
         "audio": "full",
-        "needsWifi": true
+        "needsWifi": true,
+        "via": "adb"
       },
       "wifi": true,
       "adbWifi": true,
@@ -232,6 +234,30 @@
       },
       "wifi": false,
       "adbWifi": true
+    },
+    "root": {
+      "device": "Test Phone",
+      "battery": 50,
+      "charging": true,
+      "sims": [
+        {
+          "slot": 1,
+          "sub": 2,
+          "name": "SIM 2",
+          "carrier": "Test Carrier",
+          "signal": 3
+        }
+      ],
+      "dialer": true,
+      "helper": {
+        "state": "running",
+        "up": false,
+        "down": false,
+        "audio": "full",
+        "via": "root"
+      },
+      "wifi": false,
+      "adbWifi": false
     },
     "nocallaudio": {
       "device": "Test Phone",

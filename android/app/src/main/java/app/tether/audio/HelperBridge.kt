@@ -51,6 +51,22 @@ class HelperBridge(private val ctx: Context) {
     private fun newToken(): String = ByteArray(16).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
         .also { prefs.edit().putString("token", it).apply() }
 
+    /**
+     * What started the helper that knows [token]: "root" or "adb". Kept with the token, because a helper that proves it
+     * knows the token is the one of that launch, also when it connects late or outlived this app's process. Null for a
+     * token from before this was kept.
+     */
+    @Volatile private var launcher: String? = prefs.getString("launcher", null)
+
+    /** A fresh port and token for a launch [by] "root" or "adb". */
+    private fun newLaunch(by: String) {
+        token = newToken(); port = newPort()
+        launcher = by; prefs.edit().putString("launcher", by).apply()
+    }
+
+    /** Runs a command over the app's own adb connection; tests replace it. */
+    @Volatile internal var adbShell: (String) -> String = { Adb.get(ctx).shell(it) }
+
     @Volatile private var sock: Socket? = null
     @Volatile private var out: DataOutputStream? = null
     @Volatile var hello: JSONObject? = null; private set
@@ -392,23 +408,23 @@ class HelperBridge(private val ctx: Context) {
         // A rooted phone with "Start with root" on: `su` starts it outside adbd, Wi-Fi or not (RootStart); adbd if that fails.
         var rootError: String? = null
         if (rootOn()) {
-            token = newToken(); port = newPort()
+            newLaunch("root")
             val out = RootStart.run(launchCommand(), shell = true, waitS = 15)
-            if (out?.contains("launched") == true) repeat(25) { if (tryConnect()) { startedBy = "root"; return null }; Thread.sleep(200) }
+            if (out?.contains("launched") == true) repeat(25) { if (tryConnect()) { rootFailed = false; return null }; Thread.sleep(200) }
             rootError = if (out == null) "su did not answer or refused" else "the helper started with root did not connect"
+            rootFailed = true
             app.tether.link.LinkLog.add("audio helper: not started with root ($rootError); trying adb")
         }
         // No adbd to reach without Wi-Fi (Wireless debugging is off): say so instead of three ADB attempts (#26, #29).
         if (rootError != null && adbNeedsWifi()) return "with root: $rootError; adb: no Wi-Fi"
         if (whyStopped() == "wifi") return "the Android phone is not on Wi-Fi, so Wireless debugging is off and the helper cannot start"
         var last = "helper did not connect"
-        token = newToken()   // a fresh token for every launch
-        port = newPort()
+        newLaunch("adb")   // a fresh token for every launch
         for (attempt in 1..3) {
-            val f = pool.submit<String> { Adb.get(ctx).shell(launchCommand()) }
+            val f = pool.submit<String> { adbShell(launchCommand()) }
             try {
                 f.get(12, TimeUnit.SECONDS)
-                repeat(25) { if (tryConnect()) { startedBy = "adb"; return null }; Thread.sleep(200) }
+                repeat(25) { if (tryConnect()) return null; Thread.sleep(200) }
             } catch (t: Throwable) {
                 // Timeout or a dead session: throw the connection away so the next attempt starts clean.
                 f.cancel(true)
@@ -439,20 +455,23 @@ class HelperBridge(private val ctx: Context) {
             .apply {
                 whyStopped()?.let { put("why", it) }
                 val usb = Adb.usbDebugging(ctx)
-                val root = rootOn()
+                // What started this helper, not the setting: with "Start with root" on, adb may have started it (su refused).
+                val root = startedBy == "root"
                 if (HelperLife.needsWifi(connected, android.os.Build.VERSION.SDK_INT, usb, root)) put("needsWifi", true)
                 // Samsung restarts adbd when the USB cable is pulled: without Wi-Fi the helper would not come back.
                 if (HelperLife.stopsOnUnplug(connected, android.os.Build.VERSION.SDK_INT, usb, Adb.usbConnected(ctx), Adb.onWifi(ctx), Adb.samsung, legacy(), root))
                     put("stopsOnUnplug", true)
-                if (connected) startedBy?.let { put("via", it) }
+                startedBy?.let { put("via", it) }
             }
     }
 
-    /** "root" or "adb": how this app last started the helper (status `helper.via`); null before it did. */
-    @Volatile var startedBy: String? = null
-        private set
+    /** "root" or "adb": what started the running helper (status `helper.via`); null while none runs, or if not known. */
+    val startedBy: String? get() = if (connected) launcher else null
 
-    /** "Start with root" is on (RootStart): the helper is started by `su`, so it needs no Wi-Fi. */
+    /** The last start with root failed (denied, no answer, no connection): adb is what is left, with its need for Wi-Fi. */
+    @Volatile private var rootFailed = false
+
+    /** "Start with root" is on (RootStart): `su` is tried first. Whether it works is [rootFailed], what runs [startedBy]. */
     private fun rootOn(): Boolean = RootStart.on((ctx as? app.tether.TetherApp)?.prefs)
 
     /** TCP debugging (`adb tcpip`) is set up: adbd is reachable on 127.0.0.1 without Wi-Fi. */
@@ -463,7 +482,7 @@ class HelperBridge(private val ctx: Context) {
 
     /** Status `helper.why` (see [HelperLife.why]). */
     private fun whyStopped(): String? = HelperLife.why(connected, android.os.Build.VERSION.SDK_INT, Adb.onWifi(ctx),
-        android.provider.Settings.Global.getInt(ctx.contentResolver, "adb_wifi_enabled", 0) == 1, legacy(), rootOn())
+        android.provider.Settings.Global.getInt(ctx.contentResolver, "adb_wifi_enabled", 0) == 1, legacy(), rootOn() && !rootFailed)
 
     /** adbd cannot be reached now (no Wi-Fi, no TCP debugging), whatever root does. */
     private fun adbNeedsWifi(): Boolean = HelperLife.why(false, android.os.Build.VERSION.SDK_INT, Adb.onWifi(ctx), false, legacy()) == "wifi"
