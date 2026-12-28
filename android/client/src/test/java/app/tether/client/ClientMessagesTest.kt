@@ -153,6 +153,13 @@ class ClientMessagesTest {
 
     // ------------------------------------------------------------------ calls.delete / calls.deleted
 
+    @Test fun aBlankCallNameFromAnOlderPhoneAppCountsAsNone() {
+        // Older Android apps sent the call log's empty cached name as is: the row must fall back to the number.
+        val e = JSONObject().put("id", 4).put("num", "+10000000003").put("name", "").put("date", now).put("dur", 32).put("type", 2)
+        rx(T.CALLS_BATCH, JSONObject().put("items", JSONArray().put(e)).put("more", false))
+        assertNull(s.recents.single().name)
+    }
+
     @Test fun clearRecentsSendsAllAndEmptiesAtOnce() {
         calls(call(1), call(2))
         s.clearRecents()

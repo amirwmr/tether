@@ -4,6 +4,28 @@ import TetherCore
 
 @MainActor
 final class DisplayTests: XCTestCase {
+    #if DEBUG
+    func testAutomatedCallActionsOnlyAcceptTestNumbers() {
+        for digit in 1...9 { XCTAssertTrue(AppModel.isDebugTestNumber("+1000000000\(digit)")) }
+        for other in ["", "+10000000000", "10000000001", "+100000000011", "+10000000001 ", "+15550101"] {
+            XCTAssertFalse(AppModel.isDebugTestNumber(other))
+        }
+    }
+    #endif
+
+    func testBatteryStepsAndRecharge() {
+        XCTAssertEqual(BatteryAlert.choices, [0, 10, 15, 20, 25, 30, 40, 50])
+        for (level, expected) in [(21, nil), (20, 20), (16, 20), (15, 15), (12, 15), (0, 0), (-1, nil)] {
+            XCTAssertEqual(BatteryAlert.step(level: level, charging: false, threshold: 20), expected)
+            XCTAssertNil(BatteryAlert.step(level: level, charging: true, threshold: 20))
+            XCTAssertNil(BatteryAlert.step(level: level, charging: false, threshold: 0))
+        }
+        XCTAssertTrue(BatteryAlert.shouldAlert(step: 20, last: nil))
+        XCTAssertFalse(BatteryAlert.shouldAlert(step: 20, last: 20))
+        XCTAssertFalse(BatteryAlert.shouldAlert(step: 20, last: 15))
+        XCTAssertTrue(BatteryAlert.shouldAlert(step: 15, last: 20))
+    }
+
     var m: AppModel { AppModel.shared }
     override func setUp() async throws { await MainActor.run { AppModel.shared.resetForTests() } }
 
@@ -19,6 +41,18 @@ final class DisplayTests: XCTestCase {
         var s = Snapshot(); s.contacts = [Contact(id: 1, name: "Test Person", phones: [Phone(n: "+1 (000) 000-0001")])]
         m.resetForTests(s)
         XCTAssertEqual(m.displayName("+10000000001"), "Test Person")
+    }
+
+    /// A Recents row shows the contact's name even when the call log's name is blank or stale, else the number.
+    func testRecentTitle() throws {
+        var s = Snapshot(); s.contacts = [Contact(id: 1, name: "Test Person", phones: [Phone(n: "+10000000001")])]
+        m.resetForTests(s)
+        let blank = try JSONDecoder().decode(CallEntry.self, from: Data(#"{"id":1,"num":"+10000000001","name":"","date":1,"dur":0,"type":2}"#.utf8))
+        XCTAssertEqual(m.title(blank), "Test Person")
+        XCTAssertEqual(m.title(CallEntry(id: 2, num: "+10000000001", name: "Old Name", date: 1, dur: 0, type: 2)), "Test Person")
+        let stranger = CallEntry(id: 3, num: "+10000000002", name: "", date: 1, dur: 0, type: 2)
+        XCTAssertTrue(m.title(stranger).filter(\.isNumber).hasSuffix("10000000002"))
+        XCTAssertEqual(m.title(CallEntry(id: 4, num: "+10000000002", name: "Cached", date: 1, dur: 0, type: 2)), "Cached")
     }
 
     func testEmptyNumberIsUnknown() {

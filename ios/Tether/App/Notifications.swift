@@ -4,6 +4,21 @@ import TetherCore
 import UIKit
 import UserNotifications
 
+/// Same thresholds and five-point steps as the Android client's BatteryAlert.
+enum BatteryAlert {
+    static let key = "phoneBatteryAlert"
+    static let choices = [0, 10, 15, 20, 25, 30, 40, 50]
+    static let initial = 20
+    static func step(level: Int, charging: Bool, threshold: Int) -> Int? {
+        guard threshold > 0, !charging, level >= 0, level <= threshold else { return nil }
+        return threshold - (threshold - level) / 5 * 5
+    }
+
+    static func shouldAlert(step: Int, last: Int?) -> Bool {
+        last.map { step < $0 } ?? true
+    }
+}
+
 /// Local notifications for new SMS: OTP codes get a Copy button, every message gets an inline Reply.
 final class Notifications: NSObject, UNUserNotificationCenterDelegate {
     static let shared = Notifications()
@@ -89,6 +104,31 @@ final class Notifications: NSObject, UNUserNotificationCenterDelegate {
                                              options: [UNNotificationAttachmentOptionsTypeHintKey: "public.png"])
     }
 
+    private static let batteryID = "phone-battery"
+
+    func clearBattery() {
+        UserDefaults.standard.removeObject(forKey: Self.batteryID)
+        center.removePendingNotificationRequests(withIdentifiers: [Self.batteryID])
+        center.removeDeliveredNotifications(withIdentifiers: [Self.batteryID])
+    }
+
+    func updateBattery(_ status: StatusBody) {
+        let prefs = UserDefaults.standard
+        let threshold = prefs.object(forKey: BatteryAlert.key) as? Int ?? BatteryAlert.initial
+        let last = prefs.object(forKey: Self.batteryID) as? Int
+        guard let step = BatteryAlert.step(level: status.battery, charging: status.charging, threshold: threshold) else {
+            if last != nil { clearBattery() }
+            return
+        }
+        guard BatteryAlert.shouldAlert(step: step, last: last) else { return }
+        let content = UNMutableNotificationContent()
+        content.title = String(format: String(localized: "%@ battery at %d%%"), status.device, status.battery)
+        content.sound = .default
+        content.threadIdentifier = Self.batteryID
+        prefs.set(step, forKey: Self.batteryID)
+        center.add(UNNotificationRequest(identifier: Self.batteryID, content: content, trigger: nil))
+    }
+
     /// "Missed Call" from a name or number, with the SIM (two SIMs only), as Phone shows it.
     func showMissedCall(_ c: CallEntry, from name: String, sim: String?) {
         let content = UNMutableNotificationContent()
@@ -141,7 +181,9 @@ final class Notifications: NSObject, UNUserNotificationCenterDelegate {
                 return
             }
         case UNNotificationDefaultActionIdentifier:
-            if let thread = info["thread"] as? Int64 {
+            if response.notification.request.identifier == Self.batteryID {
+                Task { @MainActor in Router.shared.tab = .link }
+            } else if let thread = info["thread"] as? Int64 {
                 Task { @MainActor in Router.shared.open(thread: thread) }
             }
         default:

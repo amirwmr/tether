@@ -52,7 +52,9 @@ extension AppModel {
                            box: r.0 ? 1 : 2, read: true, sub: k == 6 ? 3 : 2))
             id += 1
         }
-        let contacts = [Contact(id: 50, name: "Bank Mellat", phones: [Phone(n: "+15550105")])] + people.enumerated().map { Contact(id: Int64($0.offset), name: $0.element.0, phones: [Phone(n: $0.element.1)], starred: $0.offset < 2) }
+        var contacts = [Contact(id: 50, name: "Bank Mellat", phones: [Phone(n: "+15550105")])] + people.enumerated().map { Contact(id: Int64($0.offset), name: $0.element.0, phones: [Phone(n: $0.element.1)], starred: $0.offset < 2) }
+        // A contact with a Persian name, for the Keypad's suggestions spelled with the Persian letters on the keys.
+        if args.contains("-TetherDemoPersianContact") { contacts.append(Contact(id: 60, name: "علی رضایی", phones: [Phone(n: "+15550106")])) }
         // Unknown numbers (not in contacts) show grouped: a test number, a short code, a USSD code.
         let unknown = ["+10000000001", "+10000000002", "*140#"]
         let recents = people.enumerated().map { CallEntry(id: Int64($0.offset), num: $0.element.1, date: now - Int64($0.offset) * 3_600_000, dur: 95, type: [1, 2, 3, 1][$0.offset], sub: $0.offset % 2 == 0 ? 3 : 2) }
@@ -94,7 +96,7 @@ extension AppModel {
             else if args.contains("-TetherDemoContacts") { Router.shared.tab = .contacts }
             else if args.contains("-TetherDemoKeypad") { Router.shared.tab = .keypad }
             else if args.contains("-TetherDemoRecents") { Router.shared.tab = .recents }
-            else if args.contains("-TetherDemoPair") || args.contains("-TetherDemoPairManual") || args.contains("-TetherDemoPhoneTools") || args.contains("-TetherDemoReport") || args.contains("-TetherDemoCallSim") || args.contains("-TetherDemoTextSim") { Router.shared.tab = .link }
+            else if args.contains("-TetherDemoLink") || args.contains("-TetherDemoPair") || args.contains("-TetherDemoPairManual") || args.contains("-TetherDemoPhoneTools") || args.contains("-TetherDemoReport") || args.contains("-TetherDemoCallSim") || args.contains("-TetherDemoTextSim") { Router.shared.tab = .link }
             // -TetherDemoAskSim: the "Ask every time" SIM question for a call to Sara (screenshots).
             else if args.contains("-TetherDemoAskSim") { Router.shared.tab = .contacts; Router.shared.simRequest = Router.DialRequest(number: "+15550101") }
         }
@@ -170,7 +172,13 @@ extension AppModel {
         }
     }
 
+    /// Match exactly the reserved numbers accepted by the Android test line.
+    static func isDebugTestNumber(_ number: String) -> Bool {
+        (1...9).contains { number == "+1000000000\($0)" }
+    }
+
     func debugAutoAnswer(_ c: CallInfo) {
+        guard Self.isDebugTestNumber(c.num) else { return }
         let args = ProcessInfo.processInfo.arguments
         // -TetherAutoHangup N: an active call is ended from this iPhone after N seconds (tests without a tap).
         if c.state == "active", let i = args.firstIndex(of: "-TetherAutoHangup"), i + 1 < args.count, let n = Double(args[i + 1]),

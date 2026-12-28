@@ -17,7 +17,7 @@ the iPhone app is built on, and you can build your own client, a test tool or a 
 - **Audio:** Opus through the bundled libopus (``LibOpusEncoder``, ``LibOpusDecoder``), G.711 µ-law (``G711``),
   audio frames (``AudioFrame``) and a playout buffer made for Bluetooth jitter (``PlayoutBuffer``).
 - **Text helpers:** rich SMS text with links, numbers and one-time codes (``MessageText``, ``OTPExtractor``), phone
-  number formatting (``PhoneFormat``), dial links (``DialLink``) and search (``SearchText``).
+  number formatting (``PhoneFormat``), dial links (``DialLink``) search (``SearchText``) and keypad contact suggestions (``KeypadMatch``).
 - **Link (Apple platforms):** ``TetherLink``, a complete CoreBluetooth central: discovery, L2CAP with a GATT
   fallback, handshake, keep-alive and reconnects.
 
@@ -101,6 +101,7 @@ The wire format is specified in `protocol/PROTOCOL.md` in the repository; the ar
 - ``PhoneFormat``
 - ``DialLink``
 - ``SearchText``
+- ``KeypadMatch``
 
 ### The Bluetooth link (Apple platforms)
 

@@ -12,6 +12,42 @@
   rooted phone has no Wi-Fi, the "No call audio" banner offers **Use root**. Android phone only: clients need nothing
   new.
 
+## 1.3.9 — 2026-12-27
+
+### iPhone
+
+- Link can alert you when the SIM phone’s battery reaches 20% and every five percentage points below it,
+  matching Tether Client. Choose another threshold or turn alerts off in Link (#123).
+
+### Call audio
+
+- The SIM phone checks its microphone mute separately for each uplink method. A failed check on one method
+  no longer leaves both microphones live on another. Existing mute settings are kept and checked again.
+
+### Keypad
+
+- iPhone and Android client: the keypad suggests contacts as you type. A contact is found by its number (any part,
+  in any notation: 0912… finds +98 912…) or by its name spelled on the keys, from the start of any word (72 finds
+  Sara), with the Persian letters on the keys as on Persian phone keypads (987 finds علی; 2 ب پ ت ث, 3 ا, 4 س ش ص ض,
+  5 د ذ ر ز ژ, 6 ج چ ح خ, 7 ن و ه ی, 8 ف ق ک گ ل م, 9 ط ظ ع غ). The best match shows under the number, with the
+  spelled letters highlighted; tap it to take its number. Up to 20 more appear under "+N". Names spelled from their first
+  word come first, then favourites. The keys never move while you type. (thanks @arefbhrn, #128)
+
+### Recents
+
+- Recents on the iPhone, the Android client and the Android phone itself: some calls showed an empty title, also for
+  saved contacts (Android's call log can keep an empty cached name, which was sent and shown as the name, so the
+  contact was never looked up). The iPhone now shows the contact's current name first, as the Android client does. The
+  Android phone no longer sends a blank name, and both clients ignore one from older phone apps, including in Recents
+  already saved, so the number shows after the update without re-pairing. (thanks @arefbhrn, #125)
+
+### Android client
+
+- Link › Network explains how to use Share VPN with a hotspot or Bluetooth tethering (#51).
+
+- Tether Client appears in Android 13's per-app language list (Settings › Apps › Tether Client › Language), with
+  English, Persian and Turkish, as the Android app does (#51). No setting of its own in the app. (thanks @amirhesamabdi, #122)
+
 ## 1.3.8 — 2026-12-09
 
 ### iPhone

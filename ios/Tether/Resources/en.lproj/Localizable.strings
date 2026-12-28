@@ -1,2 +1,5 @@
 /* English is the development language: keys are the English text. */
 "Code %@" = "Code %@";
+
+"Low battery alert" = "Low battery alert";
+"%@ battery at %d%%" = "%@ battery at %d%%";

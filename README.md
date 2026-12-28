@@ -77,7 +77,8 @@ other clients and tools on the same link.
   **Link › Test your first call** on either client guides you through checking locked-screen ringing and audio both ways.
 - **Numbers from other apps**: a "Call with" action for Shortcuts and Siri (also finds a number in shared text),
   `tether://dial` links, call-backs from the Phone app's Recents, and on iOS 18.2+ with a paid developer account,
-  the default calling app for `tel:` links. Numbers are grouped like phones show them, on the keypad as you type.
+  the default calling app for `tel:` links. Numbers are grouped like phones show them, on the keypad as you type, and the keypad suggests contacts by
+  number or by name spelled on the keys (Latin and Persian letters).
 - **Messages** (SMS): every conversation, live new texts, send from either SIM, read state shared with the Android
   phone, delete, mute, block, one-time codes with a Copy button, links and phone numbers recognised. On the iPhone:
   select several conversations to delete or read them, Read All and an Unread filter; select part of a text, forward
@@ -95,9 +96,12 @@ other clients and tools on the same link.
 - **The Android phone on its own** (iPhone away): Tether is a complete phone app there too: a call screen with mute,
   keypad, hold, swap, call waiting, speaker / Bluetooth and the screen dark at the ear, a dial pad with a Call button
   per SIM and recent calls, and missed-call notifications ([USAGE](docs/USAGE.md#the-android-phone-on-its-own)).
+- Low-battery alerts for the SIM phone, adjustable in Link.
 - English and Persian (right to left), and Turkish, in a dark design.
 
 ### On a second Android phone
+
+On Android 13 or later, select English, Persian or Turkish in **Settings › Apps › Tether Client › Language**.
 
 The **Android client** (`android/client`, "Tether Client") does the same on another Android phone (Android 10 or
 later): pairing by QR code, calls through Android's own call system (Bluetooth headsets and the car included) with

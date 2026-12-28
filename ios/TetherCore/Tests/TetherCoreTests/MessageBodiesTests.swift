@@ -40,6 +40,18 @@ final class MessageBodiesTests: XCTestCase {
         roundTrip(ListsSet(what: "block", num: "+10000000004", thread: nil, on: true))
     }
 
+    /// Older Android apps sent the call log's empty cached name as is; the entry must show its number, not "".
+    func testABlankCallEntryNameDecodesAsNone() throws {
+        for blank in ["", " "] {
+            let json = #"{"id":4,"num":"+10000000003","name":"\#(blank)","date":1000,"dur":32,"type":2}"#
+            XCTAssertNil(try JSONDecoder().decode(CallEntry.self, from: Data(json.utf8)).name)
+            XCTAssertNil(CallEntry(id: 4, num: "+10000000003", name: blank, date: 1000, dur: 32, type: 2).name)
+        }
+        let named = #"{"id":4,"num":"+10000000003","name":"Test","date":1000,"dur":32,"type":2,"sub":1}"#
+        XCTAssertEqual(try JSONDecoder().decode(CallEntry.self, from: Data(named.utf8)),
+                       CallEntry(id: 4, num: "+10000000003", name: "Test", date: 1000, dur: 32, type: 2, sub: 1))
+    }
+
     func testCallsAudioAndTools() {
         roundTrip(CallRef(cid: "c1"))
         roundTrip(CallHold(cid: "c1", on: true))

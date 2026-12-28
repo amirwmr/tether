@@ -155,6 +155,14 @@ final class AppModel {
 
     private(set) var nameIndex: [String: String] = [:]
     private(set) var photoIndex: [String: String] = [:]
+    /// The contacts prepared for the Keypad's suggestions, built on first use after the contacts change.
+    @PerceptionIgnored private var keypadIndexCache: KeypadMatch.Index?
+    var keypadIndex: KeypadMatch.Index {
+        if let i = keypadIndexCache { return i }
+        let i = KeypadMatch.Index(data.contacts)
+        keypadIndexCache = i
+        return i
+    }
 
     private init() {
         data = AppModel.demoMode || AppModel.runningTests ? Snapshot() : store.load()
@@ -238,6 +246,9 @@ final class AppModel {
     func photo(for number: String) -> String? { photoIndex[PhoneNumber.matchKey(number)] }
     /// A contact's name, else the number in a left-to-right isolate (so "+98…" keeps its plus sign in Persian layout).
     func displayName(_ number: String) -> String { name(for: number) ?? (number.isEmpty ? String(localized: "Unknown") : "\u{2066}\(formatted(number))\u{2069}") }
+    /// A Recents row's title: the contact's name now, else the name the call log kept, else the number (as the Android
+    /// client does; the call log's name can be stale, and older Android apps sent it blank).
+    func title(_ e: CallEntry) -> String { name(for: e.num) ?? e.name ?? displayName(e.num) }
     /// Country national numbers belong to: the default SIM's (from the Android phone), else this iPhone's region.
     var numberRegion: String? {
         let sim = sims.first(where: { $0.sub == status?.defaultSub && $0.country != nil }) ?? sims.first(where: { $0.country != nil })
@@ -408,6 +419,7 @@ final class AppModel {
         }
         nameIndex = n
         photoIndex = p
+        keypadIndexCache = nil
     }
 
     /// Every control message this app sends goes out here (the call controller's too); returns the request id.
@@ -446,6 +458,7 @@ final class AppModel {
 
     func pair(_ code: PairingCode) {
         lastError = nil
+        if !Self.runningTests && !Self.demoMode { Notifications.shared.clearBattery() }
         data = Snapshot()
         store.wipe()
         rebuildIndex()
@@ -454,6 +467,7 @@ final class AppModel {
 
     func unpair() {
         link.unpair()
+        if !Self.runningTests && !Self.demoMode { Notifications.shared.clearBattery() }
         data = Snapshot()
         store.wipe()
         rebuildIndex()
@@ -589,7 +603,7 @@ final class AppModel {
     /// Favourites: star / unstar on the Android phone (shown at once; the phone's answer re-syncs contacts).
     func setStarred(_ id: Int64, _ on: Bool) {
         guard requireLink() else { return }
-        if let i = data.contacts.firstIndex(where: { $0.id == id }) { data.contacts[i].starred = on }
+        if let i = data.contacts.firstIndex(where: { $0.id == id }) { data.contacts[i].starred = on; keypadIndexCache = nil }
         send(MsgType.contactStar, ContactStar(id: id, on: on), expectReply: true)
     }
 
@@ -808,6 +822,7 @@ final class AppModel {
                 // Kept in memory; saved with the next real change (a full snapshot write per status was wasted).
                 data.lastStatus = try Control.body(StatusBody.self, from: payload)
                 hasLiveStatus = true
+                if !Self.runningTests && !Self.demoMode, let s = liveStatus { Notifications.shared.updateBattery(s) }
                 extensions.peerCaps(data.lastStatus?.caps)   // absent (older Android builds): no extensions
             case MsgType.smsBatch:
                 let b = try Control.body(SmsBatch.self, from: payload)
@@ -915,7 +930,7 @@ final class AppModel {
                 let known = data.recents.map(\.id).max() ?? 0
                 let fresh = Int64(Date().addingTimeInterval(-600).timeIntervalSince1970 * 1000)
                 for c in b.items where (c.type == 3) && c.id > known && c.date > fresh && !isBlocked(c.num) && !data.recents.isEmpty && !firstCallSync {
-                    Notifications.shared.showMissedCall(c, from: c.name ?? displayName(c.num), sim: simName(c.sub))
+                    Notifications.shared.showMissedCall(c, from: title(c), sim: simName(c.sub))
                 }
                 var byId = Dictionary(uniqueKeysWithValues: data.recents.map { ($0.id, $0) })
                 for c in b.items { byId[c.id] = c }

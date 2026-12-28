@@ -139,6 +139,10 @@ iOS has no proxy setting for Bluetooth tethering, so Share VPN works with the ho
 
 ## Notifications
 
+In **Link › Phone › Low battery alert**, choose Off or a threshold (20% by default). Both clients notify you
+when the linked phone reaches that level and every five percentage points below it. Charging or rising above
+the threshold clears the alert. On iPhone, tap the notification to open Link.
+
 New texts and missed calls are notified on the iPhone; reply from the notification, copy one-time codes, and mute
 conversations you do not want notified. There are two build variants:
 

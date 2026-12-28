@@ -5,6 +5,7 @@ import TetherCore
 
 struct LinkView: View {
     @Environment(\.appModel) private var model
+    @AppStorage(BatteryAlert.key) private var batteryThreshold = BatteryAlert.initial
     @State private var scanning = false
     @State private var confirmUnpair = false
     @State private var reporting = false
@@ -68,6 +69,18 @@ struct LinkView: View {
                 if let s = model.status {
                     Section("Phone") {
                         LabeledContent("Battery", value: "\(s.battery)%" + (s.charging ? " ⚡︎" : ""))
+                        Picker("Low battery alert", selection: $batteryThreshold) {
+                            Text("Off").tag(0)
+                            ForEach(BatteryAlert.choices.dropFirst(), id: \.self) { level in
+                                Text(verbatim: "\(level)%").tag(level)
+                            }
+                        }
+                        .accessibilityIdentifier("link.lowBattery")
+                        .onChangeCompat(of: batteryThreshold) { _ in
+                            guard !AppModel.demoMode && !AppModel.runningTests else { return }
+                            Notifications.shared.clearBattery()
+                            if let live = model.liveStatus { Notifications.shared.updateBattery(live) }
+                        }
                         ForEach(s.sims) { sim in
                             LabeledContent {
                                 HStack(spacing: 6) { SimStatus(sim: sim, showName: false); Text(sim.carrier) }

@@ -104,9 +104,10 @@ data class Contact(val id: Long, val name: String, val phones: List<Phone>, val 
     fun weight() = 80 + name.length * 2 + phones.size * 40 + emails.sumOf { it.length + 4 } + (photo?.length ?: 0)
 }
 
+/** A call-log row. A blank [name] (Android's empty CACHED_NAME) is not sent: clients would show it as an empty title. */
 data class CallEntry(val id: Long, val num: String, val name: String?, val date: Long, val dur: Int, val type: Int, val sub: Int?) {
     fun json(): JSONObject = JSONObject().put("id", id).put("num", num).put("date", date).put("dur", dur)
-        .put("type", type).apply { name?.let { put("name", it) }; sub?.let { put("sub", it) } }
+        .put("type", type).apply { name?.takeIf { it.isNotBlank() }?.let { put("name", it) }; sub?.let { put("sub", it) } }
 }
 
 /**

@@ -49,6 +49,10 @@ func step(_ s: String) { print("• " + s) }
 // MARK: - The session
 
 func run() throws {
+    // A client can build this index once per contacts update and reuse it for every key press.
+    let keypad = KeypadMatch.Index([Contact(id: 1, name: "Sara", phones: [Phone(n: "+10000000001")])])
+    try check(keypad.suggestions("7272").first?.name == "Sara", "keypad did not match Sara")
+
     var toPhone = Wire(), toClient = Wire()
 
     // 1. Pairing code. The phone has a long-term P-256 key; it shows its public key, a one-time 16-byte token and

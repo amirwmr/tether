@@ -9,9 +9,11 @@ and call history. The SIM phone stays in a bag; you use the other phone.
 | Application id | `app.tether.client` (name "Tether Client"); installs next to `app.tether.android` without touching it |
 | Android | 10 (API 29) or later: Bluetooth LE central with L2CAP channels (`createInsecureL2capChannel`); GATT pipe as fallback |
 | Client kind | `"android"` in `sync` (protocol §5, §5.1) |
-| Languages | English and Persian |
+| Languages | English and Persian; Turkish best effort. On Android 13+ chosen per app in Settings › Apps › Tether Client › Language (`res/xml/locales_config.xml`) |
 
 ## What it does
+
+Open **Link › Network › How to share the VPN** for hotspot PAC settings and Bluetooth Internet access. Bluetooth requires an app with proxy settings.
 
 - **Pairing**: scans the QR code the SIM phone shows (Tether › Pair) with the camera (ZXing), or takes the code
   pasted by hand (`tether1:…`; the QR code holds `tether://pair?c=…` since 1.2, both are read). Same handshake, keys and token as the iPhone (protocol §3).
@@ -61,7 +63,8 @@ and call history. The SIM phone stays in a bag; you use the other phone.
   a call starts. Call statistics go to the Link log at the end of each call.
   The playout matches the iPhone's tuning of 2026-11-23: arrivals stamped off the link, depth from the arrival
   spread around the far clock's drift (first 2 s left out), frames dropped for lateness filled by Opus concealment.
-- **Keypad** with DTMF during calls; **Recents** grouped by day (day cards, a count for calls in a row from one number,
+- **Keypad** with contact suggestions as you type (by number, or by name spelled on the keys in Latin or Persian
+  letters; `model/KeypadMatch.kt`, the same rules as the iPhone) and DTMF during calls; **Recents** grouped by day (day cards, a count for calls in a row from one number,
   a date bubble while scrolling; `model/RecentsLayout.kt`), with search, delete (one, picked calls or a whole day), clear and a missed-call badge; **Contacts** with
   Favourites (search, add, edit, star, block); **Messages** (a list with unread counts and dividers, and selecting several to mark read, mute, block or delete; conversations under a heading per day, pinned while
   scrolling, each line in its own direction, texts selected to copy, star or delete together (or part of one copied), a Starred messages screen (`ui/StarredActivity.kt`, `model/Starred.kt`), the time beside each text, an "Unread messages" line where it opens; `model/ThreadLayout.kt`; send from either SIM, outbox while out of

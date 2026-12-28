@@ -24,6 +24,17 @@ final class LinkUITests: TetherUITestCase {
         scrollTo(element("link.unpair"))
     }
 
+    func testLowBatteryPicker() {
+        launch()
+        openTab("Link")
+        let row = scrollTo(element("link.lowBattery"))
+        row.tap()
+        app.buttons["30%"].tap()
+        XCTAssertTrue(row.label.contains("30%") || (row.value as? String) == "30%")
+        row.tap()
+        app.buttons["20%"].tap()
+    }
+
     func testDataSimAndNetworkPickers() {
         launch()
         openTab("Link")

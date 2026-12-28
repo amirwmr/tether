@@ -211,6 +211,10 @@
     <string name="action_read">Okundu</string>
     <string name="read_all">Tümünü oku</string>
     <string name="read_all_title">Tümü okundu olarak işaretlensin mi?</string>
+    <plurals name="keypad_more_contacts">
+        <item quantity="one">%d kişi daha</item>
+        <item quantity="other">%d kişi daha</item>
+    </plurals>
     <plurals name="read_all_message">
         <item quantity="one">%d okunmamış mesaj burada, Android telefonda ve diğer cihazlarınızda okundu olarak işaretlenecek.</item>
         <item quantity="other">%d okunmamış mesaj burada, Android telefonda ve diğer cihazlarınızda okundu olarak işaretlenecek.</item>
@@ -347,4 +351,6 @@
     <!-- Link › Messages › SIM for texts (#97) -->
     <string name="text_sim">Mesajlar için SIM</string>
     <string name="text_sim_help">Yeni mesaj bu SIM ile başlar. Bir sohbet, karşı tarafın en son yazdığı SIM ile başlar; yani yanıt, mesajın geldiği SIM\'den ya da o sohbette sizin seçtiğiniz SIM\'den gider. Telefonun varsayılanı: Android telefonun mesajlar için varsayılan SIM\'i.</string>
+    <string name="share_vpn_help">VPN paylaşımı nasıl çalışır?</string>
+    <string name="share_vpn_steps">SIM kartlı telefonda VPN bağlantısını kurun ve Bağlantı bölümünde VPN paylaşımını açın.\n\nErişim noktası: Bu telefondan kablosuz ağa bağlanın. Ağ ayarlarında otomatik proxy yapılandırmasını seçin ve Bağlantı ekranındaki PAC adresini yapıştırın.\n\nBluetooth: SIM kartlı telefonda Bluetooth internet paylaşımını açın. Bu telefonun Bluetooth ayarlarında eşleşen cihazı seçin ve İnternet erişimini açın. Bluetooth ile yalnızca kendi proxy ayarı olan uygulamalar gösterilen adresi ve bağlantı noktasını kullanabilir.</string>
 </resources>

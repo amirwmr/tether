@@ -78,6 +78,43 @@ final class PhoneUITests: TetherUITestCase {
         XCTAssertTrue(element("keypad.call").isEnabled, "the call button is off with a number")
     }
 
+    /// Keys that spell a contact's name (T9) offer the contact above the keys; a tap puts its number on the Keypad.
+    func testKeypadSuggestsAContactSpelledOnTheKeys() {
+        launch()
+        openTab("Keypad")
+        for k in ["7", "2"] { tap(element("key.\(k)")) }
+        let s = wait(element("keypad.suggestion"), "no suggestion for keys that spell Sara")
+        XCTAssertTrue(s.label.contains("Sara Ahmadi"), "the suggestion is not Sara: \(s.label)")
+        tap(s)
+        wait(text("Sara Ahmadi"), "the suggestion did not put Sara's number on the Keypad")
+        XCTAssertEqual(element("keypad.number").label.filter(\.isNumber), "15550101")
+        XCTAssertFalse(element("keypad.suggestion").exists, "a suggestion is still offered for a contact's whole number")
+    }
+
+    /// Keys found in several contacts' numbers: the best (a favourite) is shown, the others are in a menu.
+    func testKeypadSuggestsByNumberWithTheOthersInAMenu() {
+        launch()
+        openTab("Keypad")
+        for k in ["5", "5", "5", "0", "1"] { tap(element("key.\(k)")) }
+        let s = wait(element("keypad.suggestion"), "no suggestion for part of a number")
+        XCTAssertTrue(s.label.contains("Daniel Brooks"), "the best suggestion is not the favourite: \(s.label)")
+        let more = wait(element("keypad.moreSuggestions"), "the other contacts are not offered")
+        XCTAssertEqual(more.label, "3 more contacts")
+        tap(more)
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Nima'")).firstMatch)
+        wait(text("Nima"), "a contact picked from the menu did not put its number on the Keypad")
+        XCTAssertEqual(element("keypad.number").label.filter(\.isNumber), "15550103")
+    }
+
+    /// A Persian name is spelled with the Persian letters on the keys (ع 9, ل 8, ی 7).
+    func testKeypadSuggestsAPersianNameSpelledOnTheKeys() {
+        launch(["-TetherDemoPersianContact"])
+        openTab("Keypad")
+        for k in ["9", "8", "7"] { tap(element("key.\(k)")) }
+        let s = wait(element("keypad.suggestion"), "no suggestion for keys that spell علی")
+        XCTAssertTrue(s.label.contains("علی رضایی"), "the suggestion is not the Persian contact: \(s.label)")
+    }
+
     func testKeypadCallButtonStartsTheCallScreenAndEndReturns() {
         launch()
         openTab("Keypad")

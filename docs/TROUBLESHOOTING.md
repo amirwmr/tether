@@ -210,6 +210,13 @@ in the Android phone's Link log) then end with `echo of the client's voice in th
 … s`. It needs a second or two of you talking to find the echo, so the first words of a call may still come back. If
 you still hear yourself, send both problem reports right after such a call.
 
+### The other person hears your voice twice
+
+If the SIM phone also hears you, check **Link › Android phone’s microphone**. On the SIM phone, select
+**Muted** again to retry a previous failed check. A call may start with the phone microphone open even when
+Muted is selected if muting also silenced the injected voice. Each uplink method now has its own check.
+If the issue returns, include the call audio path and uplink check from the problem report.
+
 ### The other side hears an echo of itself
 
 The Android phone's own earpiece still plays the call and its microphone, still in the call, picks it up. Samsung
