@@ -233,12 +233,17 @@ public struct HelperInfo: Codable, Equatable, Sendable {
     /// "wifi" while a call rings, dials or goes on whose audio cannot be bridged because the helper is not running and
     /// cannot start without Wi-Fi (builds after 1.2.6; other values may come and mean the same for the call screen).
     public var noCallAudio: String?
+    /// What started the running helper: "adb", or "root" on a rooted phone set to start it with root (it then needs
+    /// neither Wi-Fi nor the USB cable; builds after 1.3.9). Nil while it is stopped, if unknown and from older builds.
+    public var via: String?
     public init(state: String, method: String? = nil, capture: String? = nil, up: Bool = false, down: Bool = false,
                 silent: String? = nil, micMute: Bool? = nil, uplink: String? = nil, mic: String? = nil, micPath: String? = nil,
-                audio: String? = nil, why: String? = nil, needsWifi: Bool? = nil, stopsOnUnplug: Bool? = nil, noCallAudio: String? = nil) {
+                audio: String? = nil, why: String? = nil, needsWifi: Bool? = nil, stopsOnUnplug: Bool? = nil, noCallAudio: String? = nil,
+                via: String? = nil) {
         self.state = state; self.method = method; self.capture = capture; self.up = up; self.down = down; self.silent = silent
         self.micMute = micMute; self.uplink = uplink; self.mic = mic; self.micPath = micPath; self.audio = audio
         self.why = why; self.needsWifi = needsWifi; self.stopsOnUnplug = stopsOnUnplug; self.noCallAudio = noCallAudio
+        self.via = via
     }
 
     /// The Android phone cannot bridge call audio at all (Android 8 to 10).

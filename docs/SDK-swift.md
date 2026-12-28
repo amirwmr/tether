@@ -84,7 +84,8 @@ The iPhone app and the Android client follow these rules; a client of your own s
   otherwise calls just go silent (#26, #29). Phones after 1.2.6 also send `stopsOnUnplug` (a Samsung phone restarts
   adb, and so the helper, when its USB cable is pulled out, and off Wi-Fi it cannot come back) and, during a call that
   has no call audio for that reason, `noCallAudio` "wifi": show "No call audio: turn on Wi-Fi on the Android phone
-  for a moment" on the call screen.
+  for a moment" on the call screen. `via` (phones after 1.3.9) names what started the running helper, "adb" or "root";
+  the warning fields already take it into account.
 - Use `alerting` for visual progress. Preserve carrier audio or silence during dialing.
 - **Ask again when a call does not follow your command.** On L2CAP a phone after 1.3.5 drops a damaged record instead
   of ending the session, and then re-sends the state of every live call (protocol §4), so a lost `call.end` or

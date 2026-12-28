@@ -11,7 +11,7 @@
       "ios": [{"file": "ios/TetherTests/AppModelReceivedTests.swift", "tests": ["testCoreErrorPingAndPongChangeNothing"]}]
     },
     "status": {
-      "android": [{"file": "android/app/src/test/java/app/tether/hub/HubSyncTest.kt", "tests": ["linkUpSendsTheCallListThenAStatusWithThisClient"]}],
+      "android": [{"file": "android/app/src/test/java/app/tether/hub/HubSyncTest.kt", "tests": ["linkUpSendsTheCallListThenAStatusWithThisClient"]}, {"file": "android/app/src/test/java/app/tether/hub/HelperLauncherTest.kt", "tests": ["deniedRootFallsBackToAdbAndKeepsItsWarnings", "startedWithRootItWarnsOfNothing"]}],
       "client": [{"file": "android/client/src/test/java/app/tether/client/ClientMessagesTest.kt", "tests": ["notificationsSayWhoAndOnWhichSim"]}],
       "ios": [{"file": "ios/TetherTests/AppModelReceivedTests.swift", "tests": ["testStatusFullFields", "testStatusClientsHelperAndTools"]}]
     },

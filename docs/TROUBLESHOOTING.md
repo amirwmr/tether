@@ -291,6 +291,12 @@ phone for a moment** (the iPhone and the Android client say the same on their ca
 seconds: the helper starts at once and then keeps running without Wi-Fi until the next unplug. Tether never turns
 Wi-Fi or USB debugging on by itself.
 
+**Rooted phone**: turn on **Settings › Start call audio with root** (or tap **Use root** on the main screen's banner).
+The helper is then started with root, outside adb: it starts without Wi-Fi, after a restart too, and survives Wi-Fi
+going and the cable being pulled. The link log says "audio helper: not started with root" when `su` did not answer
+(root denied in Magisk, or Magisk removed); Tether then tries adb as before, and the Wi-Fi and USB cable warnings above
+apply again for as long as adb is what started the helper.
+
 ## Mobile data shows off although it is on
 
 Fixed after 1.2.5 (#14): the switch read Android's global setting, which dual-SIM phones on some ROMs (seen on a Poco

@@ -129,6 +129,11 @@ final class ContractTests: XCTestCase {
         XCTAssertFalse(o.helper.stopsWithoutWifi); XCTAssertFalse(o.helper.stoppedWithoutWifi, "an older Android build: says nothing")
         let w = try body("status", "nowifi", as: StatusBody.self)
         XCTAssertTrue(w.helper.stoppedWithoutWifi); XCTAssertFalse(w.helper.stopsWithoutWifi)
+        // What started the helper: with root it needs neither Wi-Fi nor the cable; started by adb the warnings stay.
+        XCTAssertEqual(s.helper.via, "adb"); XCTAssertNil(o.helper.via, "an older Android build")
+        let r = try body("status", "root", as: StatusBody.self)
+        XCTAssertEqual(r.helper.via, "root"); XCTAssertFalse(r.helper.stopsWithoutWifi); XCTAssertFalse(r.helper.stopsOnUsbUnplug)
+        XCTAssertFalse(r.helper.stoppedWithoutWifi)
         // An A54 newer than this iPhone may add fields: they are ignored, not fatal.
         XCTAssertEqual(try body("status", "unknown", as: StatusBody.self), s)
         // Samsung's call-forwarding mode is a new value of the method fields, shown as working call audio.
