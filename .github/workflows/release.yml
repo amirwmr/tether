@@ -145,9 +145,11 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' -c 'Print CFBundleVersion' -c 'Print DTSDKName' "$app/Info.plist"
           sdk=$(/usr/libexec/PlistBuddy -c 'Print DTPlatformVersion' "$app/Info.plist")
           [ "${sdk%%.*}" -ge 26 ] || { echo "Built with the iOS $sdk SDK: iOS 26 and 27 would show the old look"; exit 1; }
+          test -f "$app/PlugIns/DeviceStatusWidget.appex/Info.plist" || { echo "Missing embedded WidgetKit extension"; exit 1; }
           mkdir -p work/Payload dist
           cp -R "$app" work/Payload/
           (cd work && zip -qry "../dist/Tether-$VERSION-unsigned.ipa" Payload)
+          unzip -l "dist/Tether-$VERSION-unsigned.ipa" | grep -q "Payload/[^/]*/PlugIns/DeviceStatusWidget.appex/Info.plist"
       - uses: actions/upload-artifact@v7
         with:
           name: ios
