@@ -1443,6 +1443,7 @@ class MainActivity : Activity() {
         if (availableLines().any { it.handle != null } || linePrefs.contains("default")) {
             c.addView(button(getString(R.string.default_line), Look.TONAL) { pickLine("", configure = true) })
         } else callSimRow()?.let { c.addView(it) }
+        c.addView(quickRepliesRow())
         val t = app.telecom
         c.addView(Switch(this).apply {
             text = getString(R.string.use_phone_app); textSize = 16f; setTextColor(col(R.color.text)); isChecked = t.usePhoneApp

@@ -93,4 +93,48 @@ final class CallScreenUITests: TetherUITestCase {
         launch(["-TetherDemoCall", "-TetherDemoNoWifi"])
         wait(element("incall.noAudio"), "no notice when the Android phone's audio helper cannot start without Wi-Fi")
     }
+
+    // MARK: decline with a text (#71)
+
+    /// The text sent, as the conversation with Sara shows it (a placeholder while it is sent).
+    private func sentText(_ prefix: String) -> XCUIElement {
+        app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
+    }
+
+    func testRingingCallDeclinesWithAReadyReply() {
+        launch(["-TetherDemoCall", "-TetherDemoRinging"])
+        wait(element("incall.decline"), "the ringing call screen did not open")
+        XCTAssertTrue(element("incall.accept").exists)
+        tap(element("incall.message"))
+        let reply = wait(button("Can't talk right now. I'll call you back soon."), "the ready replies did not show")
+        XCTAssertTrue(button("I'm driving. I'll call you later.").exists)
+        XCTAssertTrue(button("Please text me.").exists)
+        XCTAssertTrue(button("Write…").exists)
+        tap(reply)
+        waitGone(element("incall.decline"), "the call was not declined")
+        openMessages()
+        tap(conversation(1))
+        wait(sentText("Can't talk right now."), "the reply is not in the conversation with the caller")
+    }
+
+    func testRingingCallDeclinesWithAWrittenReply() {
+        launch(["-TetherDemoCall", "-TetherDemoRinging"])
+        tap(element("incall.message"))
+        tap(button("Write…"))
+        let field = wait(app.alerts.firstMatch.textFields.firstMatch, "no field for the reply")
+        field.tap()
+        field.typeText("In a lecture until 5")
+        tap(app.alerts.firstMatch.buttons["Send"])
+        waitGone(element("incall.decline"), "the call was not declined")
+        openMessages()
+        tap(conversation(1))
+        wait(sentText("In a lecture until 5"), "the written reply is not in the conversation")
+    }
+
+    func testCancelKeepsTheCallRinging() {
+        launch(["-TetherDemoCall", "-TetherDemoRinging"])
+        tap(element("incall.message"))
+        dismissDialog(button("Please text me."))
+        XCTAssertTrue(element("incall.decline").exists, "Cancel declined the call")
+    }
 }

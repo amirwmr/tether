@@ -61,6 +61,13 @@ Open **Link › Network › How to share the VPN** for hotspot PAC settings and 
   a call starts. Call statistics go to the Link log at the end of each call.
   The playout matches the iPhone's tuning of 2026-11-23: arrivals stamped off the link, depth from the arrival
   spread around the far clock's drift (first 2 s left out), frames dropped for lateness filled by Opus concealment.
+- **Decline with a text** (#71): **Message** on the ringing call screen and in the call notification (three ready
+  replies as choices, or one written), and **Reply** on the missed-call notification. The call is declined first
+  (`call.reject`), then the text goes out with `sms.send` on the SIM the call came in on, through the outbox while out
+  of reach (`model/QuickReplies.kt`, `ui/QuickReplyUi.kt`); a draft to the caller stays. If the call no longer rings when the reply
+  is sent (answered or over meanwhile), it is left alone and no text goes out. The replies are edited in Link › Calls ›
+  Ready replies and kept on this phone. Calls in the Phone app: its own quick responses come back as `onReject(String)`
+  (`CAPABILITY_CAN_SEND_RESPONSE_VIA_CONNECTION`) and are sent the same way.
 - **Keypad** with contact suggestions as you type (by number, or by name spelled on the keys in Latin or Persian
   letters; `core/KeypadMatch.kt`, the same rules as the iPhone) and DTMF during calls; **Recents** grouped by day (day cards, a count for calls in a row from one number,
   a date bubble while scrolling; `model/RecentsLayout.kt`), with search, delete (one, picked calls or a whole day), clear and a missed-call badge; **Contacts** with

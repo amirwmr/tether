@@ -469,7 +469,8 @@ class ClientState(private val link: LinkPort, private val fx: Effects) {
     private var lastCaps = emptyList<String>()
     private fun resync(full: Boolean = false) = requestSync(full, lastSyncArgs.first, lastSyncArgs.second, lastSyncArgs.third, lastCaps)
 
-    fun sendSms(to: String, body: String, sub: Int?) {
+    /** [keepDraft]: the text was not written in the conversation, so what is being written there stays. */
+    fun sendSms(to: String, body: String, sub: Int?, keepDraft: Boolean = false) {
         val text = body.trim()
         if (text.isEmpty()) return
         if (text.toByteArray().size > 12_000) { problem = Problem(Problem.TOO_LONG); fx.changed(); return }
@@ -479,7 +480,7 @@ class ClientState(private val link: LinkPort, private val fx: Effects) {
         val thread = threadFor(to) ?: -(numberKey(to).hashCode().toLong().let { if (it < 0) -it else it } % 1_000_000 + 1)
         val placeholder = Sms(localId, thread, to, text, now, 4, true, sub)
         sms = sms + placeholder
-        drafts.remove(numberKey(to))
+        if (!keepDraft) drafts.remove(numberKey(to))
         if (link.isConnected) {
             val id = link.send(T.SMS_SEND, smsSendBody(to, text, sub), expectReply = true)
             pendingSms[id] = localId

@@ -448,6 +448,8 @@ final class AppModel {
 
     /// Unit tests only: sees each message `send` hands to the link (type, body, expects a reply, request id).
     @PerceptionIgnored var sentForTests: ((String, any Encodable, Bool, Int) -> Void)?
+    /// Tests: a call declined here ([declinedHere]), which otherwise posts the "Declined Call" notification.
+    @PerceptionIgnored var declinedForTests: ((CallInfo) -> Void)?
 
     private func persist() { if !AppModel.demoMode && !AppModel.runningTests { store.save(data) } }
     /// Saved at once (the outbox of a text sent from a notification must survive the app being suspended).
@@ -457,7 +459,7 @@ final class AppModel {
     func resetForTests(_ snapshot: Snapshot = Snapshot()) {
         precondition(AppModel.runningTests)
         if linkState.isConnected { linkChanged(.searching) }
-        linkState = .unpaired; hasLiveStatus = false; sentForTests = nil
+        linkState = .unpaired; hasLiveStatus = false; sentForTests = nil; declinedForTests = nil
         activeCalls = [:]; remoteCalls = []; extensionPort.inCall = false
         data = snapshot
         pendingIds = SyncIds(sms: [], calls: []); incomingContacts = []; contactsPageStart = true
@@ -521,7 +523,8 @@ final class AppModel {
         set { data.outbox = newValue.isEmpty ? nil : newValue }
     }
 
-    func sendSms(to: String, body: String, sub: Int?) {
+    /// [keepDraft]: the text was not written in the conversation, so what is being written there stays.
+    func sendSms(to: String, body: String, sub: Int?, keepDraft: Bool = false) {
         let text = body.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         guard text.utf8.count <= 12_000 else { lastError = String(localized: "Message too long"); return }
@@ -531,7 +534,7 @@ final class AppModel {
         let thread = thread(for: to) ?? -Int64(abs(PhoneNumber.matchKey(to).hashValue % 1_000_000))
         let placeholder = Sms(id: localId, thread: thread, addr: to, body: text, date: now, box: 4, read: true, sub: sub)
         data.sms.append(placeholder)
-        setDraft("", for: to)
+        if keepDraft { persist() } else { setDraft("", for: to) }
         if linkState.isConnected {
             let id = send(MsgType.smsSend, SmsSend(to: to, body: text, sub: sub), expectReply: true)
             pendingSms[id] = placeholder

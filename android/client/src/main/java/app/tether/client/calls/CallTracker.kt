@@ -89,6 +89,12 @@ class CallTracker(private val link: LinkPort, private val sink: CallSink, privat
     fun cidOf(local: String) = cids[local]
     fun localOf(cid: String) = locals[cid]
 
+    /**
+     * Whether this incoming call still rings: not ended, not answered on the Android phone, and not answered here
+     * either (the Android phone goes on reporting it ringing until our answer arrives).
+     */
+    fun isRinging(local: String): Boolean = info[local]?.let { it.isIncoming && it.state == "ringing" } == true && local !in answeredHere
+
     /** Every local call, the current one first (active, then dialing, ringing, held). */
     val calls: List<LocalCall> get() {
         val out = ArrayList<LocalCall>()

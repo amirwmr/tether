@@ -18,6 +18,19 @@
 
 - Cellular and Tether Client preserve real carrier audio during dialing and show Ringing when the network confirms it. Cellular remembers a headset selected while connecting.
 
+### Calls
+
+- Decline a call with a text (#71). Tether Client: **Message** on the incoming call screen and in the call
+  notification offers three ready replies or one written there; the call is declined first, then the text goes to the
+  caller on the SIM the call came in on (waiting in the outbox while the link is down). With calls in the Phone app,
+  the Phone app's own "decline with a message" sends its text the same way. iPhone: CallKit's screen takes no buttons
+  of its own, so a call declined there leaves a silent **Declined Call** notification with the ready replies and
+  **Reply**; Tether's own call screen has **Message** while a call rings. On both, the missed-call notification also
+  has the ready replies (iPhone) or **Reply** with them as choices (Tether Client). The replies are in English,
+  Persian and Turkish, editable in **Link › Ready replies** (iPhone) and **Link › Calls › Ready replies** (Tether
+  Client), and kept on that device only. A call answered or over while the reply is written is left alone and gets no
+  text, and a draft to the caller stays. No protocol change: `call.reject`, then `sms.send`.
+
 ## 1.3.9 — 2026-12-27
 
 ### iPhone
